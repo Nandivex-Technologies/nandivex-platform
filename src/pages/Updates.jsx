@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
-import Dialog from '../components/admin/Dialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import ReactionIcon, { REACTION_CHARS } from '../components/ReactionIcon.jsx';
 import Select from '../components/Select.jsx';
@@ -9,7 +8,7 @@ import { isManager, useSession } from '../lib/session.jsx';
 import { addComment, addUpdateImage, deleteComment, deleteUpdate, deleteUpdateImage, fetchUpdateImage, listComments, listUpdates, saveUpdate, toggleReaction } from '../lib/updatesApi.js';
 
 /* Daily updates. Everyone writes what they did, what is next and what is blocking them, one entry per day
-   (today or yesterday). The form opens from the Add update button; the page itself shows what the others posted. */
+   (today or yesterday). The form opens from the Add update button;the page shows everyone's updates, or just yours. */
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -73,32 +72,41 @@ function UpdateCard({ update, onOpen }) {
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
-      className="flex h-72 cursor-pointer flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:border-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="flex h-72 cursor-pointer flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <header className="flex items-center gap-3">
         <Avatar user={update.person} path={`/employees/${update.person.id}/photo`} className={avatarClass} />
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{update.person.name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold leading-tight">{update.person.name}</p>
           <p className="truncate text-xs text-muted">{update.person.role} · {timeOf(update.updatedAt)}</p>
         </div>
+        {update.blockers && <span className="flex-none rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-600">Blocked</span>}
       </header>
-      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-hidden">
-        {update.done && <p className="line-clamp-3 whitespace-pre-wrap break-words text-[14px] leading-relaxed">{update.done}</p>}
-        {update.plan && <p className="line-clamp-2 break-words text-[13px] text-muted"><span className="font-semibold">Next:</span> {update.plan}</p>}
-        {update.blockers && <p className="line-clamp-2 break-words text-[13px] text-red-600"><span className="font-semibold">Blocked:</span> {update.blockers}</p>}
+      <div className="mt-3.5 flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
+        {update.done && <p className={`whitespace-pre-wrap break-words text-[15px] leading-relaxed ${n > 0 ? 'line-clamp-2' : 'line-clamp-4'}`}>{update.done}</p>}
+        {update.plan && (
+          <p className="flex items-start gap-2 text-[13px] text-muted">
+            <span className="mt-px flex-none rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent">Next</span>
+            <span className="line-clamp-1 break-words">{update.plan}</span>
+          </p>
+        )}
         {n > 0 && (
-          <div className={`relative ${textless ? 'h-full' : 'h-20'}`}>
-            <UpdateImage id={update.images[0].id} className="h-full w-full rounded-xl" />
-            {n > 1 && <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">+{n - 1}</span>}
+          <div className="relative min-h-[4.5rem] flex-1 overflow-hidden rounded-xl">
+            <UpdateImage id={update.images[0].id} className="absolute inset-0 h-full w-full" />
+            {n > 1 && <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur">+{n - 1}</span>}
           </div>
         )}
       </div>
-      <footer className="mt-3 flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
-        <span className="flex items-center gap-1">
-          {update.reactions.slice(0, 3).map((r) => <ReactionIcon key={r.emoji} char={r.emoji} size={20} />)}
-          {total > 0 ? <span className="ml-0.5 font-semibold">{total}</span> : <span>React</span>}
+      <footer className="mt-3 flex items-center justify-between pt-3 text-[13px] text-muted">
+        <span className="flex items-center gap-2">
+          {total > 0 ? (
+            <>
+              <span className="flex -space-x-1.5">{update.reactions.slice(0, 3).map((r) => <ReactionIcon key={r.emoji} char={r.emoji} size={22} className="rounded-full ring-2 ring-surface" />)}</span>
+              <span className="font-semibold text-ink">{total}</span>
+            </>
+          ) : <span className="flex items-center gap-1.5"><HeartLineIcon />React</span>}
         </span>
-        <span>{update.commentCount > 0 ? `${update.commentCount} comment${update.commentCount === 1 ? '' : 's'}` : 'Comment'}</span>
+        <span className="flex items-center gap-1.5"><CommentLineIcon />{update.commentCount > 0 ? update.commentCount : 'Comment'}</span>
       </footer>
     </article>
   );
@@ -132,14 +140,23 @@ function Gallery({ images }) {
   );
 }
 
+const HeartLineIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20s-7.500-4.500-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10C19.500 15.500 12 20 12 20z" /></svg>;
+const CommentLineIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.800 7L4 20l1.100-4A8 8 0 1 1 20 12z" /></svg>;
+
 /** One update in full: pictures on the left, then the text, reactions and comments. */
-function UpdateDetail({ update, me, onPatch, onClose }) {
+function UpdateDetail({ update, me, onPatch, onClose, onEdit }) {
   const toast = useToast();
   const [comments, setComments] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const hasImages = update.images.length > 0;
   const hasText = !!(update.done || update.plan || update.blockers);
+  const inputRef = useRef(null);
+  const [tray, setTray] = useState(false);
+  const totalReactions = update.reactions.reduce((n, r) => n + r.count, 0);
+  const mineEmoji = update.reactions.find((r) => r.mine)?.emoji || null;
+  const names = update.reactions.flatMap((r) => r.by);
+  const reactors = names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} other${names.length - 2 === 1 ? '' : 's'}`;
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -194,72 +211,91 @@ function UpdateDetail({ update, me, onPatch, onClose }) {
               <p className="truncate font-semibold leading-tight">{update.person.name}</p>
               <p className="truncate text-xs text-muted">{update.person.role} · {dayLabel(update.date)} · {timeOf(update.updatedAt)}</p>
             </div>
+            {update.person.id === me?.id && (update.date === shift(0)
+              ? <button type="button" onClick={onEdit} className="btn-line flex-none !px-3.5 !py-1.5 text-[13px]">Edit</button>
+              : <span className="flex-none text-[11px] text-muted" title="An update can only be edited on the day it was written">Locked</span>)}
             <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 flex-none place-items-center rounded-full text-muted transition hover:bg-tint hover:text-accent">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <section className="space-y-5 px-5 py-5">
-            {hasText && (
-              <div className="space-y-4">
-                {update.done && <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Done</p><p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{update.done}</p></div>}
-                {update.plan && <div><p className="text-[11px] font-bold uppercase tracking-wider text-muted">Next</p><p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-muted">{update.plan}</p></div>}
-                {update.blockers && (
-                  <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-3.5 py-2.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-red-600">Blockers</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[14px] leading-relaxed">{update.blockers}</p>
-                  </div>
-                )}
+          <div className="slim-scroll min-h-0 flex-1 overflow-y-auto">
+            <div className="space-y-4 px-5 pt-5">
+              {update.done && <p className="whitespace-pre-wrap break-words text-[16px] leading-relaxed">{update.done}</p>}
+              {update.plan && (
+                <p className="flex items-start gap-2 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-muted">
+                  <span className="mt-0.5 flex-none rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-accent">Next</span>{update.plan}
+                </p>
+              )}
+              {update.blockers && (
+                <p className="flex items-start gap-2 whitespace-pre-wrap break-words rounded-xl bg-red-500/5 px-3.5 py-2.5 text-[14px] leading-relaxed">
+                  <span className="mt-0.5 flex-none rounded-full bg-red-500/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-red-600">Blocked</span>{update.blockers}
+                </p>
+              )}
+            </div>
+
+            {(totalReactions > 0 || update.commentCount > 0) && (
+              <div className="flex items-center justify-between gap-3 px-5 pt-4 text-[13px] text-muted">
+                {totalReactions > 0 ? (
+                  <span className="flex min-w-0 items-center gap-2" title={update.reactions.map((r) => r.by.join(', ')).join(', ')}>
+                    <span className="flex flex-none -space-x-1.5">
+                      {update.reactions.slice(0, 3).map((r) => <ReactionIcon key={r.emoji} char={r.emoji} size={20} className="rounded-full ring-2 ring-surface" />)}
+                    </span>
+                    <span className="truncate">{reactors}</span>
+                  </span>
+                ) : <span />}
+                {update.commentCount > 0 && <button type="button" onClick={() => inputRef.current?.focus()} className="flex-none hover:underline">{update.commentCount} comment{update.commentCount === 1 ? '' : 's'}</button>}
               </div>
             )}
 
-              <div className="flex flex-wrap gap-1.5">
-              {EMOJIS.map((emoji) => {
-                const r = update.reactions.find((x) => x.emoji === emoji);
-                return (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => react(emoji)}
-                    aria-pressed={!!r?.mine}
-                    className={`group flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition ${r?.mine ? 'border-accent bg-tint text-accent' : 'border-line hover:bg-soft'}`}
-                  >
-                    <ReactionIcon char={emoji} size={26} className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:scale-125" />
-                    {r && <span className="text-xs font-semibold">{r.count}</span>}
-                  </button>
-                );
-              })}
-              </div>
-            </section>
-            <section className="min-h-[40%] space-y-3 border-t border-line bg-soft/70 px-5 py-5">
-              <p className="text-sm font-semibold">Comments{update.commentCount > 0 ? <span className="ml-1.5 rounded-full bg-surface px-2 py-0.5 text-xs text-muted">{update.commentCount}</span> : ''}</p>
+            <div className="relative mx-5 mt-3 grid grid-cols-2 gap-1 border-y border-line py-1" onMouseLeave={() => setTray(false)}>
+              {tray && (
+                <div className="page-in absolute -top-14 left-0 z-10 flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-2 shadow-lift">
+                  {EMOJIS.map((emoji) => (
+                    <button key={emoji} type="button" onClick={() => { react(emoji); setTray(false); }} aria-label="React" className={`grid h-9 w-9 place-items-center rounded-full transition duration-150 hover:-translate-y-1 hover:scale-125 ${mineEmoji === emoji ? 'bg-tint' : ''}`}>
+                      <ReactionIcon char={emoji} size={30} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="button" onMouseEnter={() => setTray(true)} onClick={() => (mineEmoji ? react(mineEmoji) : react(EMOJIS[0]))}
+                className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-[14px] font-semibold transition hover:bg-soft ${mineEmoji ? 'text-accent' : 'text-muted'}`}>
+                {mineEmoji ? <ReactionIcon char={mineEmoji} size={22} /> : <HeartLineIcon />}
+                {mineEmoji ? 'Reacted' : 'React'}
+              </button>
+              <button type="button" onClick={() => inputRef.current?.focus()} className="flex items-center justify-center gap-2 rounded-lg py-2.5 text-[14px] font-semibold text-muted transition hover:bg-soft">
+                <CommentLineIcon />Comment
+              </button>
+            </div>
+
+            <div className="space-y-4 px-5 py-5">
               {!comments && <p className="text-sm text-muted">Loading…</p>}
-              {comments && comments.length === 0 && <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-sm text-muted">No comments yet. Say something nice.</p>}
+              {comments && comments.length === 0 && <p className="py-4 text-center text-sm text-muted">No comments yet. Start the conversation.</p>}
               {comments && comments.map((c) => (
-                <div key={c.id} className="group/c flex gap-2.5">
-                  <Avatar user={c.person} path={`/employees/${c.person.id}/photo`} className={`${avatarClass} !h-8 !w-8 !text-xs`} />
+                <div key={c.id} className="flex gap-2.5">
+                  <Avatar user={c.person} path={`/employees/${c.person.id}/photo`} className={`${avatarClass} !h-9 !w-9 !text-xs`} />
                   <div className="min-w-0 flex-1">
-                    <div className="inline-block max-w-full rounded-2xl rounded-tl-md bg-surface px-3.5 py-2 shadow-card">
+                    <div className="inline-block max-w-full rounded-2xl bg-soft px-3.5 py-2">
                       <p className="text-[13px] font-semibold">{c.person.name}</p>
                       <p className="whitespace-pre-wrap break-words text-[14px] leading-snug">{c.body}</p>
                     </div>
-                    <p className="mt-0.5 flex items-center gap-3 px-1 text-[11px] text-muted">
+                    <p className="mt-1 flex items-center gap-3 px-2 text-[12px] text-muted">
                       {timeOf(c.createdAt)}
                       {(c.person.id === me?.id || isManager(me)) && <button type="button" onClick={() => remove(c.id)} className="font-semibold hover:text-red-600">Delete</button>}
                     </p>
                   </div>
                 </div>
               ))}
-            </section>
+            </div>
           </div>
 
-          <div className="border-t border-line bg-surface px-5 py-3.5">
-            <form onSubmit={send} className="flex items-center gap-2">
-              <input className="field flex-1" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Write a comment" aria-label="Write a comment" />
-              <button type="submit" disabled={busy || !text.trim()} className="btn-solid flex-none !py-2.5 text-[13px]">Send</button>
-            </form>
-          </div>
+          <form onSubmit={send} className="flex items-center gap-2.5 border-t border-line bg-surface px-5 py-3.5">
+            <Avatar user={me} path={`/employees/${me?.id}/photo`} className={`${avatarClass} !h-9 !w-9 !text-xs`} />
+            <input ref={inputRef} className="min-w-0 flex-1 rounded-full bg-soft px-4 py-2.5 text-[14px] outline-none transition placeholder:text-muted focus:bg-surface focus:ring-2 focus:ring-accent/30" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Write a comment…" aria-label="Write a comment" />
+            <button type="submit" disabled={busy || !text.trim()} aria-label="Send" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-accent text-white transition hover:opacity-90 disabled:opacity-40">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          </form>
         </div>
       </div>
     </div>
@@ -267,10 +303,12 @@ function UpdateDetail({ update, me, onPatch, onClose }) {
 }
 
 /** Write or change the signed-in person's update for today or yesterday. Opening a day that already has one edits it. */
-function UpdateForm({ existing, onSaved, onDeleted, onCancel }) {
+function UpdateForm({ existing, editing, onSaved, onDeleted, onCancel }) {
   const toast = useToast();
-  const [date, setDate] = useState(shift(0));
-  const first = existing.get(shift(0));
+  // New posts go to a day that has none yet; an existing post (today's only) is edited in place.
+  const free = [shift(0), shift(-1)].filter((d) => !existing.has(d));
+  const [date, setDate] = useState(editing ? editing.date : free[0]);
+  const first = editing || null;
   const [done, setDone] = useState(first?.done || '');
   const [plan, setPlan] = useState(first?.plan || '');
   const [blockers, setBlockers] = useState(first?.blockers || '');
@@ -295,15 +333,8 @@ function UpdateForm({ existing, onSaved, onDeleted, onCancel }) {
     setAdded((a) => [...a, ...ok.slice(0, Math.max(room, 0)).map((file) => ({ file, url: URL.createObjectURL(file) }))]);
   }
 
-  // Switching the day loads what was already written for that day, so nothing is overwritten by accident.
-  function pickDay(next) {
-    setDate(next);
-    setConfirmDelete(false);
-    const found = existing.get(next);
-    setDone(found?.done || ''); setPlan(found?.plan || ''); setBlockers(found?.blockers || '');
-    setKept(found?.images || []); setRemoved([]); setAdded([]); setError('');
-  }
-  const has = existing.has(date);
+  function pickDay(next) { setDate(next); setError(''); }
+  const has = !!editing;
 
   async function submit(e) {
     e.preventDefault();
@@ -327,64 +358,111 @@ function UpdateForm({ existing, onSaved, onDeleted, onCancel }) {
     catch (err) { setError(err.message); setBusy(false); setConfirmDelete(false); }
   }
 
-  const days = [[shift(0), 'Today'], [shift(-1), 'Yesterday']];
-  const dayBtn = (active) => `rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition ${active ? 'border-accent bg-tint text-accent-dark' : 'border-line text-muted hover:text-ink'}`;
+  const days = [[shift(0), 'Today'], [shift(-1), 'Yesterday']].filter(([d]) => editing ? d === editing.date : free.includes(d));
+  const area = 'w-full resize-none rounded-xl border border-line bg-surface px-3.5 py-3 text-[14px] leading-relaxed outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10';
+  const Label = ({ htmlFor, dot, children, hint, count, max }) => (
+    <div className="mb-2 flex items-center justify-between gap-3">
+      <label htmlFor={htmlFor} className="flex items-center gap-2 text-[13px] font-semibold">
+        <span className={`h-2 w-2 rounded-full ${dot}`} />{children}{hint && <span className="font-normal text-muted">{hint}</span>}
+      </label>
+      {max && <span className="text-[11px] tabular-nums text-muted">{count}/{max}</span>}
+    </div>
+  );
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
-      <div className="flex gap-2" role="group" aria-label="Day">
-        {days.map(([d, label]) => <button key={d} type="button" onClick={() => pickDay(d)} className={dayBtn(date === d)} aria-pressed={date === d}>{label}</button>)}
-      </div>
-      <div>
-        <label htmlFor="u-done" className="mb-1.5 block text-[13px] font-semibold">What did you work on? <span className="font-normal text-muted">(optional with a picture)</span></label>
-        <textarea id="u-done" value={done} onChange={(e) => setDone(e.target.value)} rows={5} maxLength={4000} className="field resize-y" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="u-plan" className="mb-1.5 block text-[13px] font-semibold">What is next? <span className="font-normal text-muted">(optional)</span></label>
-          <textarea id="u-plan" value={plan} onChange={(e) => setPlan(e.target.value)} rows={3} maxLength={4000} className="field resize-y" />
-        </div>
-        <div>
-          <label htmlFor="u-blk" className="mb-1.5 block text-[13px] font-semibold">Blockers <span className="font-normal text-muted">(optional)</span></label>
-          <textarea id="u-blk" value={blockers} onChange={(e) => setBlockers(e.target.value)} rows={3} maxLength={2000} className="field resize-y" />
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-1.5 text-[13px] font-semibold">Pictures <span className="font-normal text-muted">(optional)</span></p>
-        <div className="flex flex-wrap gap-2">
-          {kept.filter((i) => !removed.includes(i.id)).map((i) => (
-            <div key={i.id} className="relative">
-              <UpdateImage id={i.id} className="h-20 w-20 rounded-xl" />
-              <button type="button" onClick={() => setRemoved((r) => [...r, i.id])} aria-label="Remove picture" className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-xs leading-none text-white">×</button>
-            </div>
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
+      <div className="slim-scroll min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
+        <div className="inline-flex rounded-full bg-soft p-1" role="group" aria-label="Day">
+          {days.map(([d, label]) => (
+            <button key={d} type="button" onClick={() => pickDay(d)} aria-pressed={date === d} disabled={days.length === 1}
+              className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${date === d ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-ink'}`}>{label}</button>
           ))}
-          {added.map((a, n) => (
-            <div key={a.url} className="relative">
-              <img src={a.url} alt="" className="h-20 w-20 rounded-xl object-cover" />
-              <button type="button" onClick={() => setAdded((list) => list.filter((_, k) => k !== n))} aria-label="Remove picture" className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink text-xs leading-none text-white">×</button>
-            </div>
-          ))}
-          {total < MAX_IMAGES && (
-            <button type="button" onClick={() => picker.current?.click()} className="grid h-20 w-20 place-items-center rounded-xl border border-dashed border-line text-muted transition hover:border-accent hover:text-accent" aria-label="Add pictures"><PlusIcon /></button>
-          )}
         </div>
-        <input ref={picker} type="file" accept={IMAGE_TYPES.join(',')} multiple onChange={pick} className="hidden" />
+
+        <div>
+          <Label htmlFor="u-done" dot="bg-emerald-500" hint="(optional with a picture)" count={done.length} max={4000}>What did you work on?</Label>
+          <textarea id="u-done" value={done} onChange={(e) => setDone(e.target.value)} rows={5} maxLength={4000} placeholder="Shipped, fixed, reviewed, met…" className={area} />
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="u-plan" dot="bg-accent" hint="(optional)" count={plan.length} max={4000}>What is next?</Label>
+            <textarea id="u-plan" value={plan} onChange={(e) => setPlan(e.target.value)} rows={3} maxLength={4000} placeholder="Plan for the next day" className={area} />
+          </div>
+          <div>
+            <Label htmlFor="u-blk" dot="bg-red-500" hint="(optional)" count={blockers.length} max={2000}>Blockers</Label>
+            <textarea id="u-blk" value={blockers} onChange={(e) => setBlockers(e.target.value)} rows={3} maxLength={2000} placeholder="Anything stopping you?" className={area} />
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-[13px] font-semibold"><span className="h-2 w-2 rounded-full bg-amber-500" />Pictures <span className="font-normal text-muted">(optional)</span></p>
+            <span className="text-[11px] tabular-nums text-muted">{total}/{MAX_IMAGES}</span>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {kept.filter((i) => !removed.includes(i.id)).map((i) => (
+              <div key={i.id} className="relative">
+                <UpdateImage id={i.id} className="h-24 w-24 rounded-2xl" />
+                <button type="button" onClick={() => setRemoved((r) => [...r, i.id])} aria-label="Remove picture" className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-ink text-sm leading-none text-white shadow-card transition hover:bg-red-600">×</button>
+              </div>
+            ))}
+            {added.map((a, n) => (
+              <div key={a.url} className="relative">
+                <img src={a.url} alt="" className="h-24 w-24 rounded-2xl object-cover" />
+                <button type="button" onClick={() => setAdded((list) => list.filter((_, k) => k !== n))} aria-label="Remove picture" className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-ink text-sm leading-none text-white shadow-card transition hover:bg-red-600">×</button>
+              </div>
+            ))}
+            {total < MAX_IMAGES && (
+              <button type="button" onClick={() => picker.current?.click()} aria-label="Add pictures" className="flex h-24 min-w-24 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-line px-4 text-[12px] font-semibold text-muted transition hover:border-accent hover:bg-tint hover:text-accent">
+                <PlusIcon />{total === 0 ? 'Add pictures' : 'Add'}
+              </button>
+            )}
+          </div>
+          <input ref={picker} type="file" accept={IMAGE_TYPES.join(',')} multiple onChange={pick} className="hidden" />
+        </div>
+
+        {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
       </div>
 
-      {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-6 py-4">
         <div>
           {has && (confirmDelete
             ? <span className="flex items-center gap-3 text-[13px]"><button type="button" onClick={remove} disabled={busy} className="font-semibold text-red-600 hover:underline">Yes, delete</button><button type="button" onClick={() => setConfirmDelete(false)} className="text-muted hover:text-ink">Keep</button></span>
-            : <button type="button" onClick={() => setConfirmDelete(true)} className="text-[13px] font-semibold text-red-600 hover:underline">Delete update</button>)}
+            : <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10">Delete</button>)}
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={onCancel} className="btn-line !py-2.5 text-[13px]">Cancel</button>
-          <button type="submit" disabled={busy} className="btn-solid !py-2.5 text-[13px]">{busy ? 'Saving…' : has ? 'Save' : 'Post'}</button>
+          <button type="submit" disabled={busy} className="btn-solid !py-2.5 text-[13px]">{busy ? 'Saving…' : has ? 'Save changes' : 'Post update'}</button>
         </div>
-      </div>
+      </footer>
     </form>
+  );
+}
+
+/** The window around the form. */
+function FormModal({ title, subtitle, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-night/60 p-0 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="page-in flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-lift sm:max-w-2xl sm:rounded-3xl">
+        <header className="flex items-start justify-between gap-4 border-b border-line bg-gradient-to-b from-tint/60 to-surface px-6 py-5">
+          <div className="min-w-0">
+            <h2 className="text-xl">{title}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 flex-none place-items-center rounded-full text-muted transition hover:bg-tint hover:text-accent">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -394,7 +472,9 @@ export default function Updates() {
   const [next, setNext] = useState(null);
   const [error, setError] = useState('');
   const [person, setPerson] = useState('');
+  const [view, setView] = useState('all');
   const [writing, setWriting] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -411,6 +491,7 @@ export default function Updates() {
 
   const mineByDay = useMemo(() => new Map((updates || []).filter((u) => u.person.id === user?.id).map((u) => [u.date, u])), [updates, user]);
   const others = useMemo(() => (updates || []).filter((u) => u.person.id !== user?.id), [updates, user]);
+  const mine = useMemo(() => (updates || []).filter((u) => u.person.id === user?.id), [updates, user]);
   const people = useMemo(() => {
     const m = new Map();
     for (const u of others) m.set(u.person.id, u.person.name);
@@ -419,20 +500,20 @@ export default function Updates() {
 
   const groups = useMemo(() => {
     const byDay = new Map();
-    for (const u of others) {
-      if (person && u.person.id !== person) continue;
+    for (const u of view === 'mine' ? mine : others) {
+      if (view === 'all' && person && u.person.id !== person) continue;
       if (!byDay.has(u.date)) byDay.set(u.date, []);
       byDay.get(u.date).push(u);
     }
     return [...byDay];
-  }, [others, person]);
+  }, [others, mine, person, view]);
 
   const openUpdate = open ? (updates || []).find((u) => u.id === open) : null;
   const patch = (id, change) => setUpdates((list) => list.map((u) => (u.id === id ? { ...u, ...change } : u)));
 
-  const close = () => setWriting(false);
-  const done = () => { setWriting(false); refresh(); };
-  const postedToday = mineByDay.has(shift(0));
+  const close = () => { setWriting(false); setEditing(null); };
+  const done = () => { setWriting(false); setEditing(null); refresh(); };
+  const canAdd = !mineByDay.has(shift(0)) || !mineByDay.has(shift(-1));
 
   return (
     <AdminLayout>
@@ -440,15 +521,21 @@ export default function Updates() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl">Daily updates</h1>
-            <p className="mt-1 text-sm text-muted">What everyone else did and plans to do.</p>
+            <p className="mt-1 text-sm text-muted">What the team did and plans to do.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {people.length > 1 && (
+            <div className="inline-flex rounded-full bg-soft p-1" role="group" aria-label="Show">
+              {[['all', 'Everyone'], ['mine', 'Mine']].map(([v, label]) => (
+                <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
+                  className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${view === v ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-ink'}`}>{label}</button>
+              ))}
+            </div>
+            {view === 'all' && people.length > 1 && (
               <div className="w-52">
                 <Select compact value={person} onChange={setPerson} aria-label="Filter by person" placeholder="All people" clearLabel="All people" options={people.map(([id, name]) => ({ value: id, label: name }))} />
               </div>
             )}
-            <button type="button" onClick={() => setWriting(true)} className="btn-solid flex-none !py-2.5 text-[13px]"><PlusIcon /> {postedToday ? 'Edit my update' : 'Add update'}</button>
+            {canAdd && <button type="button" onClick={() => setWriting(true)} className="btn-solid flex-none !py-2.5 text-[13px]"><PlusIcon /> Add update</button>}
           </div>
         </div>
 
@@ -457,7 +544,7 @@ export default function Updates() {
         {updates && groups.length === 0 && (
           <div className="rounded-2xl border border-line bg-surface p-10 text-center shadow-card">
             <p className="font-display text-lg font-bold">No updates yet</p>
-            <p className="mt-1 text-sm text-muted">Nobody else has posted anything yet.</p>
+            <p className="mt-1 text-sm text-muted">{view === 'mine' ? 'You have not posted anything yet.' : 'Nobody has posted anything yet.'}</p>
           </div>
         )}
         {groups.map(([day, items]) => (
@@ -471,12 +558,12 @@ export default function Updates() {
         {next && <div className="text-center"><button type="button" onClick={more} disabled={loadingMore} className="btn-line !py-2.5 text-[13px]">{loadingMore ? 'Loading…' : 'Show older'}</button></div>}
       </div>
 
-      {openUpdate && <UpdateDetail update={openUpdate} me={user} onPatch={patch} onClose={() => setOpen(null)} />}
+      {openUpdate && <UpdateDetail update={openUpdate} me={user} onPatch={patch} onClose={() => setOpen(null)} onEdit={() => { setEditing(openUpdate); setOpen(null); }} />}
 
-      {writing && (
-        <Dialog title="Your update" wide="xl" onClose={close}>
-          <UpdateForm existing={mineByDay} onSaved={done} onDeleted={done} onCancel={close} />
-        </Dialog>
+      {(writing || editing) && (
+        <FormModal title={editing ? 'Edit your update' : 'New update'} subtitle={editing ? 'You can change this until the day ends.' : 'Share what you did, what is next and anything blocking you.'} onClose={close}>
+          <UpdateForm existing={mineByDay} editing={editing} onSaved={done} onDeleted={done} onCancel={close} />
+        </FormModal>
       )}
     </AdminLayout>
   );
