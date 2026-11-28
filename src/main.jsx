@@ -36,6 +36,7 @@ const Home = APP_ENABLED ? lazy(() => import('./pages/Home.jsx')) : null;
 const Tasks = APP_ENABLED ? lazy(() => import('./pages/Tasks.jsx')) : null;
 const TaskPerson = APP_ENABLED ? lazy(() => import('./pages/TaskPerson.jsx')) : null;
 const TaskNew = APP_ENABLED ? lazy(() => import('./pages/TaskNew.jsx')) : null;
+const Updates = APP_ENABLED ? lazy(() => import('./pages/Updates.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 
 function App() {
@@ -56,6 +57,7 @@ function App() {
               <Route path="/tasks/new" element={<RequireAuth manager><TaskNew /></RequireAuth>} />
               <Route path="/tasks/for/:id" element={<RequireAuth manager><TaskPerson /></RequireAuth>} />
               <Route path="/tasks/:id" element={<RequireAuth><TaskDetail /></RequireAuth>} />
+              <Route path="/updates" element={<RequireAuth><Updates /></RequireAuth>} />
               <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
               <Route path="/admin/careers" element={<RequireAuth manager><Careers /></RequireAuth>} />
               <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />

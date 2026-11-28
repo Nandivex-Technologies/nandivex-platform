@@ -44,6 +44,9 @@ model User {
   tasksCreated       Task[]               @relation("TaskCreator")
   tasksReviewed      TaskSubmission[]     @relation("TaskReviewer")
   taskMaterialUploads TaskMaterialUpload[]
+  dailyUpdates       DailyUpdate[]
+  updateReactions    UpdateReaction[]
+  updateComments     UpdateComment[]
 }
 
 // Personal and payroll details each person keeps about themselves. PAN and the bank account number are
@@ -314,4 +317,62 @@ model TaskMaterialUpload {
 
   @@index([taskId, ownerId])
   @@index([expiresAt])
+}
+
+// What a person did and plans to do on one day, with optional pictures. One per person per day, visible to everyone
+// in the company. `done` is empty when the update is pictures only.
+model DailyUpdate {
+  id        String        @id @default(uuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime      @db.Date
+  done      String
+  plan      String?
+  blockers  String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  images    UpdateImage[]
+  reactions UpdateReaction[]
+  comments  UpdateComment[]
+
+  @@unique([userId, date])
+  @@index([date])
+}
+
+// A picture attached to a daily update, kept in the database like task files.
+model UpdateImage {
+  id          String      @id @default(uuid())
+  updateId    String
+  update      DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime    @default(now())
+
+  @@index([updateId])
+}
+
+// One emoji from one person on a daily update. Pressing it again takes it back.
+model UpdateReaction {
+  id        String      @id @default(uuid())
+  updateId  String
+  update    DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime    @default(now())
+
+  @@unique([updateId, userId, emoji])
+}
+
+model UpdateComment {
+  id        String      @id @default(uuid())
+  updateId  String
+  update    DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime    @default(now())
+
+  @@index([updateId, createdAt])
 }
