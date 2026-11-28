@@ -42,3 +42,10 @@
 @keyframes toastin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes toastout { from { opacity: 1; } to { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .toast-in, .toast-out { animation: none; } }
+
+/* A slim, rounded scrollbar for scrolling panels inside dialogs. */
+.slim-scroll { scrollbar-width: thin; scrollbar-color: rgb(124 58 237 / .35) transparent; }
+.slim-scroll::-webkit-scrollbar { width: 8px; }
+.slim-scroll::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
+.slim-scroll::-webkit-scrollbar-thumb { background: rgb(124 58 237 / .28); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.slim-scroll::-webkit-scrollbar-thumb:hover { background: rgb(124 58 237 / .55); background-clip: content-box; }

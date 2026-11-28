@@ -40,16 +40,16 @@ const bodySchema = z.object({
 const INCLUDE = {
   user: { select: { id: true, name: true, role: true, photoUpdatedAt: true } },
   images: { select: { id: true, contentType: true }, orderBy: { createdAt: 'asc' } },
-  reactions: { select: { emoji: true, userId: true } },
+  reactions: { orderBy: { createdAt: 'asc' as const }, select: { emoji: true, userId: true, user: { select: { name: true } } } },
   _count: { select: { comments: true } },
 } satisfies Prisma.DailyUpdateInclude;
 type Row = Prisma.DailyUpdateGetPayload<{ include: typeof INCLUDE }>;
 
 /** Reactions as one entry per emoji with how many people chose it and whether the viewer did. */
-const reactionSummary = (rows: { emoji: string; userId: string }[], viewerId: string) =>
+const reactionSummary = (rows: { emoji: string; userId: string; user: { name: string } }[], viewerId: string) =>
   REACTIONS.map((emoji) => {
     const mine = rows.filter((r) => r.emoji === emoji);
-    return { emoji, count: mine.length, mine: mine.some((r) => r.userId === viewerId) };
+    return { emoji, count: mine.length, mine: mine.some((r) => r.userId === viewerId), by: mine.map((r) => (r.userId === viewerId ? 'You' : r.user.name)) };
   }).filter((r) => r.count > 0);
 
 const dto = (u: Row, viewerId: string) => ({
@@ -73,6 +73,10 @@ function dayProblem(day: Date): string | null {
   if (day.getTime() < today.getTime() - (BACKFILL_DAYS + 1) * DAY_MS) return 'You can only write an update for today or yesterday.';
   return null;
 }
+
+const LOCKED = 'An update can only be changed on the day it was written.';
+/** An update stays editable only on its own day; after that it is fixed. */
+const isLocked = (day: Date) => day.getTime() < toDate(isoDay(new Date())).getTime();
 
 /** Latest first. `before` (a date) continues from the oldest day of the previous page; days are never split. */
 updatesRouter.get('/', async (req, res) => {
@@ -116,6 +120,7 @@ updatesRouter.delete('/images/:id', async (req, res) => {
   if (!id.success) return res.status(404).json({ error: 'Not found.' });
   const img = await prisma.updateImage.findUnique({ where: { id: id.data }, include: { update: true } });
   if (!img || img.update.userId !== req.user!.id) return res.status(404).json({ error: 'Not found.' });
+  if (isLocked(img.update.date)) return res.status(403).json({ error: LOCKED });
   await prisma.updateImage.delete({ where: { id: img.id } });
   const left = await prisma.updateImage.count({ where: { updateId: img.updateId } });
   if (left === 0 && !img.update.done && !img.update.plan && !img.update.blockers) {
@@ -137,6 +142,7 @@ updatesRouter.put('/:date', async (req, res) => {
   if (problem) return res.status(400).json({ error: problem });
 
   const existing = await prisma.dailyUpdate.findUnique({ where: { userId_date: { userId: me.id, date: day } }, include: { _count: { select: { images: true } } } });
+  if (existing && isLocked(day)) return res.status(403).json({ error: LOCKED });
   const hasPictures = b.data.hasImages || (existing?._count.images ?? 0) > 0;
   if (!b.data.done && !b.data.plan && !b.data.blockers && !hasPictures) return res.status(400).json({ error: 'Write something or add a picture.' });
 
@@ -172,6 +178,7 @@ updatesRouter.put('/:date/images', (req, res, next) => {
 
   const update = await prisma.dailyUpdate.findUnique({ where: { userId_date: { userId: req.user!.id, date: day } }, include: { _count: { select: { images: true } } } });
   if (!update) return res.status(404).json({ error: 'Post the update first.' });
+  if (isLocked(day)) return res.status(403).json({ error: LOCKED });
   if (update._count.images >= MAX_IMAGES) return res.status(400).json({ error: `You can add up to ${MAX_IMAGES} pictures.` });
 
   const img = await prisma.updateImage.create({
@@ -186,6 +193,7 @@ updatesRouter.put('/:date/images', (req, res, next) => {
 updatesRouter.delete('/:date', async (req, res) => {
   const d = dateStr.safeParse(req.params.date);
   if (!d.success) return res.status(400).json({ error: d.error.issues[0].message });
+  if (isLocked(toDate(d.data))) return res.status(403).json({ error: LOCKED });
   await prisma.dailyUpdate.deleteMany({ where: { userId: req.user!.id, date: toDate(d.data) } });
   res.status(204).end();
 });
@@ -217,7 +225,7 @@ updatesRouter.post('/:id/reactions', async (req, res) => {
     ...(had ? [] : [prisma.updateReaction.create({ data: { updateId: id.data, userId: me.id, emoji: body.data.emoji } })]),
   ]);
 
-  const rows = await prisma.updateReaction.findMany({ where: { updateId: id.data }, select: { emoji: true, userId: true } });
+  const rows = await prisma.updateReaction.findMany({ where: { updateId: id.data }, orderBy: { createdAt: 'asc' }, select: { emoji: true, userId: true, user: { select: { name: true } } } });
   res.json({ reactions: reactionSummary(rows, me.id) });
 });
 
