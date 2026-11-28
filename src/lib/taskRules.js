@@ -3,6 +3,7 @@
 export const MAX_FILE_MB = 25;
 
 export const STATUS = {
+  scheduled: { label: 'Scheduled', badge: 'bg-tint text-accent-dark' },
   pending: { label: 'To do', badge: 'bg-soft text-muted' },
   submitted: { label: 'Under review', badge: 'bg-amber-500/10 text-amber-700' },
   rejected: { label: 'Needs rework', badge: 'bg-red-500/10 text-red-600' },
@@ -47,6 +48,25 @@ export function fmtSize(bytes) {
 
 export const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 export const fmtDateTime = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const fmtAssignmentTime = (iso) => new Date(iso).toLocaleString('en-IN', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
+  hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+});
+
+export function assignmentFields(iso) {
+  if (!iso) return { scheduled: false, date: '', time: '' };
+  const kolkata = new Date(new Date(iso).getTime() + 330 * 60_000).toISOString();
+  return { scheduled: true, date: kolkata.slice(0, 10), time: kolkata.slice(11, 16) };
+}
+
+export function assignmentTime({ scheduled, date, time }, dueDate) {
+  if (!scheduled) return { scheduledAt: null };
+  if (!date || !time) return { error: 'Choose both the assignment date and time.' };
+  const value = new Date(`${date}T${time}:00+05:30`);
+  if (!(value.getTime() > Date.now())) return { error: 'Choose an assignment date and time in the future.' };
+  if (dueDate && dueDate < date) return { error: 'The due date must be on or after the scheduled assignment date.' };
+  return { scheduledAt: value.toISOString() };
+}
 
 const todayYmd = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 

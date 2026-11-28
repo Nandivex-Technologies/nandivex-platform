@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
-import DatePicker from '../components/DatePicker.jsx';
 import { ItemAdder, ItemList, StatusBadge, TrashIcon } from '../components/tasks/TaskParts.jsx';
+import TaskEditor from '../components/tasks/TaskEditor.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { isManager, useSession } from '../lib/session.jsx';
-import { fileType, fmtDate, fmtDateTime, isOverdue, today } from '../lib/taskRules.js';
-import { deleteTask, getTask, removeItem, reviewTask, saveItem, submitProof, updateProofNote, updateTask } from '../lib/tasksApi.js';
+import { fileType, fmtAssignmentTime, fmtDate, fmtDateTime, isOverdue } from '../lib/taskRules.js';
+import { deleteTask, getTask, removeItem, reviewTask, saveItem, submitProof, updateProofNote } from '../lib/tasksApi.js';
 
 const Card = ({ title, hint, children, footer }) => (
   <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
@@ -46,7 +46,7 @@ export default function TaskDetail() {
   const [note, setNote] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [reviewError, setReviewError] = useState('');
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [editingNote, setEditingNote] = useState(null);
   const [editError, setEditError] = useState('');
@@ -64,7 +64,6 @@ export default function TaskDetail() {
   }, [location, navigate, toast]);
 
   const closeDelete = useCallback(() => setConfirmDelete(false), []);
-  const closeEdit = useCallback(() => setEditing(null), []);
   const closeItem = useCallback(() => setEditingItem(null), []);
   const closeNote = useCallback(() => setEditingNote(null), []);
 
@@ -88,34 +87,48 @@ export default function TaskDetail() {
   const activeProof = mine && task.status === 'submitted' ? task.submissions.at(-1) : null;
   const lastRejected = [...task.submissions].reverse().find((s) => s.decision === 'rejected');
 
+  if (editing) {
+    return (
+      <AdminLayout>
+        <TaskEditor key={task.id} task={task} onSave={(saved) => {
+          setTask(saved);
+          setEditing(false);
+          toast.success('Task updated');
+        }} onDiscard={(refresh) => {
+          setEditing(false);
+          if (refresh) getTask(id).then(setTask).catch((err) => toast.error(err.message));
+        }} />
+      </AdminLayout>
+    );
+  }
+
   /** Runs a call, shows its error as a toast, and returns whether it worked. */
   async function run(fn) {
     try { await fn(); return true; } catch (err) { toast.error(err.message); return false; }
   }
 
-  function changeList(role, submissionId, change) {
+  function changeProof(submissionId, change) {
     setTask((t) => {
       if (submissionId) return { ...t, submissions: t.submissions.map((s) => s.id === submissionId ? { ...s, items: change(s.items) } : s) };
-      const key = role === 'brief' ? 'brief' : 'draft';
-      return { ...t, [key]: change(t[key]) };
+      return { ...t, draft: change(t.draft) };
     });
   }
 
-  const saveTo = (role, submissionId, existing) => async ({ kind, text, url, file }) => {
-    const item = await saveItem(task.id, role, { kind, text, url, file, type: file ? fileType(file) : undefined }, { itemId: existing?.id, submissionId });
-    changeList(role, submissionId, (items) => existing
+  const saveProofItem = (submissionId, existing) => async ({ kind, text, url, file }) => {
+    const item = await saveItem(task.id, 'proof', { kind, text, url, file, type: file ? fileType(file) : undefined }, { itemId: existing?.id, submissionId });
+    changeProof(submissionId, (items) => existing
       ? items.map((i) => i.id === item.id ? { ...item, fileRevision: (i.fileRevision ?? 0) + 1 } : i)
       : [...items, item]);
     if (existing) closeItem();
   };
 
-  const editIn = (role, submissionId) => (item) => setEditingItem({ role, submissionId, item });
+  const editProofItem = (submissionId) => (item) => setEditingItem({ submissionId, item });
 
-  const removeFrom = (role, submissionId) => async (item) => {
+  const removeProofItem = (submissionId) => async (item) => {
     setBusyId(item.id);
     await run(async () => {
-      await removeItem(task.id, role, item.id, submissionId);
-      changeList(role, submissionId, (items) => items.filter((i) => i.id !== item.id));
+      await removeItem(task.id, 'proof', item.id, submissionId);
+      changeProof(submissionId, (items) => items.filter((i) => i.id !== item.id));
     });
     setBusyId(null);
   };
@@ -161,22 +174,6 @@ export default function TaskDetail() {
     }
   }
 
-  async function saveEdit(e) {
-    e.preventDefault();
-    if (editing.title.trim().length < 2) return setEditError('Give the task a title of at least 2 characters.');
-    setBusy(true);
-    setEditError('');
-    try {
-      setTask(await updateTask(task.id, { title: editing.title.trim(), description: editing.description.trim(), dueDate: editing.dueDate || null }));
-      setEditing(null);
-      toast.success('Task updated');
-    } catch (err) {
-      setEditError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function remove() {
     setBusy(true);
     try {
@@ -196,7 +193,7 @@ export default function TaskDetail() {
           footer={manager ? (
             <>
               <button type="button" onClick={() => setConfirmDelete(true)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10 disabled:opacity-40"><TrashIcon /> Delete task</button>
-              <button type="button" onClick={() => { setEditError(''); setEditing({ title: task.title, description: task.description, dueDate: task.dueDate || '' }); }} className="btn-line !py-2 text-[13px] sm:ml-auto">Edit details</button>
+              <button type="button" onClick={() => setEditing(true)} disabled={busy} className="btn-line !py-2 text-[13px] sm:ml-auto">Edit task</button>
             </>
           ) : null}
         >
@@ -208,16 +205,19 @@ export default function TaskDetail() {
             <Meta label="For">{manager ? <Link to={`/tasks/for/${task.assignee.id}`} className="font-semibold text-accent hover:text-accent-dark">{task.assignee.name}</Link> : task.assignee.name}<span className="text-muted"> · {task.assignee.role}</span></Meta>
             {task.createdBy && <Meta label="Assigned by">{task.createdBy.name}</Meta>}
             <Meta label="Due">{task.dueDate ? <span className={late ? 'font-semibold text-red-600' : ''}>{fmtDate(task.dueDate)}{late ? ' (overdue)' : ''}</span> : <span className="text-muted">No due date</span>}</Meta>
-            <Meta label="Assigned on">{fmtDate(task.createdAt)}</Meta>
+            <Meta label={task.scheduledAt ? 'Scheduled for' : 'Assigned on'}>{fmtAssignmentTime(task.scheduledAt || task.assignedAt || task.createdAt)}</Meta>
             {task.completedAt && <Meta label="Approved on">{fmtDate(task.completedAt)}</Meta>}
           </dl>
           {task.description && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{task.description}</p>}
+          {task.scheduledAt && task.scheduleReady === false && (
+            <p className="rounded-xl border border-line bg-tint/40 px-4 py-3 text-sm text-ink">Schedule draft. Open Edit task, check the material, and save to schedule delivery.</p>
+          )}
         </Card>
 
         {(task.brief.length > 0 || canEditMaterial) && (
-          <Card title="Material" hint={manager ? 'What the assignee needs to do this. Text, links, videos, audio, documents.' : undefined}>
-            <ItemList taskId={task.id} items={task.brief} onRemove={canEditMaterial && removeFrom('brief')} onEdit={canEditMaterial && editIn('brief')} busyId={busyId} />
-            {canEditMaterial && <ItemAdder onAdd={saveTo('brief')} disabled={task.brief.length >= 20} hint={task.brief.length >= 20 ? 'You can add up to 20 items.' : ''} />}
+          <Card title="Material">
+            <ItemList taskId={task.id} items={task.brief} version={task.reviewVersion} />
+            {!task.brief.length && <p className="text-sm text-muted">Use Edit task to add links or files.</p>}
           </Card>
         )}
 
@@ -226,8 +226,8 @@ export default function TaskDetail() {
           return <Card key={s.id} title={`Proof, attempt ${s.attempt}`} hint={`Handed in ${fmtDateTime(s.submittedAt)}`}>
             {s.note && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{s.note}</p>}
             {canEdit && <button type="button" onClick={() => { setEditError(''); setEditingNote({ id: s.id, note: s.note }); }} className="btn-line !py-2 text-[13px]">{s.note ? 'Edit reviewer note' : 'Add reviewer note'}</button>}
-            <ItemList taskId={task.id} items={s.items} onEdit={canEdit && editIn('proof', s.id)} onRemove={canEdit && s.items.length > 1 && removeFrom('proof', s.id)} busyId={busyId} version={task.reviewVersion} />
-            {canEdit && <ItemAdder onAdd={saveTo('proof', s.id)} disabled={s.items.length >= 20} hint={s.items.length >= 20 ? 'You can add up to 20 items.' : ''} />}
+            <ItemList taskId={task.id} items={s.items} onEdit={canEdit && editProofItem(s.id)} onRemove={canEdit && s.items.length > 1 && removeProofItem(s.id)} busyId={busyId} version={task.reviewVersion} />
+            {canEdit && <ItemAdder onAdd={saveProofItem(s.id)} disabled={s.items.length >= 20} hint={s.items.length >= 20 ? 'You can add up to 20 items.' : ''} />}
             {s.decision && (
               <div className={`rounded-xl border px-4 py-3 text-sm ${s.decision === 'approved' ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-800' : 'border-red-500/30 bg-red-500/5 text-red-700'}`}>
                 <p className="font-semibold">{s.decision === 'approved' ? 'Approved' : 'Sent back'} by {s.reviewedBy || 'a reviewer'}{s.reviewedAt ? `, ${fmtDateTime(s.reviewedAt)}` : ''}</p>
@@ -254,8 +254,8 @@ export default function TaskDetail() {
                 {lastRejected.reviewNote && <p className="mt-1 whitespace-pre-wrap break-words">{lastRejected.reviewNote}</p>}
               </div>
             )}
-            <ItemList taskId={task.id} items={task.draft} onRemove={removeFrom('proof')} onEdit={editIn('proof')} busyId={busyId} />
-            <ItemAdder onAdd={saveTo('proof')} disabled={task.draft.length >= 20} hint={task.draft.length >= 20 ? 'You can add up to 20 items.' : ''} />
+            <ItemList taskId={task.id} items={task.draft} onRemove={removeProofItem()} onEdit={editProofItem()} busyId={busyId} />
+            <ItemAdder onAdd={saveProofItem()} disabled={task.draft.length >= 20} hint={task.draft.length >= 20 ? 'You can add up to 20 items.' : ''} />
             <div>
               <label htmlFor="proof-note" className="mb-1.5 block text-sm font-semibold">Note for the reviewer</label>
               <textarea id="proof-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} placeholder="Optional" className="field resize-y" />
@@ -291,33 +291,9 @@ export default function TaskDetail() {
         )}
       </div>
 
-      {editing && (
-        <Dialog title="Edit task" onClose={closeEdit} wide>
-          <form onSubmit={saveEdit} noValidate className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="e-title" className="mb-1.5 block text-sm font-semibold">Title</label>
-              <input id="e-title" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} maxLength={120} className="field" />
-            </div>
-            <div>
-              <label htmlFor="e-due" className="mb-1.5 block text-sm font-semibold">Due date</label>
-              <DatePicker id="e-due" value={editing.dueDate} onChange={(val) => setEditing({ ...editing, dueDate: val })} min={today()} max="2100-12-31" placeholder="No due date" />
-            </div>
-            <div>
-              <label htmlFor="e-desc" className="mb-1.5 block text-sm font-semibold">Description</label>
-              <textarea id="e-desc" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} rows={4} maxLength={4000} className="field resize-y" />
-            </div>
-            {editError && <p role="alert" className="text-[13px] text-red-500">{editError}</p>}
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button type="button" onClick={closeEdit} className="btn-line">Cancel</button>
-              <button type="submit" disabled={busy} className="btn-solid">{busy ? 'Saving…' : 'Save'}</button>
-            </div>
-          </form>
-        </Dialog>
-      )}
-
       {editingItem && (
         <Dialog title={editingItem.item.kind === 'file' ? 'Replace file' : 'Edit item'} description={editingItem.item.kind === 'file' ? editingItem.item.fileName : undefined} onClose={closeItem}>
-          <ItemAdder item={editingItem.item} onAdd={saveTo(editingItem.role, editingItem.submissionId, editingItem.item)} />
+          <ItemAdder item={editingItem.item} onAdd={saveProofItem(editingItem.submissionId, editingItem.item)} />
         </Dialog>
       )}
 

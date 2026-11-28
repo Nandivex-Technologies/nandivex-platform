@@ -9,6 +9,7 @@ import { prisma } from '../db';
 import { getLinkPreview } from '../linkPreview';
 import { notify, notifyManagers } from '../notify';
 import { isAdminRole, isManagerRole } from '../roles';
+import { taskAssignmentNotification } from '../taskScheduler';
 
 /* Tasks. Founders, Co-Founders and Admins give a task to anyone. The task is explained with items (text, links,
    files) and the assignee hands in proof the same way. A manager other than the assignee then approves it, or
@@ -50,8 +51,11 @@ const taskDto = (t: TaskWithPeople) => ({
   id: t.id,
   title: t.title,
   description: t.description ?? '',
-  status: t.status.toLowerCase(),
+  status: t.scheduledAt ? 'scheduled' : t.status.toLowerCase(),
   dueDate: dateOnly(t.dueDate),
+  scheduledAt: t.scheduledAt?.toISOString() ?? null,
+  scheduleReady: t.scheduleReady,
+  assignedAt: t.scheduledAt ? null : (t.assignedAt ?? t.createdAt).toISOString(),
   assignee: { id: t.assignee.id, name: t.assignee.name, role: t.assignee.role, photoVersion: t.assignee.photoUpdatedAt ? t.assignee.photoUpdatedAt.getTime() : null },
   createdBy: t.createdBy ? { id: t.createdBy.id, name: t.createdBy.name } : null,
   createdAt: t.createdAt.toISOString(),
@@ -63,6 +67,7 @@ const itemDto = (i: TaskItem) => ({
   kind: i.kind.toLowerCase(),
   text: i.text ?? '',
   url: i.url ?? '',
+  description: i.description ?? '',
   fileName: i.fileName ?? '',
   contentType: i.contentType ?? '',
   size: i.size ?? 0,
@@ -86,7 +91,7 @@ const submissionDto = (s: SubmissionWithReviewer) => ({
 async function load(req: Request, res: Response, db: Prisma.TransactionClient = prisma): Promise<TaskWithPeople | null> {
   const id = String(req.params.id);
   const task = await db.task.findUnique({ where: { id }, include: PEOPLE });
-  if (!task || (!isManager(req.user!) && task.assigneeId !== req.user!.id)) {
+  if (!task || (!isManager(req.user!) && (task.assigneeId !== req.user!.id || task.scheduledAt))) {
     res.status(404).json({ error: 'Task not found.' });
     return null;
   }
@@ -98,13 +103,15 @@ function mutation(handler: (req: Request, res: Response) => Promise<unknown>): R
 }
 
 // Serialize proof changes, hand-in, and review for the same task.
-function withTaskLock<T>(req: Request, res: Response, change: (db: Prisma.TransactionClient, task: TaskWithPeople) => Promise<T>) {
+function withTaskLock<T>(req: Request, res: Response, change: (db: Prisma.TransactionClient, task: TaskWithPeople) => Promise<T>, timeout = 5000) {
   return prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT "id" FROM "Task" WHERE "id" = ${String(req.params.id)} FOR UPDATE`;
     const task = await load(req, res, db);
     return task ? change(db, task) : null;
-  });
+  }, { timeout });
 }
+
+const nextVersion = (task: Task) => new Date(Math.max(Date.now(), task.updatedAt.getTime() + 1));
 
 async function fullDto(task: TaskWithPeople) {
   const [items, submissions] = await Promise.all([
@@ -132,6 +139,14 @@ const dueDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid due date.')
   .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Pick a valid due date.');
+const scheduledTime = z.string().datetime({ message: 'Pick an assignment date and time.' });
+
+function scheduleProblem(scheduledAt: Date | null, due: string | null | undefined, mustBeFuture: boolean) {
+  if (!scheduledAt) return '';
+  if (mustBeFuture && scheduledAt.getTime() <= Date.now()) return 'Choose an assignment date and time in the future.';
+  const assignmentDay = new Date(scheduledAt.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  return due && due < assignmentDay ? 'The due date must be on or after the scheduled assignment date.' : '';
+}
 
 function requireManagerHere(req: Request, res: Response): boolean {
   if (isManager(req.user!)) return true;
@@ -140,7 +155,7 @@ function requireManagerHere(req: Request, res: Response): boolean {
 }
 
 tasksRouter.get('/', async (req, res) => {
-  const where: Prisma.TaskWhereInput = isManager(req.user!) ? {} : { assigneeId: req.user!.id };
+  const where: Prisma.TaskWhereInput = isManager(req.user!) ? {} : { assigneeId: req.user!.id, scheduledAt: null };
   const rows = await prisma.task.findMany({ where, include: PEOPLE, orderBy: { createdAt: 'desc' }, take: 1000 });
   res.json({ tasks: rows.map(taskDto) });
 });
@@ -148,10 +163,17 @@ tasksRouter.get('/', async (req, res) => {
 tasksRouter.post('/', async (req, res) => {
   if (!requireManagerHere(req, res)) return;
   const parsed = z
-    .object({ title, description: description.optional().default(''), assigneeId: z.string().min(1, 'Choose who this task is for.'), dueDate: dueDate.nullish() })
+    .object({
+      title, description: description.optional().default(''), assigneeId: z.string().min(1, 'Choose who this task is for.'),
+      dueDate: dueDate.nullish(), scheduledAt: scheduledTime.nullish(), prepareSchedule: z.boolean().optional(),
+    })
     .safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
   const d = parsed.data;
+  const scheduledAt = d.scheduledAt ? new Date(d.scheduledAt) : null;
+  const problem = scheduleProblem(scheduledAt, d.dueDate, true);
+  if (problem) return res.status(400).json({ error: problem });
+  if (d.prepareSchedule && !scheduledAt) return res.status(400).json({ error: 'Pick an assignment date and time before preparing a schedule.' });
   const assignee = await prisma.user.findUnique({ where: { id: d.assigneeId }, select: { id: true, role: true } });
   if (!assignee) return res.status(400).json({ error: 'That person was not found.' });
   if (isAdminRole(assignee.role)) return res.status(400).json({ error: 'Tasks cannot be given to an Admin.' });
@@ -162,34 +184,33 @@ tasksRouter.post('/', async (req, res) => {
       assigneeId: assignee.id,
       createdById: req.user!.id,
       dueDate: d.dueDate ? new Date(`${d.dueDate}T00:00:00Z`) : null,
+      scheduledAt,
+      scheduleReady: !d.prepareSchedule,
     },
     include: PEOPLE,
   });
-  if (assignee.id !== req.user!.id) {
-    await notify([assignee.id], { type: 'task_assigned', title: 'New task for you', body: task.title, link: `/tasks/${task.id}` });
+  if (!scheduledAt && assignee.id !== req.user!.id) {
+    await notify([assignee.id], taskAssignmentNotification(task));
   }
   return res.status(201).json({ task: taskDto(task) });
 });
+
+tasksRouter.post('/:id/confirm-schedule', mutation(async (req, res) => {
+  if (!requireManagerHere(req, res)) return;
+  const saved = await withTaskLock(req, res, async (db, task) => {
+    if (!task.scheduledAt || task.scheduleReady) return task;
+    return db.task.update({
+      where: { id: task.id },
+      data: { scheduleReady: true, updatedAt: nextVersion(task) },
+    });
+  });
+  if (saved) res.status(204).end();
+}));
 
 tasksRouter.get('/:id', async (req, res) => {
   const task = await load(req, res);
   if (!task) return;
   res.json({ task: await fullDto(task) });
-});
-
-tasksRouter.patch('/:id', async (req, res) => {
-  if (!requireManagerHere(req, res)) return;
-  const task = await load(req, res);
-  if (!task) return;
-  const parsed = z.object({ title, description, dueDate: dueDate.nullable() }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
-  const d = parsed.data;
-  const saved = await prisma.task.update({
-    where: { id: task.id },
-    data: { title: d.title, description: d.description || null, dueDate: d.dueDate ? new Date(`${d.dueDate}T00:00:00Z`) : null },
-    include: PEOPLE,
-  });
-  res.json({ task: await fullDto(saved) });
 });
 
 tasksRouter.delete('/:id', async (req, res) => {
@@ -213,6 +234,7 @@ async function itemScope(req: Request, res: Response, db: Prisma.TransactionClie
     return { taskId: task.id, role, submissionId: null };
   }
   if (task.assigneeId !== req.user!.id) { res.status(403).json({ error: 'Only the person the task is for can change proof.' }); return null; }
+  if (task.scheduledAt) { res.status(409).json({ error: 'This task has not been assigned yet.' }); return null; }
   const submissionId = req.query.submissionId;
   if (task.status !== 'SUBMITTED' && submissionId === undefined) return { taskId: task.id, role, submissionId: null };
   if (task.status === 'SUBMITTED' && typeof submissionId === 'string') {
@@ -228,9 +250,8 @@ function changeItems<T>(req: Request, res: Response, change: (db: Prisma.Transac
     const scope = await itemScope(req, res, db, task);
     if (!scope) return null;
     const result = await change(db, scope);
-    if (result !== null && scope.submissionId) {
-      const updatedAt = new Date(Math.max(Date.now(), task.updatedAt.getTime() + 1));
-      await db.task.update({ where: { id: task.id }, data: { updatedAt } });
+    if (result !== null && (scope.submissionId || scope.role === 'BRIEF')) {
+      await db.task.update({ where: { id: task.id }, data: { updatedAt: nextVersion(task) } });
     }
     return result;
   });
@@ -243,8 +264,10 @@ async function checkRoom(db: Prisma.TransactionClient, scope: ItemScope, res: Re
 }
 
 const textItem = z.object({ kind: z.literal('text'), text: z.string().trim().min(1, 'Write something first.').max(4000, 'Keep each text under 4000 characters.') });
+const itemDescription = z.string().trim().max(240, 'Keep the material description under 240 characters.').optional();
 const linkItem = z.object({
   kind: z.literal('link'),
+  description: itemDescription,
   url: z.string().trim().max(500, 'That link is too long.').refine((v) => {
     try { return ['http:', 'https:'].includes(new URL(v).protocol); } catch { return false; }
   }, 'Enter a full link that starts with http:// or https://'),
@@ -268,7 +291,7 @@ tasksRouter.post('/:id/items', mutation(async (req, res) => {
   const d = parsed.data;
   const item = await changeItems(req, res, async (db, scope) => {
     if (!(await checkRoom(db, scope, res))) return null;
-    return db.taskItem.create({ data: d.kind === 'text' ? { ...scope, kind: 'TEXT', text: d.text } : { ...scope, kind: 'LINK', url: d.url } });
+    return db.taskItem.create({ data: d.kind === 'text' ? { ...scope, kind: 'TEXT', text: d.text } : { ...scope, kind: 'LINK', url: d.url, description: d.description || null } });
   });
   if (item) res.status(201).json({ item: itemDto(item) });
 }));
@@ -282,22 +305,155 @@ tasksRouter.patch('/:id/items/:itemId', mutation(async (req, res) => {
     const id = String(req.params.itemId);
     const current = await db.taskItem.findFirst({ where: { ...scope, id, kind }, select: { id: true } });
     if (!current) { res.status(404).json({ error: 'Item not found.' }); return null; }
-    return db.taskItem.update({ where: { id }, data: d.kind === 'text' ? { text: d.text } : { url: d.url } });
+    return db.taskItem.update({ where: { id }, data: d.kind === 'text' ? { text: d.text } : { url: d.url, description: d.description === undefined ? undefined : d.description || null } });
   });
   if (item) res.json({ item: itemDto(item) });
 }));
 
-const allowedFile = (req: IncomingMessage) => FILE_TYPES.has(String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase());
+const uploadType = (req: IncomingMessage) => String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+const rawFile = express.raw({ type: (req) => FILE_TYPES.has(uploadType(req)), limit: MAX_FILE_BYTES });
 
-tasksRouter.put('/:id/files/:itemId?', express.raw({ type: allowedFile, limit: MAX_FILE_BYTES }), mutation(async (req, res) => {
-  const body = req.body as Buffer;
+function uploadData(req: Request, res: Response) {
+  const body = req.body;
   if (!Buffer.isBuffer(body) || body.length === 0) {
-    return res.status(400).json({ error: 'That file type is not supported. Use an image, audio, video, PDF, text, Office document or zip file.' });
+    res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
+    return null;
   }
-  const contentType = String(req.headers['content-type']).split(';')[0].trim().toLowerCase();
   const fileName = String(req.query.name ?? 'file').replace(/[\\/\r\n"]/g, '_').trim().slice(0, 120) || 'file';
-  const data = { fileName, contentType, size: body.length };
-  const bytes = new Uint8Array(body);
+  return { fileName, contentType: uploadType(req), size: body.length, data: new Uint8Array(body) };
+}
+
+const materialId = z.string().uuid();
+const materialItem = z.discriminatedUnion('kind', [
+  textItem.extend({ id: materialId }),
+  linkItem.extend({ id: materialId.optional() }),
+  z.object({ kind: z.literal('file'), id: materialId.optional(), uploadId: materialId.optional(), description: itemDescription }),
+]);
+
+async function saveMaterial(db: Prisma.TransactionClient, taskId: string, ownerId: string, items: z.infer<typeof materialItem>[]) {
+  const scope = { taskId, role: 'BRIEF' as const, submissionId: null };
+  const current = await db.taskItem.findMany({ where: scope, select: { id: true, kind: true } });
+  const existing = new Map(current.map((item) => [item.id, item.kind.toLowerCase()]));
+  const itemIds = items.flatMap((item) => item.id ? [item.id] : []);
+  const uploadIds = items.flatMap((item) => item.kind === 'file' && item.uploadId ? [item.uploadId] : []);
+  if (new Set(itemIds).size !== itemIds.length || new Set(uploadIds).size !== uploadIds.length ||
+      items.some((item) => item.id && existing.get(item.id) !== item.kind) ||
+      items.some((item) => item.kind === 'file' && !item.id && !item.uploadId)) return false;
+
+  const uploads = await db.taskMaterialUpload.findMany({
+    where: { id: { in: uploadIds }, taskId, ownerId, expiresAt: { gt: new Date() } },
+    select: { id: true, fileName: true, contentType: true, size: true },
+  });
+  if (uploads.length !== uploadIds.length) return false;
+  const files = new Map(uploads.map(({ id, ...metadata }) => [id, metadata]));
+
+  await db.taskItem.deleteMany({ where: { ...scope, id: { notIn: itemIds } } });
+  const addedAt = Date.now();
+  for (const [index, item] of items.entries()) {
+    const file = item.kind === 'file' && item.uploadId ? files.get(item.uploadId) : undefined;
+    const changes = item.kind === 'text' ? { text: item.text }
+      : item.kind === 'link' ? { url: item.url, description: item.description || null }
+      : { ...file, description: item.description || null };
+    const saved = item.id
+      ? await db.taskItem.update({ where: { id: item.id }, data: changes, select: { id: true } })
+      : await db.taskItem.create({ data: { ...scope, ...changes, kind: item.kind === 'file' ? 'FILE' : 'LINK', createdAt: new Date(addedAt + index) }, select: { id: true } });
+    if (item.kind === 'file' && item.uploadId) {
+      // Move bytes within PostgreSQL so saving many attachments never loads all files into the API.
+      const copied = await db.$executeRaw`INSERT INTO "TaskFile" ("itemId", "data")
+        SELECT ${saved.id}, "data" FROM "TaskMaterialUpload" WHERE "id" = ${item.uploadId}
+        ON CONFLICT ("itemId") DO UPDATE SET "data" = EXCLUDED."data"`;
+      if (copied !== 1) throw new Error('Staged material expired while saving.');
+    }
+  }
+  await db.taskMaterialUpload.deleteMany({ where: { id: { in: uploadIds }, taskId, ownerId } });
+  return true;
+}
+
+tasksRouter.patch('/:id', mutation(async (req, res) => {
+  if (!requireManagerHere(req, res)) return;
+  const parsed = z.object({
+    title, description, dueDate: dueDate.nullable(), reviewVersion: z.string().datetime().optional(),
+    scheduledAt: scheduledTime.nullable().optional(),
+    material: z.array(materialItem).max(MAX_ITEMS).optional(),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
+  const d = parsed.data;
+  const saved = await withTaskLock(req, res, async (db, task) => {
+    if ((d.material || d.reviewVersion || d.scheduledAt !== undefined) && d.reviewVersion !== task.updatedAt.toISOString()) {
+      res.status(409).json({ error: 'This task changed while you were editing. Reopen the editor to see the latest version.' });
+      return null;
+    }
+    if (d.scheduledAt !== undefined && !task.scheduledAt) {
+      res.status(409).json({ error: 'This task has already been assigned.' });
+      return null;
+    }
+    const scheduledAt = d.scheduledAt === undefined ? task.scheduledAt : d.scheduledAt ? new Date(d.scheduledAt) : null;
+    const problem = scheduleProblem(scheduledAt, d.dueDate, d.scheduledAt !== undefined);
+    if (problem) { res.status(400).json({ error: problem }); return null; }
+    if (d.material && (task.status === 'APPROVED' || !(await saveMaterial(db, task.id, req.user!.id, d.material)))) {
+      res.status(409).json({ error: 'The material could not be saved. Check the task status and selected files, then try again.' });
+      return null;
+    }
+    const assignNow = !!task.scheduledAt && d.scheduledAt === null;
+    const saved = await db.task.update({
+      where: { id: task.id },
+      data: {
+        title: d.title, description: d.description || null, dueDate: d.dueDate ? new Date(`${d.dueDate}T00:00:00Z`) : null, updatedAt: nextVersion(task),
+        scheduledAt, scheduleReady: d.scheduledAt === undefined ? undefined : true, assignedAt: assignNow ? new Date() : undefined,
+      },
+      include: PEOPLE,
+    });
+    if (assignNow && saved.assigneeId !== saved.createdById) {
+      await db.notification.create({ data: { userId: saved.assigneeId, ...taskAssignmentNotification(saved) } });
+    }
+    return saved;
+  }, 30_000);
+  if (saved) res.json({ task: await fullDto(saved) });
+}));
+
+tasksRouter.put('/:id/material-files/:uploadId', (req, res, next) => {
+  if (requireManagerHere(req, res)) next();
+}, rawFile, mutation(async (req, res) => {
+  const parsed = materialId.safeParse(req.params.uploadId);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid draft upload.' });
+  const upload = uploadData(req, res);
+  if (!upload) return;
+  const id = parsed.data;
+  const ownerId = req.user!.id;
+  await prisma.taskMaterialUpload.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+  const saved = await withTaskLock(req, res, async (db, task) => {
+    if (task.status === 'APPROVED') { res.status(409).json({ error: 'This task is already approved.' }); return null; }
+    const scope = { taskId: task.id, ownerId };
+    const current = await db.taskMaterialUpload.findUnique({ where: { id }, select: { taskId: true, ownerId: true } });
+    if (current && (current.taskId !== scope.taskId || current.ownerId !== ownerId)) {
+      res.status(409).json({ error: 'That draft upload is not available.' });
+      return null;
+    }
+    if (!current && await db.taskMaterialUpload.count({ where: scope }) >= MAX_ITEMS) {
+      res.status(400).json({ error: 'You can stage up to 20 files per task.' });
+      return null;
+    }
+    const data = { ...upload, expiresAt: new Date(Date.now() + 3_600_000) };
+    return db.taskMaterialUpload.upsert({ where: { id }, create: { ...scope, ...data, id }, update: data, select: { id: true } });
+  }, 30_000);
+  if (saved) res.status(204).end();
+}));
+
+tasksRouter.delete('/:id/material-files', mutation(async (req, res) => {
+  if (!requireManagerHere(req, res)) return;
+  const ids = z.array(materialId).max(MAX_ITEMS).safeParse(req.body?.uploadIds);
+  if (!ids.success) return res.status(400).json({ error: 'Invalid draft uploads.' });
+  await prisma.taskMaterialUpload.deleteMany({ where: { taskId: req.params.id, ownerId: req.user!.id, id: { in: ids.data } } });
+  res.status(204).end();
+}));
+
+tasksRouter.put('/:id/files/:itemId?', rawFile, mutation(async (req, res) => {
+  const upload = uploadData(req, res);
+  if (!upload) return;
+  const description = itemDescription.safeParse(req.query.description);
+  if (!description.success) return res.status(400).json({ error: description.error.issues[0].message });
+  const { data: bytes, ...metadata } = upload;
+  const data = { ...metadata, description: description.data === undefined ? undefined : description.data || null };
   const itemId = req.params.itemId;
   const item = await changeItems(req, res, async (db, scope) => {
     if (itemId) {
@@ -377,6 +533,7 @@ tasksRouter.post('/:id/submit', mutation(async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the note.' });
   const saved = await withTaskLock(req, res, async (db, task) => {
     if (task.assigneeId !== req.user!.id) { res.status(403).json({ error: 'Only the person the task is for can hand in proof.' }); return null; }
+    if (task.scheduledAt) { res.status(409).json({ error: 'This task has not been assigned yet.' }); return null; }
     if (task.status !== 'PENDING' && task.status !== 'REJECTED') { res.status(409).json({ error: 'This task is not waiting for proof.' }); return null; }
     const draft = await db.taskItem.findMany({ where: { taskId: task.id, role: 'PROOF', submissionId: null }, select: { id: true } });
     if (draft.length === 0) { res.status(400).json({ error: 'Add some proof first: text, a link or a file.' }); return null; }
@@ -384,7 +541,7 @@ tasksRouter.post('/:id/submit', mutation(async (req, res) => {
     await db.taskSubmission.create({
       data: { taskId: task.id, attempt: attempts + 1, note: parsed.data.note || null, items: { connect: draft.map((i) => ({ id: i.id })) } },
     });
-    return db.task.update({ where: { id: task.id }, data: { status: 'SUBMITTED', completedAt: null }, include: PEOPLE });
+    return db.task.update({ where: { id: task.id }, data: { status: 'SUBMITTED', completedAt: null, updatedAt: nextVersion(task) }, include: PEOPLE });
   });
   if (!saved) return;
   await notifyManagers({ type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` }, req.user!.id);
@@ -410,7 +567,7 @@ tasksRouter.post('/:id/review', mutation(async (req, res) => {
       where: { id: latest.id },
       data: { decision: approved ? 'APPROVED' : 'REJECTED', reviewNote: note || null, reviewedById: req.user!.id, reviewedAt: new Date() },
     });
-    return db.task.update({ where: { id: task.id }, data: { status: approved ? 'APPROVED' : 'REJECTED', completedAt: approved ? new Date() : null }, include: PEOPLE });
+    return db.task.update({ where: { id: task.id }, data: { status: approved ? 'APPROVED' : 'REJECTED', completedAt: approved ? new Date() : null, updatedAt: nextVersion(task) }, include: PEOPLE });
   });
   if (!saved) return;
   await notify([saved.assigneeId], {

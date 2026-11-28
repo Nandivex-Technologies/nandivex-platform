@@ -1,0 +1,48 @@
+import { prisma } from './db';
+
+export function taskAssignmentNotification(task: { id: string; title: string }) {
+  return { type: 'task_assigned', title: 'New task for you', body: task.title, link: `/tasks/${task.id}` };
+}
+
+// The transition and notification commit together, including when multiple API instances poll.
+export async function releaseDueTasks(now = new Date()) {
+  return prisma.$transaction(async (db) => {
+    const due = await db.$queryRaw<{ id: string; title: string; assigneeId: string; createdById: string | null; updatedAt: Date }[]>`
+      SELECT "id", "title", "assigneeId", "createdById", "updatedAt"
+      FROM "Task"
+      WHERE "scheduleReady" = true AND "scheduledAt" <= CAST(${now.toISOString()} AS timestamp)
+      ORDER BY "scheduledAt", "id"
+      LIMIT 50
+      FOR UPDATE SKIP LOCKED
+    `;
+    for (const task of due) {
+      await db.task.update({
+        where: { id: task.id },
+        data: { scheduledAt: null, assignedAt: now, updatedAt: new Date(Math.max(now.getTime(), task.updatedAt.getTime() + 1)) },
+      });
+    }
+    const notifications = due.filter((task) => task.assigneeId !== task.createdById);
+    if (notifications.length) {
+      await db.notification.createMany({
+        data: notifications.map((task) => ({ userId: task.assigneeId, ...taskAssignmentNotification(task) })),
+      });
+    }
+    return due.length;
+  }, { timeout: 15_000 });
+}
+
+export function startTaskScheduler() {
+  let running: Promise<void> | undefined;
+  function tick() {
+    if (running) return;
+    running = releaseDueTasks().then(() => {}).catch((err) => {
+      console.error('Could not release scheduled tasks', err);
+    }).finally(() => { running = undefined; });
+  }
+  const timer = setInterval(tick, 10_000).unref();
+  tick();
+  return () => {
+    clearInterval(timer);
+    return running;
+  };
+}

@@ -36,6 +36,7 @@ function PersonCard({ person, tasks, you }) {
         <div className="rounded-lg bg-soft/60 px-2 py-2"><p className="font-display text-lg font-extrabold text-emerald-700">{s.approved}</p><p className="text-[11px] text-muted">Approved</p></div>
       </div>
       <ApprovalMeter stats={s} />
+      {s.scheduled > 0 && <p className="text-xs font-semibold text-accent-dark">{s.scheduled} scheduled</p>}
     </Link>
   );
 }
@@ -119,7 +120,15 @@ function MyTasks() {
   useEffect(() => {
     if (!user) return;
     // Managers get every task from the API; only the ones given to this person belong here.
-    listTasks().then((all) => setTasks(all.filter((t) => t.assignee.id === user.id))).catch((err) => setError(err.message));
+    let active = true;
+    function refresh() {
+      listTasks().then((all) => {
+        if (active) { setTasks(all.filter((t) => t.assignee.id === user.id && !t.scheduledAt)); setError(''); }
+      }).catch((err) => { if (active) setError(err.message); });
+    }
+    refresh();
+    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
+    return () => { active = false; clearInterval(timer); };
   }, [user]);
 
   const all = tasks || [];

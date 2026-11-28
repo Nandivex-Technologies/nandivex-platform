@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { fetchItemFile, fetchLinkPreview } from '../../lib/tasksApi.js';
 import { ACCEPT, STATUS, fileProblem, fileType, fmtSize } from '../../lib/taskRules.js';
 import Dialog from '../admin/Dialog.jsx';
@@ -11,6 +11,7 @@ const ico = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke:
 export const TrashIcon = () => <svg {...ico}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
 const FileIcon = () => <svg {...ico}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5" /></svg>;
 const TextIcon = () => <svg {...ico}><path d="M4 6h16M4 10h16M4 14h16M4 18h10" /></svg>;
+const UploadIcon = () => <svg {...ico}><path d="M12 16V4m-5 5 5-5 5 5M5 16v4h14v-4" /></svg>;
 const LinkIcon = () => <svg {...ico}><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>;
 
 export function StatusBadge({ status, className = '' }) {
@@ -57,7 +58,7 @@ function FileView({ taskId, item }) {
         setShowPreview(true);
         load();
       }} />
-      {showPreview && <AttachmentPreviewDialog file={blob} name={item.fileName} type={type} error={error} onClose={closePreview} />}
+      {showPreview && <AttachmentPreviewDialog file={blob} name={item.fileName} type={type} description={item.description} error={error} onClose={closePreview} />}
       {error && !showPreview && <p role="alert" className="text-[13px] text-red-600">{error}</p>}
     </div>
   );
@@ -129,7 +130,7 @@ function parseLink(url) {
   }
 }
 
-function LinkPreview({ url }) {
+function LinkPreview({ url, description }) {
   const [open, setOpen] = useState(false);
   const [metadata, setMetadata] = useState(null);
   const [failedImage, setFailedImage] = useState('');
@@ -169,7 +170,7 @@ function LinkPreview({ url }) {
         )}
       </PreviewTile>
       {open && (
-        <Dialog title={title} onClose={close} wide="xl" portal>
+        <Dialog title={title} description={description} onClose={close} wide="xl" portal>
           <div className="space-y-4">
             {image && <img src={image} alt="" onError={handleImageError} className={cover ? 'max-h-56 w-full rounded-xl bg-soft object-contain' : 'size-10 rounded-lg object-contain'} />}
             {preview?.description && <p className="break-words text-sm leading-relaxed text-ink">{preview.description}</p>}
@@ -185,14 +186,14 @@ function LinkPreview({ url }) {
   );
 }
 
-function PickedFile({ file }) {
+function PickedFile({ file, description }) {
   const [showPreview, setShowPreview] = useState(false);
   const closePreview = useCallback(() => setShowPreview(false), []);
   const type = fileType(file);
   return (
     <>
       <FileTile file={file} name={file.name} size={file.size} type={type} onClick={() => setShowPreview(true)} />
-      {showPreview && <AttachmentPreviewDialog file={file} name={file.name} type={type} onClose={closePreview} />}
+      {showPreview && <AttachmentPreviewDialog file={file} name={file.name} type={type} description={description} onClose={closePreview} />}
     </>
   );
 }
@@ -200,15 +201,18 @@ function PickedFile({ file }) {
 /** One saved item: text, a link, or a file. */
 export function ItemView({ taskId, item, version }) {
   if (item.kind === 'text') return <TextPreview text={item.text} />;
-  if (item.kind === 'link') return <LinkPreview url={item.url} />;
+  if (item.kind === 'link') return <LinkPreview url={item.url} description={item.description} />;
   return <FileView key={`${taskId}:${item.id}:${version ?? ''}:${item.fileRevision ?? 0}`} taskId={taskId} item={item} />;
 }
 
 /** A framed item with an optional Remove button inside it. */
-export function ItemCard({ children, onRemove, onEdit, editLabel, removing }) {
+export function ItemCard({ children, onRemove, onEdit, editLabel, removing, description }) {
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface">
-      <div className="flex-1 px-4 py-3.5">{children}</div>
+      <div className="flex-1 px-4 py-3.5">
+        {children}
+        {description && <p className="mt-2 line-clamp-2 break-words text-sm text-muted">{description}</p>}
+      </div>
       {(onEdit || onRemove) && (
         <div className="flex flex-wrap justify-end gap-1 border-t border-line bg-soft/40 px-3 py-1.5">
           {onEdit && <button type="button" onClick={onEdit} disabled={removing} className="rounded-full px-3 py-1 text-[13px] font-semibold text-accent transition hover:bg-tint disabled:opacity-40">{editLabel}</button>}
@@ -225,7 +229,7 @@ export function ItemList({ taskId, items, onRemove, onEdit, busyId, version }) {
   return (
     <ul className={itemGrid}>
       {items.map((i) => (
-        <ItemCard key={i.id} onRemove={onRemove && (() => onRemove(i))} onEdit={onEdit && (() => onEdit(i))} editLabel={i.kind === 'file' ? 'Replace file' : 'Edit'} removing={busyId === i.id}>
+        <ItemCard key={i.id} description={i.description} onRemove={onRemove && (() => onRemove(i))} onEdit={onEdit && (() => onEdit(i))} editLabel={i.kind === 'file' ? 'Replace file' : 'Edit'} removing={busyId === i.id}>
           <ItemView taskId={taskId} item={i} version={version} />
         </ItemCard>
       ))}
@@ -236,32 +240,34 @@ export function ItemList({ taskId, items, onRemove, onEdit, busyId, version }) {
 const TABS = [['text', 'Text'], ['link', 'Link'], ['file', 'File']];
 
 /** Add a piece of text, a link or a file. `onAdd({ kind, text, url, file })` may be async; a thrown error is shown here. */
-export function ItemAdder({ onAdd, disabled = false, hint, item }) {
-  const [kind, setKind] = useState(item?.kind ?? 'text');
+export function ItemAdder({ onAdd, disabled = false, hint, item, material = false }) {
+  const [kind, setKind] = useState(item?.kind ?? (material ? 'file' : 'text'));
   const [text, setText] = useState(item?.text ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
-  const [file, setFile] = useState(null);
+  const [description, setDescription] = useState(item?.description ?? '');
+  const [file, setFile] = useState(item?.file ?? null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileInput = useRef(null);
+  const descriptionId = useId();
 
-  function pick(e) {
-    const f = e.target.files?.[0] || null;
+  function pick(f) {
     const problem = f ? fileProblem(f) : '';
     setError(problem);
     setFile(problem ? null : f);
-    if (problem) e.target.value = '';
+    if (problem && fileInput.current) fileInput.current.value = '';
   }
 
   async function add() {
     setError('');
     if (kind === 'text' && !text.trim()) return setError('Write something first.');
     if (kind === 'link' && !/^https?:\/\/\S+$/i.test(url.trim())) return setError('Enter a full link that starts with http:// or https://');
-    if (kind === 'file' && !file) return setError('Choose a file first.');
+    if (kind === 'file' && !file && !(material && item?.id)) return setError('Choose a file first.');
     setBusy(true);
     try {
-      await onAdd({ kind, text: text.trim(), url: url.trim(), file });
+      await onAdd({ kind, text: text.trim(), url: url.trim(), file: kind === 'file' ? file : null, description: description.trim() });
       setText(''); setUrl(''); setFile(null);
+      setDescription('');
       if (fileInput.current) fileInput.current.value = '';
     } catch (err) {
       setError(err.message || 'Could not save the item.');
@@ -271,43 +277,105 @@ export function ItemAdder({ onAdd, disabled = false, hint, item }) {
   }
 
   return (
-    <div className="rounded-xl border border-dashed border-line bg-soft/30 p-4">
-      {!item && <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="What to add">
-        {TABS.map(([key, label]) => (
+    <div className={material ? 'rounded-2xl border border-line bg-surface p-4 sm:p-5' : 'rounded-xl border border-dashed border-line bg-soft/30 p-4'}>
+      {!item && <div className={material ? 'inline-flex gap-1 rounded-xl bg-soft p-1' : 'flex flex-wrap gap-1.5'} role="tablist" aria-label="What to add">
+        {(material ? [TABS[2], TABS[1]] : TABS).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={kind === key} onClick={() => { setKind(key); setError(''); }}
-            className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${kind === key ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-accent'}`}>{label}</button>
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition ${kind === key ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-accent'}`}>
+            {material && (key === 'file' ? <FileIcon /> : <LinkIcon />)}{label}
+          </button>
         ))}
       </div>}
       <div className={item ? undefined : 'mt-3'}>
         {kind === 'text' && <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={4000} placeholder="Write here…" aria-label="Text" className="field resize-y" />}
         {kind === 'link' && <input value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500} placeholder="https://" aria-label="Link" className="field" />}
-        {kind === 'file' && (
+        {kind === 'file' && material && (
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-accent/40 bg-tint/30 px-4 py-5 transition hover:bg-tint/60 focus-within:ring-2 focus-within:ring-accent"
+            onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+              event.preventDefault();
+              if (!disabled && !busy && event.dataTransfer.files[0]) pick(event.dataTransfer.files[0]);
+            }}>
+            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(event) => pick(event.target.files?.[0] ?? null)} aria-label="File" disabled={disabled || busy} className="sr-only" />
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-accent"><UploadIcon /></span>
+            <span className="min-w-0">
+              <span className="block break-words text-sm font-semibold text-ink">{file?.name || item?.fileName || 'Choose a file or drag it here'}</span>
+              <span className="mt-1 block text-xs text-muted">{file ? `${fmtSize(file.size)} · Click to choose a different file` : item?.fileName ? 'Click to replace this file' : 'Images, audio, video, PDFs, documents and ZIP files up to 25 MB'}</span>
+            </span>
+          </label>
+        )}
+        {kind === 'file' && !material && (
           <div>
-            <input ref={fileInput} type="file" accept={ACCEPT} onChange={pick} aria-label="File"
+            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(event) => pick(event.target.files?.[0] ?? null)} aria-label="File"
               className="block w-full cursor-pointer rounded-xl border border-line bg-surface text-sm text-muted file:mr-4 file:cursor-pointer file:border-0 file:bg-tint file:px-4 file:py-3 file:text-sm file:font-semibold file:text-accent-dark hover:file:bg-accent/15" />
             <p className="mt-1.5 text-[13px] text-muted">Image, audio, video, PDF, document or zip. Up to 25 MB.</p>
+          </div>
+        )}
+        {material && kind !== 'text' && (
+          <div className="mt-4">
+            <label htmlFor={descriptionId} className="mb-1.5 block text-sm font-semibold">Short description <span className="font-normal text-muted">(optional)</span></label>
+            <textarea id={descriptionId} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={240} rows={2} placeholder="What should the assignee know about this material?" className="field resize-y" />
           </div>
         )}
       </div>
       {error && <p role="alert" className="mt-2 text-[13px] text-red-500">{error}</p>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-[13px] text-muted">{hint}</p>
-        <button type="button" onClick={add} disabled={disabled || busy} className="btn-line !py-2 text-[13px]">{item ? (busy ? 'Saving…' : 'Save') : (busy ? 'Adding…' : 'Add')}</button>
+        <button type="button" onClick={add} disabled={disabled || busy} className={material ? 'btn-solid !py-2 text-[13px]' : 'btn-line !py-2 text-[13px]'}>
+          {material ? (item ? 'Update item' : 'Add material') : item ? (busy ? 'Saving…' : 'Save') : (busy ? 'Adding…' : 'Add')}
+        </button>
       </div>
     </div>
   );
 }
 
 /** Items picked but not saved yet (the new-task form): text, link or the chosen file. */
-export function PendingList({ items, onRemove }) {
+export function PendingList({ taskId, items, onRemove, onEdit, version }) {
   if (items.length === 0) return null;
   return (
     <ul className={itemGrid}>
       {items.map((i) => (
-        <ItemCard key={i.key} onRemove={() => onRemove(i.key)}>
-          {i.kind === 'file' ? <PickedFile file={i.file} /> : <ItemView item={i} />}
+        <ItemCard key={i.key} description={i.description} onRemove={() => onRemove(i.key)} onEdit={onEdit && (() => onEdit(i.key))} editLabel="Edit">
+          {i.file ? <PickedFile file={i.file} description={i.description} /> : <ItemView taskId={taskId} item={i} version={version} />}
         </ItemCard>
       ))}
     </ul>
+  );
+}
+
+export function MaterialEditor({ taskId, items, setItems, disabled, version }) {
+  const [editingKey, setEditingKey] = useState(null);
+  const editor = useRef(null);
+  const item = items.find((entry) => entry.key === editingKey);
+  const full = items.length >= 20;
+  useEffect(() => {
+    if (editingKey) editor.current?.scrollIntoView({ block: 'nearest' });
+  }, [editingKey]);
+
+  function save(values) {
+    const key = item?.key ?? crypto.randomUUID();
+    const draft = { ...item, ...values, key };
+    if (values.file) draft.uploadId ??= crypto.randomUUID();
+    setItems(item ? items.map((entry) => entry.key === key ? draft : entry) : [...items, draft]);
+    setEditingKey(null);
+  }
+
+  function remove(key) {
+    setItems(items.filter((entry) => entry.key !== key));
+    if (key === editingKey) setEditingKey(null);
+  }
+
+  return (
+    <div className="space-y-3">
+      <PendingList taskId={taskId} items={items} version={version} onRemove={remove} onEdit={setEditingKey} />
+      <div ref={editor} className="space-y-2">
+        {item && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="font-semibold">Edit material</span>
+            <button type="button" className="font-semibold text-accent" onClick={() => setEditingKey(null)}>Cancel item edit</button>
+          </div>
+        )}
+        <ItemAdder key={item?.key ?? 'new'} item={item} material onAdd={save} disabled={disabled || (!item && full)} hint={!item && full ? 'You can add up to 20 items.' : ''} />
+      </div>
+    </div>
   );
 }

@@ -43,6 +43,7 @@ model User {
   tasksAssigned      Task[]               @relation("TaskAssignee")
   tasksCreated       Task[]               @relation("TaskCreator")
   tasksReviewed      TaskSubmission[]     @relation("TaskReviewer")
+  taskMaterialUploads TaskMaterialUpload[]
 }
 
 // Personal and payroll details each person keeps about themselves. PAN and the bank account number are
@@ -235,15 +236,20 @@ model Task {
   createdById String?
   createdBy   User?            @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
   dueDate     DateTime?        @db.Date
+  scheduledAt DateTime?
+  scheduleReady Boolean        @default(true)
+  assignedAt  DateTime?
   status      TaskStatus       @default(PENDING)
   completedAt DateTime?
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   items       TaskItem[]
   submissions TaskSubmission[]
+  materialUploads TaskMaterialUpload[]
 
   @@index([assigneeId, status])
   @@index([status, createdAt])
+  @@index([scheduleReady, scheduledAt])
 }
 
 // One time the assignee handed in proof, and what the reviewing manager decided about it.
@@ -275,6 +281,7 @@ model TaskItem {
   kind         TaskItemKind
   text         String?
   url          String?
+  description  String?
   fileName     String?
   contentType  String?
   size         Int?
@@ -290,4 +297,21 @@ model TaskFile {
   itemId String   @id
   item   TaskItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
   data   Bytes
+}
+
+// Newly selected files are private until a manager saves the task edit.
+model TaskMaterialUpload {
+  id          String   @id
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  fileName    String
+  contentType String
+  size        Int
+  data        Bytes
+  expiresAt   DateTime
+
+  @@index([taskId, ownerId])
+  @@index([expiresAt])
 }

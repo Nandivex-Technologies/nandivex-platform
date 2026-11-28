@@ -17,13 +17,17 @@ export async function getTask(id) {
   return task;
 }
 
-/** { title, description, assigneeId, dueDate: 'YYYY-MM-DD' | null } */
+/** Creates an immediate assignment or a future assignment. */
 export async function createTask(values) {
   const { task } = await api('/tasks', { method: 'POST', body: values });
   return task;
 }
 
-/** { title, description, dueDate }. Returns the full task. */
+export function confirmTaskSchedule(id) {
+  return api(`/tasks/${id}/confirm-schedule`, { method: 'POST' });
+}
+
+/** Saves task details and the optional material draft in one update. */
 export async function updateTask(id, values) {
   const { task } = await api(`/tasks/${id}`, { method: 'PATCH', body: values });
   return task;
@@ -45,6 +49,7 @@ export async function saveItem(id, role, values, { itemId, submissionId } = {}) 
   const suffix = itemId ? `/${itemId}` : '';
   if (values.kind === 'file') {
     query.set('name', values.file.name);
+    if (values.description !== undefined) query.set('description', values.description);
     const blob = new Blob([values.file], { type: values.type });
     const { item } = await apiUpload(`/tasks/${id}/files${suffix}?${query}`, blob);
     return item;
@@ -53,9 +58,17 @@ export async function saveItem(id, role, values, { itemId, submissionId } = {}) 
   return item;
 }
 
-export const addTextItem = (id, role, text) => saveItem(id, role, { kind: 'text', text });
-export const addLinkItem = (id, role, url) => saveItem(id, role, { kind: 'link', url });
-export const addFileItem = (id, role, file, type) => saveItem(id, role, { kind: 'file', file, type });
+export const addLinkItem = (id, role, url, description) => saveItem(id, role, { kind: 'link', url, description });
+export const addFileItem = (id, role, file, type, description) => saveItem(id, role, { kind: 'file', file, type, description });
+
+export function stageMaterialFile(taskId, uploadId, file, type) {
+  const query = new URLSearchParams({ name: file.name });
+  return apiUpload(`/tasks/${taskId}/material-files/${uploadId}?${query}`, new Blob([file], { type }));
+}
+
+export function discardMaterialFiles(taskId, uploadIds) {
+  return api(`/tasks/${taskId}/material-files`, { method: 'DELETE', body: { uploadIds } });
+}
 
 export function removeItem(id, role, itemId, submissionId) {
   return api(`/tasks/${id}/items/${itemId}?${itemQuery(role, submissionId)}`, { method: 'DELETE' });
