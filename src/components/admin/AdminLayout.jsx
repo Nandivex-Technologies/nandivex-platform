@@ -66,6 +66,14 @@ function TasksIcon() {
     </svg>
   );
 }
+function UpdatesIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M8 9h8M8 13h8M8 17h4" />
+    </svg>
+  );
+}
 function PanelIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -101,6 +109,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
   { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Task' }] },
   { match: (p) => p.startsWith('/tasks'), trail: [{ label: 'Tasks' }] },
+  { match: (p) => p.startsWith('/updates'), trail: [{ label: 'Daily updates' }] },
   { match: (p) => p.startsWith('/profile'), trail: [{ label: 'Profile' }] },
   { match: (p) => p.startsWith('/home'), trail: [{ label: 'Home' }] },
 ];
@@ -117,11 +126,24 @@ export default function AdminLayout({ children }) {
   const websiteActive = careersActive || contactActive;
 
   const manager = isManager(user);
-  const nav = [
-    { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
-    { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
+  const sections = [
+    {
+      label: 'Workspace',
+      items: [
+        { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
+        { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
+        { to: '/updates', label: 'Daily updates', icon: <UpdatesIcon />, active: pathname.startsWith('/updates') },
+      ],
+    },
     ...(manager ? [
-      { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive },
+      { label: 'People', items: [{ to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive }] },
+      {
+        label: 'Website',
+        items: [
+          { to: '/admin/careers', label: 'Careers', icon: <BriefcaseIcon />, active: careersActive },
+          { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
+        ],
+      },
     ] : []),
   ];
   const trail = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;
@@ -161,26 +183,17 @@ export default function AdminLayout({ children }) {
         </div>
 
         <nav className="shell-nav" aria-label="Main">
-          <div className="shell-label">Menu</div>
-          {nav.map((item) => (
-            <Link key={item.to} to={item.to} className={`shell-item${item.active ? ' active' : ''}`} aria-current={item.active ? 'page' : undefined} title={item.label}>
-              <span className="shell-ico">{item.icon}</span>
-              <span>{item.label}</span>
-            </Link>
+          {sections.map((section, i) => (
+            <div key={section.label} className="contents">
+              <div className={`shell-label${i > 0 ? ' shell-label-gap' : ''}`}>{section.label}</div>
+              {section.items.map((item) => (
+                <Link key={item.to} to={item.to} className={`shell-item${item.active ? ' active' : ''}`} aria-current={item.active ? 'page' : undefined} title={item.label}>
+                  <span className="shell-ico">{item.icon}</span>
+                  <span>{item.label}</span>
+                </Link>
+              ))}
+            </div>
           ))}
-          {manager && (
-            <>
-              <div className="shell-label shell-label-gap">Website</div>
-              <Link to="/admin/careers" className={`shell-item${careersActive ? ' active' : ''}`} aria-current={careersActive ? 'page' : undefined} title="Careers">
-                <span className="shell-ico"><BriefcaseIcon /></span>
-                <span>Careers</span>
-              </Link>
-              <Link to="/admin/contact" className={`shell-item${contactActive ? ' active' : ''}`} aria-current={contactActive ? 'page' : undefined} title="Contact">
-                <span className="shell-ico"><MailIcon /></span>
-                <span>Contact</span>
-              </Link>
-            </>
-          )}
         </nav>
 
         <div className="shell-foot" ref={footRef}>
