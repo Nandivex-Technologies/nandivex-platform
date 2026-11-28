@@ -39,7 +39,7 @@ export default function Home() {
   // Tasks given to this person (a manager sees the card only once they have one).
   useEffect(() => {
     if (!user) return;
-    listTasks().then((all) => setMyTasks(all.filter((t) => t.assignee.id === user.id))).catch(() => setMyTasks([]));
+    listTasks().then((all) => setMyTasks(all.filter((t) => t.assignee.id === user.id && !t.scheduledAt))).catch(() => setMyTasks([]));
   }, [user]);
 
   const firstName = (user?.name || '').trim().split(/\s+/)[0];

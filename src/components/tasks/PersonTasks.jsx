@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '../Toast.jsx';
 import { StatusBadge } from './TaskParts.jsx';
-import { fmtDate, statusOf } from '../../lib/taskRules.js';
+import { fmtAssignmentTime, fmtDate, statusOf } from '../../lib/taskRules.js';
 
 /* Shared pieces for looking at one person's tasks: the numbers, the list of tasks, and a card for profile pages. */
 
@@ -20,23 +20,25 @@ export function useNavToast() {
   }, [location, navigate, toast]);
 }
 
-/** Counts for a list of tasks. `rate` is the share of all tasks that are approved, as a whole percent. */
+/** Counts for a list of tasks. `rate` is the share of assigned tasks that are approved. */
 export function taskStats(tasks) {
-  const s = { total: tasks.length, pending: 0, submitted: 0, rejected: 0, approved: 0, missed: 0, rate: 0 };
+  const s = { total: tasks.length, scheduled: 0, pending: 0, submitted: 0, rejected: 0, approved: 0, missed: 0, rate: 0 };
   for (const t of tasks) s[statusOf(t)] += 1;
-  s.rate = s.total ? Math.round((s.approved / s.total) * 100) : 0;
+  const assigned = s.total - s.scheduled;
+  s.rate = assigned ? Math.round((s.approved / assigned) * 100) : 0;
   return s;
 }
 
 /** How much of the work is approved: a bar with the percentage, the count, and a red pill when something is overdue. */
 export function ApprovalMeter({ stats }) {
-  const { approved, total, rate, missed } = stats;
+  const { approved, total, rate, missed, scheduled } = stats;
+  const assigned = total - scheduled;
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[13px] text-muted">
-          <span className="font-display text-lg font-extrabold text-ink">{total === 0 ? '0%' : `${rate}%`}</span>
-          <span className="ml-1.5">{total === 0 ? 'No tasks yet' : `approved · ${approved} of ${total}`}</span>
+          <span className="font-display text-lg font-extrabold text-ink">{rate}%</span>
+          <span className="ml-1.5">{assigned === 0 ? 'No assigned tasks yet' : `approved · ${approved} of ${assigned}`}</span>
         </p>
         {missed > 0 && (
           <span className="inline-flex flex-none items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-semibold text-red-600">
@@ -64,8 +66,8 @@ const TILES = [
 export function StatsTiles({ stats }) {
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {TILES.map(([key, label, tone]) => (
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 ${stats.scheduled ? 'xl:grid-cols-7' : ''}`}>
+        {(stats.scheduled ? [...TILES, ['scheduled', 'Scheduled', 'text-accent-dark']] : TILES).map(([key, label, tone]) => (
           <div key={key} className="rounded-xl border border-line bg-soft/50 px-4 py-3">
             <p className="text-xs text-muted">{label}</p>
             <p className={`mt-0.5 font-display text-2xl font-extrabold ${tone}`}>{stats[key]}</p>
@@ -91,6 +93,7 @@ export function TaskRows({ tasks, showWho = false }) {
                 <span className="block truncate font-semibold">{t.title}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   {showWho ? <span>For {t.assignee.name}</span> : t.createdBy && <span>From {t.createdBy.name}</span>}
+                  {t.scheduledAt && <span>{t.scheduleReady === false ? 'Draft for' : 'Scheduled for'} {fmtAssignmentTime(t.scheduledAt)}</span>}
                   {t.dueDate && <span className={late ? 'font-semibold text-red-600' : ''}>{late ? 'Was due' : 'Due'} {fmtDate(t.dueDate)}</span>}
                   {t.completedAt && t.status === 'approved' && <span>Approved {fmtDate(t.completedAt)}</span>}
                 </span>

@@ -9,7 +9,7 @@ import { statusOf } from '../lib/taskRules.js';
 import { listTasks } from '../lib/tasksApi.js';
 
 const PlusIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
-const TABS = [['all', 'All'], ['pending', 'To do'], ['submitted', 'Under review'], ['rejected', 'Needs rework'], ['missed', 'Missed'], ['approved', 'Approved']];
+const TABS = [['all', 'All'], ['scheduled', 'Scheduled'], ['pending', 'To do'], ['submitted', 'Under review'], ['rejected', 'Needs rework'], ['missed', 'Missed'], ['approved', 'Approved']];
 
 /** One person's tasks, for a Founder, Co-Founder or Admin: who they are, how they are doing, and every task with its status. */
 export default function TaskPerson() {
@@ -35,7 +35,7 @@ export default function TaskPerson() {
   }, [id]);
 
   const stats = taskStats(tasks || []);
-  const counts = { all: stats.total, pending: stats.pending, submitted: stats.submitted, rejected: stats.rejected, missed: stats.missed, approved: stats.approved };
+  const counts = { ...stats, all: stats.total };
   const shown = filter === 'all' ? tasks || [] : (tasks || []).filter((t) => statusOf(t) === filter);
 
   return (

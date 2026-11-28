@@ -60,7 +60,7 @@ function AttachmentPreview({ file, name, type }) {
   );
 }
 
-export default function AttachmentPreviewDialog({ file, name, type, error, onClose }) {
+export default function AttachmentPreviewDialog({ file, name, type, description, error, onClose }) {
   const [downloadUrl, setDownloadUrl] = useState('');
 
   useEffect(() => {
@@ -71,7 +71,7 @@ export default function AttachmentPreviewDialog({ file, name, type, error, onClo
   }, [file]);
 
   return (
-    <Dialog title={name} onClose={onClose} wide="2xl" portal>
+    <Dialog title={name} description={description} onClose={onClose} wide="2xl" portal>
       {downloadUrl && (
         <div className="mb-3 flex justify-end">
           <a href={downloadUrl} download={name} aria-label={`Download ${name}`} className="btn-line !py-2 text-[13px]">

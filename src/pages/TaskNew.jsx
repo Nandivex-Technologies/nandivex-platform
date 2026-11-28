@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import Avatar from '../components/Avatar.jsx';
-import { ItemAdder, PendingList } from '../components/tasks/TaskParts.jsx';
+import AssignmentTiming from '../components/tasks/AssignmentTiming.jsx';
+import { MaterialEditor } from '../components/tasks/TaskParts.jsx';
 import { isAdminRole } from '../data/roles.js';
 import { listEmployees } from '../lib/employeesApi.js';
-import { fileType, today } from '../lib/taskRules.js';
-import { addFileItem, addLinkItem, addTextItem, createTask } from '../lib/tasksApi.js';
+import { assignmentFields, assignmentTime, fileType, today } from '../lib/taskRules.js';
+import { addFileItem, addLinkItem, confirmTaskSchedule, createTask } from '../lib/tasksApi.js';
 import { useSession } from '../lib/session.jsx';
 
 function Field({ id, label, hint, error, children }) {
@@ -27,11 +28,11 @@ export default function TaskNew() {
   const forId = useSearchParams()[0].get('for') || '';
   const [people, setPeople] = useState(null);
   const [v, setV] = useState({ title: '', description: '', assigneeIds: forId ? [forId] : [], dueDate: '' });
+  const [timing, setTiming] = useState(() => assignmentFields());
   const [items, setItems] = useState([]);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
-  const keySeq = useRef(0);
 
   useEffect(() => { listEmployees().then(setPeople).catch(() => setPeople([])); }, []);
   const [query, setQuery] = useState('');
@@ -51,57 +52,68 @@ export default function TaskNew() {
 
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
 
-  function addItem({ kind, text, url, file }) {
-    const key = ++keySeq.current;
-    setItems((list) => [...list, { key, kind, text, url, file }]);
-  }
-
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     const found = {};
     if (v.title.trim().length < 2) found.title = 'Give the task a title of at least 2 characters.';
     if (!v.assigneeIds.length) found.assigneeIds = 'Choose at least one person.';
+    const { scheduledAt, error } = assignmentTime(timing, v.dueDate);
+    if (error) found.timing = error;
     setErrors(found);
     if (Object.keys(found).length) return;
     setBusy(true);
     setFormError('');
     // One task per person, so each person has their own proof and their own review.
-    let first = null;
-    let created = 0;
+    const created = [];
     let itemFailures = 0;
+    let scheduleDrafts = 0;
     const missing = [];
+    const prepareSchedule = !!scheduledAt && items.length > 0;
     for (const id of v.assigneeIds) {
-      let task;
       try {
-        task = await createTask({ title: v.title.trim(), description: v.description.trim(), assigneeId: id, dueDate: v.dueDate || null });
+        const task = await createTask({
+          title: v.title.trim(), description: v.description.trim(), assigneeId: id, dueDate: v.dueDate || null, scheduledAt, prepareSchedule,
+        });
+        created.push(task);
       } catch (err) {
         missing.push(everyone.find((p) => p.id === id)?.name || 'someone');
         if (v.assigneeIds.length === 1) setFormError(err.message);
-        continue;
-      }
-      created += 1;
-      first = first || task;
-      // The task exists now. If an item fails, the task is still there and can be fixed on its own page.
-      for (const i of items) {
-        try {
-          if (i.kind === 'text') await addTextItem(task.id, 'brief', i.text);
-          else if (i.kind === 'link') await addLinkItem(task.id, 'brief', i.url);
-          else await addFileItem(task.id, 'brief', i.file, fileType(i.file));
-        } catch {
-          itemFailures += 1;
-        }
       }
     }
-    if (!created) {
+    for (const task of created) {
+      let incomplete = false;
+      for (const i of items) {
+        try {
+          if (i.kind === 'link') await addLinkItem(task.id, 'brief', i.url, i.description);
+          else await addFileItem(task.id, 'brief', i.file, fileType(i.file), i.description);
+        } catch {
+          itemFailures += 1;
+          incomplete = true;
+        }
+      }
+      if (prepareSchedule) {
+        if (!incomplete) {
+          try { await confirmTaskSchedule(task.id); } catch { incomplete = true; }
+        }
+        if (incomplete) scheduleDrafts += 1;
+      }
+    }
+    if (!created.length) {
       setFormError((e) => e || 'No task could be created. Please try again.');
       setBusy(false);
       return;
     }
     const problems = [];
-    if (missing.length) problems.push(`not created for ${missing.join(', ')}`);
-    if (itemFailures) problems.push(`${itemFailures} item${itemFailures > 1 ? 's' : ''} could not be added`);
-    const toast = `${created === 1 ? 'Task assigned' : `Task assigned to ${created} people`}${problems.length ? `, but ${problems.join(' and ')}.` : ''}`;
-    const to = created === 1 ? `/tasks/${first.id}` : forId ? `/tasks/for/${forId}` : '/tasks';
+    if (missing.length) problems.push(`Could not create tasks for ${missing.join(', ')}`);
+    if (itemFailures) problems.push(`Could not add ${itemFailures} material item${itemFailures > 1 ? 's' : ''}`);
+    if (scheduleDrafts) problems.push(`${scheduleDrafts === 1 ? 'One schedule needs' : `${scheduleDrafts} schedules need`} review before release`);
+    const count = created.length - scheduleDrafts;
+    const action = scheduledAt ? 'scheduled' : 'assigned';
+    const summary = count === 0 ? (scheduleDrafts === 1 ? 'Schedule saved as a draft' : 'Schedules saved as drafts')
+      : count === 1 ? `Task ${action}` : `Task ${action} for ${count} people`;
+    const toast = problems.length ? `${summary}. ${problems.join('. ')}.` : summary;
+    const to = created.length === 1 ? `/tasks/${created[0].id}` : forId ? `/tasks/for/${forId}` : '/tasks';
     navigate(to, { state: { toast, error: problems.length > 0 } });
   }
 
@@ -146,27 +158,30 @@ export default function TaskNew() {
             </Field>
           </div>
 
+          <AssignmentTiming value={timing} onChange={setTiming} error={errors.timing} disabled={busy} />
+
           <Field id="t-desc" label="Description" hint="Optional. Explain what needs to be done.">
             <textarea id="t-desc" value={v.description} onChange={(e) => set('description')(e.target.value)} rows={4} maxLength={4000} className="field resize-y" />
           </Field>
 
           <div>
             <p className="mb-1.5 text-sm font-semibold">Material</p>
-            <p className="mb-3 text-[13px] text-muted">Anything that helps them do it: more text, a link, a video, an audio note, a document. Optional.</p>
-            <div className="space-y-3">
-              <PendingList items={items} onRemove={(key) => setItems((list) => list.filter((i) => i.key !== key))} />
-              <ItemAdder onAdd={addItem} hint={items.length >= 20 ? 'You can add up to 20 items.' : ''} disabled={items.length >= 20} />
-            </div>
+            <p className="mb-3 text-[13px] text-muted">Add links or files that help the assignee complete the task.</p>
+            <fieldset disabled={busy}>
+              <MaterialEditor items={items} setItems={setItems} disabled={busy} />
+            </fieldset>
           </div>
 
           {formError && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{formError}</p>}
         </div>
 
         <div className="flex flex-col-reverse gap-3 border-t border-line px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="text-[13px] text-muted">Each person gets their own copy of the task and a notification as soon as you assign it.</p>
+          <p className="text-[13px] text-muted">{timing.scheduled ? 'Assignees receive the task and a notification at the scheduled time.' : 'Each person gets their own copy of the task and a notification as soon as you assign it.'}</p>
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             <Link to={forId ? `/tasks/for/${forId}` : '/tasks'} className="btn-line">Cancel</Link>
-            <button type="submit" disabled={busy} className="btn-solid">{busy ? 'Assigning…' : v.assigneeIds.length > 1 ? `Assign to ${v.assigneeIds.length} people` : 'Assign task'}</button>
+            <button type="submit" disabled={busy} className="btn-solid">
+              {busy ? (timing.scheduled ? 'Scheduling…' : 'Assigning…') : timing.scheduled ? 'Schedule task' : v.assigneeIds.length > 1 ? `Assign to ${v.assigneeIds.length} people` : 'Assign task'}
+            </button>
           </div>
         </div>
       </form>

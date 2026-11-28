@@ -22,6 +22,8 @@ export function createApp() {
   app.use('/public/careers', cors({ origin: '*', methods: ['GET', 'POST'] }), publicCareersRouter);
   app.use('/public/contact', cors({ origin: '*', methods: ['POST'] }), publicContactRouter);
   app.use(cors({ origin: config.WEB_URL.replace(/\/$/, ''), credentials: true }));
+  // A material edit can carry descriptions and legacy text for up to 20 items.
+  app.patch('/tasks/:id', express.json({ limit: '300kb' }));
   app.use(express.json({ limit: '50kb' }));
   app.use(cookieParser());
 

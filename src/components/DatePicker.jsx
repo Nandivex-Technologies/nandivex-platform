@@ -24,12 +24,12 @@ function Arrow({ dir }) {
   );
 }
 
-export default function DatePicker({ id, value, onChange, max, min = '1940-01-01', placeholder = 'Select date', invalid = false, className = '', 'aria-describedby': describedBy }) {
+export default function DatePicker({ id, value, onChange, max, min = '1940-01-01', referenceDate = todayYmd(), placeholder = 'Select date', invalid = false, className = '', 'aria-describedby': describedBy }) {
   const wrapRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const sel = parse(value);
-  const now = parse(todayYmd());
+  const now = parse(referenceDate);
   const maxP = parse(max || '') || null;
   const minP = parse(min);
   const start = sel || (maxP && (maxP.y < now.y || (maxP.y === now.y && maxP.m < now.m)) ? maxP : now);
@@ -132,7 +132,7 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
 
           <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[13px] font-semibold">
             <button type="button" onClick={() => { onChange(''); setOpen(false); }} className="text-muted hover:text-accent">Clear</button>
-            {(!max || todayYmd() <= max) && <button type="button" onClick={() => { onChange(todayYmd()); setOpen(false); }} className="text-accent hover:text-accent-dark">Today</button>}
+            {referenceDate >= min && (!max || referenceDate <= max) && <button type="button" onClick={() => { onChange(referenceDate); setOpen(false); }} className="text-accent hover:text-accent-dark">Today</button>}
           </div>
         </div>
       )}
