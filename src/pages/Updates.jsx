@@ -72,7 +72,7 @@ function UpdateCard({ update, onOpen }) {
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
-      className="flex h-72 cursor-pointer flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="flex h-80 cursor-pointer flex-col rounded-2xl border border-line bg-surface p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <header className="flex items-center gap-3">
         <Avatar user={update.person} path={`/employees/${update.person.id}/photo`} className={avatarClass} />
@@ -83,9 +83,9 @@ function UpdateCard({ update, onOpen }) {
         {update.blockers && <span className="flex-none rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-600">Blocked</span>}
       </header>
       <div className="mt-3.5 flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
-        {update.done && <p className={`whitespace-pre-wrap break-words text-[15px] leading-relaxed ${n > 0 ? 'line-clamp-2' : 'line-clamp-4'}`}>{update.done}</p>}
+        {update.done && <p className={`flex-none whitespace-pre-wrap break-words text-[15px] leading-relaxed ${n > 0 ? 'line-clamp-2' : 'line-clamp-4'}`}>{update.done}</p>}
         {update.plan && (
-          <p className="flex items-start gap-2 text-[13px] text-muted">
+          <p className="flex flex-none items-start gap-2 text-[13px] text-muted">
             <span className="mt-px flex-none rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent">Next</span>
             <span className="line-clamp-1 break-words">{update.plan}</span>
           </p>
