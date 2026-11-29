@@ -36,7 +36,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
 
   const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { status: 'ACTIVE', lastLoginAt: new Date() },
+    data: { status: 'ACTIVE', lastLoginAt: new Date(), lastActiveAt: new Date() },
   });
   setSession(res, updated.id);
   if (user.status === 'INVITED') {

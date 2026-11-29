@@ -24,7 +24,7 @@ function Arrow({ dir }) {
   );
 }
 
-export default function DatePicker({ id, value, onChange, max, min = '1940-01-01', referenceDate = todayYmd(), placeholder = 'Select date', invalid = false, className = '', 'aria-describedby': describedBy }) {
+export default function DatePicker({ id, value, onChange, max, min = '1940-01-01', referenceDate = todayYmd(), placeholder = 'Select date', showToday = true, invalid = false, className = '', 'aria-describedby': describedBy }) {
   const wrapRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
@@ -108,7 +108,7 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
           <div className="mb-3 flex items-center gap-1.5">
             <button type="button" onClick={() => step(-1)} disabled={prevDisabled} aria-label="Previous month" className="grid h-8 w-8 flex-none place-items-center rounded-full border border-line text-muted transition enabled:hover:border-accent enabled:hover:text-accent disabled:opacity-40"><Arrow dir="left" /></button>
             <Select aria-label="Month" compact value={String(view.m)} onChange={(v) => setView((x) => ({ ...x, m: +v }))} options={MONTHS.map((m, i) => ({ value: String(i), label: m }))} className="min-w-0 flex-1" />
-            <Select aria-label="Year" compact value={String(view.y)} onChange={(v) => setView((x) => ({ ...x, y: +v }))} options={years} className="w-[78px] flex-none" />
+            <Select aria-label="Year" compact value={String(view.y)} onChange={(v) => setView((x) => ({ ...x, y: +v }))} options={years} className="w-[100px] flex-none" />
             <button type="button" onClick={() => step(1)} disabled={nextDisabled} aria-label="Next month" className="grid h-8 w-8 flex-none place-items-center rounded-full border border-line text-muted transition enabled:hover:border-accent enabled:hover:text-accent disabled:opacity-40"><Arrow dir="right" /></button>
           </div>
 
@@ -132,7 +132,7 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
 
           <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[13px] font-semibold">
             <button type="button" onClick={() => { onChange(''); setOpen(false); }} className="text-muted hover:text-accent">Clear</button>
-            {referenceDate >= min && (!max || referenceDate <= max) && <button type="button" onClick={() => { onChange(referenceDate); setOpen(false); }} className="text-accent hover:text-accent-dark">Today</button>}
+            {showToday && referenceDate >= min && (!max || referenceDate <= max) && <button type="button" onClick={() => { onChange(referenceDate); setOpen(false); }} className="text-accent hover:text-accent-dark">Today</button>}
           </div>
         </div>
       )}

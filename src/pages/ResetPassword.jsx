@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 
 export default function ResetPassword() {
@@ -9,7 +10,6 @@ export default function ResetPassword() {
   const token = params.get('token') || '';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [show, setShow] = useState(false);
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -55,15 +55,12 @@ export default function ResetPassword() {
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
         <div>
           <label htmlFor="next" className="mb-1.5 block text-sm font-semibold">New password</label>
-          <div className="relative">
-            <input id="next" name="next" type={show ? 'text' : 'password'} autoComplete="new-password" autoFocus className="field pr-16" />
-            <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full px-3 py-1.5 text-[13px] font-semibold text-muted transition hover:text-accent">{show ? 'Hide' : 'Show'}</button>
-          </div>
+          <PasswordInput id="next" name="next" autoComplete="new-password" autoFocus />
           <p className="mt-1.5 text-[13px] text-muted">At least 10 characters, with a letter and a number.</p>
         </div>
         <div>
           <label htmlFor="confirm" className="mb-1.5 block text-sm font-semibold">Confirm new password</label>
-          <input id="confirm" name="confirm" type={show ? 'text' : 'password'} autoComplete="new-password" className="field" />
+          <PasswordInput id="confirm" name="confirm" autoComplete="new-password" />
         </div>
 
         {error && (

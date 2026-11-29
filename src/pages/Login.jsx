@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
 import Checkbox from '../components/Checkbox.jsx';
@@ -7,22 +8,11 @@ import { homeFor, useSession } from '../lib/session.jsx';
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function Eye({ off }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-      <circle cx="12" cy="12" r="3" />
-      {off && <path d="M3 3l18 18" />}
-    </svg>
-  );
-}
-
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, signIn } = useSession();
   const [errors, setErrors] = useState({});
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   // A message passed in by another page, e.g. after a password reset.
   const [notice, setNotice] = useState(location.state?.notice || '');
@@ -80,19 +70,11 @@ export default function Login() {
             <label htmlFor="password" className="text-sm font-semibold">Password</label>
             {APP_ENABLED && <Link to="/forgot-password" className="text-[13px] font-semibold text-accent hover:text-accent-dark">Forgot password?</Link>}
           </div>
-          <div className="relative">
-            <input
-              id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password"
-              aria-invalid={!!errors.password} aria-describedby={errors.password ? 'pw-err' : undefined}
-              className={`field pr-12 ${errors.password ? 'field-error' : ''}`}
-            />
-            <button
-              type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}
-              className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition hover:text-accent"
-            >
-              <Eye off={show} />
-            </button>
-          </div>
+          <PasswordInput
+            id="password" name="password" autoComplete="current-password" placeholder="Enter your password"
+            aria-invalid={!!errors.password} aria-describedby={errors.password ? 'pw-err' : undefined}
+            className={`field ${errors.password ? 'field-error' : ''}`}
+          />
           {errors.password && <p id="pw-err" className="mt-1.5 text-[13px] text-red-500">{errors.password}</p>}
         </div>
 

@@ -15,12 +15,27 @@ function RoleBadge({ role }) {
   );
 }
 
-function StatusBadge({ status }) {
-  const active = status === 'active';
+/* "Active now" while they are using the app, otherwise how long ago they were last here. */
+function lastActiveText(iso) {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 5) return 'Active now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} d ago`;
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function StatusBadge({ person }) {
+  const invited = person.status !== 'active' || !person.lastActiveAt;
+  const now = !invited && Date.now() - new Date(person.lastActiveAt).getTime() < 5 * 60000;
+  const tone = invited ? 'border-amber-500/30 bg-amber-500/10 text-amber-700' : now ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700' : 'border-line bg-soft text-muted';
+  const dot = invited ? 'bg-amber-500' : now ? 'bg-emerald-500' : 'bg-muted/50';
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${active ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700' : 'border-amber-500/30 bg-amber-500/10 text-amber-700'}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-      {active ? 'Active' : 'Login sent'}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${tone}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {invited ? 'Login sent' : lastActiveText(person.lastActiveAt)}
     </span>
   );
 }
@@ -96,11 +111,11 @@ export default function Employees() {
           </div>
         ) : (
           <ul className="divide-y divide-line">
-            <li className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_110px] gap-4 bg-soft px-6 py-3 text-xs font-bold uppercase tracking-wider text-muted lg:grid">
-              <span>Name</span><span>Email</span><span>Role</span><span>Status</span>
+            <li className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] gap-4 bg-soft px-6 py-3 text-xs font-bold uppercase tracking-wider text-muted lg:grid">
+              <span>Name</span><span>Email</span><span>Role</span><span>Last active</span>
             </li>
             {shown.map((p) => (
-              <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_110px] lg:items-center lg:gap-4">
+              <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] lg:items-center lg:gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-sm font-bold text-accent-dark">{initials(p.name)}</span>
                   <span className="min-w-0"><Link to={`/admin/employees/${p.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold group-hover:text-accent">{p.name}</Link><span className="block text-xs text-muted">Added {fmtDate(p.createdAt)}</span></span>
@@ -108,7 +123,7 @@ export default function Employees() {
                 <span className="truncate text-sm text-muted">{p.email}</span>
                 <div className="flex flex-wrap items-center gap-2 lg:contents">
                   <span><RoleBadge role={p.role} /></span>
-                  <span><StatusBadge status={p.status} /></span>
+                  <span><StatusBadge person={p} /></span>
                 </div>
               </li>
             ))}

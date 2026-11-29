@@ -37,9 +37,12 @@ export const toDto = (u: User) => ({
   mustChangePassword: u.mustChangePassword,
   createdAt: u.createdAt.toISOString(),
   lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
+  lastActiveAt: (u.lastActiveAt ?? u.lastLoginAt)?.toISOString() ?? null,
   // Changes whenever the picture does; null when there is none.
   photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null,
 });
+
+const ACTIVE_WRITE_MS = 2 * 60 * 1000;
 
 /** Loads the signed-in user from the cookie. The user is read from the database on every request,
  *  so removing an account signs that person out immediately. */
@@ -54,6 +57,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       return res.status(401).json({ error: 'Please sign in.' });
     }
     req.user = user;
+    // Remember when they were last here, but write at most once every 2 minutes.
+    const now = Date.now();
+    if (!user.lastActiveAt || now - user.lastActiveAt.getTime() > ACTIVE_WRITE_MS) {
+      void prisma.user.updateMany({ where: { id: user.id }, data: { lastActiveAt: new Date(now) } }).catch(() => {});
+    }
     return next();
   } catch {
     clearSession(res);

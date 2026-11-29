@@ -35,6 +35,8 @@ model User {
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
   lastLoginAt        DateTime?
+  // Bumped (at most every couple of minutes) while the person uses the app. Shown as "Last active".
+  lastActiveAt       DateTime?
   // Set when a profile photo is uploaded, cleared when it is removed. The web app uses it to refresh the picture.
   photoUpdatedAt     DateTime?
   resetTokens        PasswordResetToken[]
