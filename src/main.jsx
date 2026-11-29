@@ -7,7 +7,7 @@ import Login from './pages/Login.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import { RequireAuth, SessionProvider } from './lib/session.jsx';
 import { APP_ENABLED } from './lib/flags.js';
-import { registerServiceWorker } from './lib/push.js';
+import { askPermissionEarly, registerServiceWorker } from './lib/push.js';
 
 /* Every deploy renames the page chunks. A tab that was open before a deploy (or a cached copy of the page) then asks for a
    file that no longer exists, and the page shows "Failed to fetch dynamically imported module". Reload once to pick up the
@@ -115,7 +115,7 @@ function App() {
 // One catch-all route renders the whole app above.
 const router = createBrowserRouter([{ path: '*', element: <App /> }]);
 
-if (APP_ENABLED) registerServiceWorker();
+if (APP_ENABLED) { registerServiceWorker(); askPermissionEarly(); }
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

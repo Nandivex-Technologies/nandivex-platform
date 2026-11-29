@@ -13,6 +13,9 @@ export function browseStorage({ scope, userId, folderId }) {
 }
 
 /** Managers: everyone with how much they keep in their personal space. */
+/** Managers: company Shared total and each person's personal use. */
+export const getStorageOverview = () => api('/storage/overview');
+
 export async function listStoragePeople() {
   const { people } = await api('/storage/people');
   return people;
@@ -31,6 +34,18 @@ export async function uploadStorageFile(file, { scope, folderId }) {
   if (folderId) query.set('folderId', folderId);
   else query.set('scope', scope);
   const { file: saved } = await apiUpload(`/storage/files?${query}`, new Blob([file], { type: file.type }));
+  return saved;
+}
+
+/** Everything you uploaded, as one flat list. */
+export async function listMyUploads() {
+  const { files } = await api('/storage/mine');
+  return files;
+}
+
+/** Replace a file's content with a newer version. The name and place stay. */
+export async function replaceStorageFile(id, file) {
+  const { file: saved } = await apiUpload(`/storage/files/${id}/content`, new Blob([file], { type: file.type }));
   return saved;
 }
 

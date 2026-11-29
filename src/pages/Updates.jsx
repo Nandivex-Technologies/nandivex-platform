@@ -523,19 +523,19 @@ export default function Updates() {
             <h1 className="text-2xl">Daily updates</h1>
             <p className="mt-1 text-sm text-muted">What the team did and plans to do.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex rounded-full bg-soft p-1" role="group" aria-label="Show">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex rounded-full border border-line bg-soft p-1 sm:inline-flex" role="group" aria-label="Show">
               {[['all', 'Everyone'], ['mine', 'Mine']].map(([v, label]) => (
                 <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v}
-                  className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${view === v ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-ink'}`}>{label}</button>
+                  className={`flex-1 rounded-full px-4 py-2 text-[13px] font-semibold transition sm:flex-none sm:py-1.5 ${view === v ? 'bg-accent text-white shadow-lift' : 'text-muted hover:text-ink'}`}>{label}</button>
               ))}
             </div>
             {view === 'all' && people.length > 1 && (
-              <div className="w-52">
+              <div className="w-full sm:w-52">
                 <Select compact value={person} onChange={setPerson} aria-label="Filter by person" placeholder="All people" clearLabel="All people" options={people.map(([id, name]) => ({ value: id, label: name }))} />
               </div>
             )}
-            {canAdd && <button type="button" onClick={() => setWriting(true)} className="btn-solid flex-none !py-2.5 text-[13px]"><PlusIcon /> Add update</button>}
+            {canAdd && <button type="button" onClick={() => setWriting(true)} className="btn-solid w-full flex-none !py-2.5 text-[13px] sm:w-auto"><PlusIcon /> Add update</button>}
           </div>
         </div>
 

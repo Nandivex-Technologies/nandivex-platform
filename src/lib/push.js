@@ -41,6 +41,29 @@ export async function enablePush() {
   return 'on';
 }
 
+/** Ask for alert permission as soon as the app opens, before sign-in. Browsers that want a tap first (phones, Safari)
+ *  get the question on the first tap. Signing in then subscribes the device (see ensurePush). */
+export function askPermissionEarly() {
+  if (!pushSupported() || Notification.permission !== 'default') return;
+  const ask = () => { window.removeEventListener('pointerdown', ask); if (Notification.permission === 'default') Notification.requestPermission().catch(() => {}); };
+  window.addEventListener('pointerdown', ask, { once: true });
+  try { Notification.requestPermission().then((result) => { if (result !== 'default') window.removeEventListener('pointerdown', ask); }).catch(() => {}); } catch { /* needs a tap */ }
+}
+
+/** Alerts are always on for a signed-in person. Already allowed: subscribe quietly (this also repairs an expired
+ *  subscription). Not asked yet: ask on the first tap, because phones only show the question after a tap.
+ *  Blocked in the browser: nothing can be done from here. */
+let ensured = false;
+export async function ensurePush() {
+  if (ensured || !pushSupported() || Notification.permission === 'denied') return;
+  ensured = true;
+  try {
+    if (Notification.permission === 'granted') { await enablePush(); return; }
+    const ask = () => { window.removeEventListener('pointerdown', ask); enablePush().catch(() => {}); };
+    window.addEventListener('pointerdown', ask, { once: true });
+  } catch { ensured = false; }
+}
+
 export async function disablePush() {
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();

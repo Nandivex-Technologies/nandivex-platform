@@ -11,6 +11,7 @@ const SITE_CAREERS_URL = 'https://nandivex.com/careers';
 const icon = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const PlusIcon = () => <svg {...icon} strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>;
 const GripIcon = () => <svg {...icon} strokeWidth="3"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" /></svg>;
+const ChevronIcon = () => <svg {...icon}><path d="m9 6 6 6-6 6" /></svg>;
 const ExternalIcon = () => <svg {...icon}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>;
 
 const STATUS_STYLE = {
@@ -102,32 +103,34 @@ export default function Careers() {
             <h1 className="text-2xl">Careers</h1>
             <p className="mt-1 text-sm text-muted">The roles on the Careers page of nandivex.com. Saved changes show on the website straight away.</p>
           </div>
-          <a href={SITE_CAREERS_URL} target="_blank" rel="noreferrer" className="btn-line flex-none"><ExternalIcon /> View on website</a>
+          <a href={SITE_CAREERS_URL} target="_blank" rel="noreferrer" className="btn-line w-full flex-none justify-center sm:w-auto"><ExternalIcon /> View on website</a>
         </div>
 
         {loadError && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{loadError}</p>}
 
         {data && (
           <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-            <div className="flex gap-6 border-b border-line px-6 pt-3 sm:px-8" role="tablist" aria-label="Jobs or internships">
-              {[['Career', 'Jobs'], ['Internship', 'Internships']].map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={kind === key} onClick={() => { setKind(key); setFilter('all'); }}
-                  className={`-mb-px border-b-2 px-1 pb-3 text-[15px] font-bold transition ${kind === key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-accent'}`}>
-                  {label}
-                  <span className={`ml-2 inline-flex min-w-[24px] items-center justify-center rounded-full px-2 py-0.5 text-[13px] font-bold tabular-nums ${kind === key ? 'bg-accent text-white' : 'bg-soft text-ink'}`}>{kindCounts[key]}</span>
-                </button>
-              ))}
+            <div className="border-b border-line px-4 py-4 sm:px-8">
+              <div className="flex rounded-full border border-line bg-soft p-1 sm:inline-flex" role="tablist" aria-label="Jobs or internships">
+                {[['Career', 'Jobs'], ['Internship', 'Internships']].map(([key, label]) => (
+                  <button key={key} type="button" role="tab" aria-selected={kind === key} onClick={() => { setKind(key); setFilter('all'); }}
+                    className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2 text-sm font-bold transition sm:flex-none ${kind === key ? 'bg-accent text-white shadow-lift' : 'text-muted hover:text-ink'}`}>
+                    {label}
+                    <span className={`inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 text-[12px] font-bold tabular-nums ${kind === key ? 'bg-white/25 text-white' : 'bg-surface text-ink'}`}>{kindCounts[key]}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-col gap-3 border-b border-line px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status">
+            <div className="flex flex-col gap-3 border-b border-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+              <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Filter by status">
                 {tabs.map(([key, label]) => (
                   <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
-                    className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${filter === key ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-accent'}`}>
+                    className={`flex-none whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition ${filter === key ? 'border-accent bg-accent text-white' : 'border-line text-muted hover:border-accent/50 hover:bg-tint hover:text-accent'}`}>
                     {label} <span className={`ml-1 inline-flex min-w-[22px] items-center justify-center rounded-full px-1.5 text-[12px] font-bold tabular-nums ${filter === key ? 'bg-white/25 text-white' : 'bg-soft text-ink'}`}>{counts[key]}</span>
                   </button>
                 ))}
               </div>
-              <Link to={`/admin/careers/new?kind=${kind}`}className="btn-solid !py-2.5 text-[13px]"><PlusIcon /> Add {kindName}</Link>
+              <Link to={`/admin/careers/new?kind=${kind}`}className="btn-solid w-full justify-center !py-2.5 text-[13px] sm:w-auto"><PlusIcon /> Add {kindName}</Link>
             </div>
 
             {shown.length === 0 ? (
@@ -140,7 +143,7 @@ export default function Careers() {
                 {shown.map((r, i) => (
                   <li key={r.id} data-role-id={r.id}
                     className={`transition ${dragId === r.id ? 'opacity-40' : ''} ${overId === r.id && dragId && dragId !== r.id ? 'bg-tint/60 ring-2 ring-inset ring-accent' : ''}`}>
-                    <div className="flex items-center gap-3 px-4 py-3.5 sm:px-6">
+                    <div className="flex items-center gap-2 px-3 py-3.5 transition hover:bg-soft/50 sm:gap-3 sm:px-6">
                     <button type="button" disabled={busy} aria-label={`Move ${r.title}. Drag, or use the up and down arrow keys.`} title="Drag to reorder"
                       onPointerDown={(e) => { if (e.button > 0) return; e.currentTarget.setPointerCapture(e.pointerId); setDragId(r.id); setOverId(null); }}
                       onPointerMove={(e) => { if (dragId === r.id) trackOver(e); }}
@@ -152,13 +155,15 @@ export default function Careers() {
                       }}
                       className={`${iconBtn} cursor-grab touch-none active:cursor-grabbing`}><GripIcon /></button>
                     <Link to={`/admin/careers/${r.id}`} className="min-w-0 flex-1 text-left">
-                      <span className="block truncate font-semibold hover:text-accent">{r.title}</span>
+                      <span className="block truncate text-[15px] font-semibold">{r.title}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         <span className={`rounded-full px-2.5 py-0.5 font-semibold ${STATUS_STYLE[r.status]}`}>{STATUS_LABEL[r.status]}</span>
                         <span className="rounded-full bg-soft px-2.5 py-0.5 font-semibold text-muted">{KIND_LABEL[r.kind]}</span>
                         {r.skills.length > 0 && <span className="hidden truncate text-muted sm:inline">{r.skills.slice(0, 4).join(', ')}{r.skills.length > 4 ? '…' : ''}</span>}
                       </span>
+                      {r.skills.length > 0 && <span className="mt-1 block truncate text-xs text-muted sm:hidden">{r.skills.slice(0, 3).join(', ')}{r.skills.length > 3 ? '…' : ''}</span>}
                     </Link>
+                    <Link to={`/admin/careers/${r.id}`} tabIndex={-1} aria-hidden="true" className="grid h-9 w-9 flex-none place-items-center text-muted"><ChevronIcon /></Link>
                     </div>
                   </li>
                 ))}

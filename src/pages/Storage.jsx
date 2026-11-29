@@ -8,18 +8,18 @@ import { useToast } from '../components/Toast.jsx';
 import { isManager, useSession } from '../lib/session.jsx';
 import {
   MAX_UPLOAD_BYTES, browseStorage, createFolder, deleteFile, deleteFolder, fetchStorageFile, formatBytes,
-  listStoragePeople, renameFile, renameFolder, uploadStorageFile,
+  listMyUploads, listStoragePeople, renameFile, renameFolder, replaceStorageFile, uploadStorageFile,
 } from '../lib/storageApi.js';
 
 /* Storage: "My storage" is private to you (managers can look into it, nobody else), "Shared" is for everyone.
    Managers also get "Employees" to open someone's personal space, read only. The rules are enforced by the API. */
 
 const ico = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
-const FolderIcon = () => <svg {...ico} width="26" height="26"><path d="M3.5 7.5a2 2 0 0 1 2-2H10l2 2.5h6.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" /></svg>;
 const FileIcon = () => <svg {...ico} width="26" height="26"><path d="M7 3.5h6.5L18.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z" /><path d="M13.5 3.5v5h5" /></svg>;
 const PencilIcon = () => <svg {...ico} width="16" height="16"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>;
 const TrashIcon = () => <svg {...ico} width="16" height="16"><path d="M5 7h14M10 11v6M14 11v6M6.5 7l1 12.5h9l1-12.5M9.5 7V4.5h5V7" /></svg>;
 const PlusIcon = () => <svg {...ico} width="16" height="16" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>;
+const ReplaceIcon = () => <svg {...ico} width="16" height="16"><path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5" /></svg>;
 const UploadIcon = () => <svg {...ico} width="16" height="16"><path d="M12 16V5m-5 5 5-5 5 5M5 20h14" /></svg>;
 
 const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -68,23 +68,64 @@ function ConfirmDelete({ item, onConfirm, onClose }) {
   );
 }
 
-/** One folder or file. The rename and delete buttons live inside the card. */
-function ItemCard({ item, onOpen, onRename, onDelete }) {
+/* Like a file explorer: a big icon with the name under it. Folders look like folders, images show a preview,
+   other files show a page with its type. The rename and delete buttons sit inside the tile. */
+const FolderArt = () => (
+  <svg viewBox="0 0 96 80" className="h-full w-full" aria-hidden="true">
+    <path d="M6 14a6 6 0 0 1 6-6h22l8 9h42a6 6 0 0 1 6 6v8H6z" className="fill-accent-dark" />
+    <rect x="30" y="20" width="36" height="32" rx="2" className="fill-tint" transform="rotate(-4 48 36)" />
+    <path d="M6 28a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v40a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" className="fill-accent" />
+    <path d="M6 28a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v6H6z" fill="#fff" fillOpacity="0.22" />
+  </svg>
+);
+
+function FileArt({ name }) {
+  const ext = name.includes('.') ? name.split('.').pop().slice(0, 4).toUpperCase() : '';
   return (
-    <div className="flex items-center gap-1 rounded-2xl border border-line bg-surface shadow-card transition hover:border-accent/60 hover:bg-tint/30">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3.5 p-4 text-left">
-        <span className={`grid h-11 w-11 flex-none place-items-center rounded-xl ${item.isFolder ? 'bg-tint text-accent' : 'bg-soft text-muted'}`}>{item.isFolder ? <FolderIcon /> : <FileIcon />}</span>
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{item.name}</span>
-          <span className="block truncate text-xs text-muted">
-            {item.isFolder ? 'Folder' : formatBytes(item.size)}{item.createdBy || item.uploadedBy ? ` · ${item.createdBy || item.uploadedBy}` : ''}{!item.isFolder && ` · ${when(item.createdAt)}`}
-          </span>
+    <svg viewBox="0 0 80 96" className="h-full w-full" aria-hidden="true">
+      <path d="M12 4h40l18 18v66a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z" fill="#fff" stroke="#cfd3dc" strokeWidth="2" />
+      <path d="M52 4v14a4 4 0 0 0 4 4h14z" fill="#e4e7ee" />
+      {ext && <text x="40" y="66" textAnchor="middle" fontSize="16" fontWeight="700" fill="#7c3aed" fontFamily="sans-serif">{ext}</text>}
+    </svg>
+  );
+}
+
+/** A small preview picture for an image file; falls back to the file icon while loading or if it fails. */
+function Thumb({ item }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let live = true;
+    let made = '';
+    if (item.size > 8 * 1024 * 1024) return undefined;
+    fetchStorageFile(item.id).then((blob) => { if (live && blob) { made = URL.createObjectURL(blob); setUrl(made); } }).catch(() => {});
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [item.id, item.size]);
+  if (!url) return <FileArt name={item.name} />;
+  return <img src={url} alt="" className="h-full w-full rounded-md object-cover shadow-sm" />;
+}
+
+function ItemCard({ item, onOpen, onRename, onDelete }) {
+  const isImage = !item.isFolder && /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(item.type || '');
+  const detail = item.isFolder ? (item.createdBy || '') : `${formatBytes(item.size)} · ${when(item.createdAt)}`;
+  return (
+    <div className="group relative rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40 focus-within:border-accent/40 focus-within:bg-tint/40">
+      <button type="button" onClick={onOpen} title={item.name} className="flex w-full flex-col items-center gap-2 text-center focus:outline-none">
+        <span className="block h-24 w-24 sm:h-28 sm:w-28">{item.isFolder ? <FolderArt /> : isImage ? <Thumb item={item} /> : <FileArt name={item.name} />}</span>
+        <span className="block w-full">
+          <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug">{item.name}</span>
+          {detail && <span className="mt-0.5 block truncate text-[11px] text-muted">{detail}</span>}
         </span>
       </button>
       {item.canChange && (
-        <div className="flex flex-none gap-0.5 pr-3">
-          <button type="button" onClick={onRename} aria-label={`Rename ${item.name}`} className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-tint hover:text-accent"><PencilIcon /></button>
-          <button type="button" onClick={onDelete} aria-label={`Delete ${item.name}`} className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-red-500/10 hover:text-red-600"><TrashIcon /></button>
+        <div className="absolute right-1.5 top-1.5 hidden gap-0.5 rounded-full sm:flex bg-surface/90 p-0.5 opacity-100 shadow-sm opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+          <button type="button" onClick={onRename} aria-label={`Rename ${item.name}`} className="grid h-8 w-8 place-items-center rounded-full text-muted transition hover:bg-tint hover:text-accent"><PencilIcon /></button>
+          <button type="button" onClick={onDelete} aria-label={`Delete ${item.name}`} className="grid h-8 w-8 place-items-center rounded-full text-muted transition hover:bg-red-500/10 hover:text-red-600"><TrashIcon /></button>
+        </div>
+      )}
+      {item.canChange && (
+        <div className="mt-1 flex justify-center gap-1 sm:hidden">
+          <button type="button" onClick={onRename} aria-label={`Rename ${item.name}`} className="grid h-9 w-9 place-items-center rounded-full bg-soft text-muted active:bg-tint active:text-accent"><PencilIcon /></button>
+          <button type="button" onClick={onDelete} aria-label={`Delete ${item.name}`} className="grid h-9 w-9 place-items-center rounded-full bg-soft text-muted active:bg-red-500/10 active:text-red-600"><TrashIcon /></button>
         </div>
       )}
     </div>
@@ -138,9 +179,9 @@ function Browser({ scope, userId, folderId, onFolder }) {
   const pct = data.usage ? Math.min(100, Math.round((data.usage.bytes / data.usage.quota) * 100)) : 0;
   return (
     <div className="space-y-5"
-      onDragOver={(e) => { if (data.canAdd) { e.preventDefault(); setDragging(true); } }}
+      onDragOver={(e) => { if (data.canAdd && data.folder) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
-      onDrop={(e) => { e.preventDefault(); setDragging(false); if (data.canAdd) upload(e.dataTransfer.files); }}>
+      onDrop={(e) => { e.preventDefault(); setDragging(false); if (data.canAdd && data.folder) upload(e.dataTransfer.files); }}>
       {!data.canAdd && <p className="rounded-xl bg-amber-500/10 px-4 py-2.5 text-[13px] font-semibold text-amber-800">You are looking at {data.owner?.name}&apos;s personal storage. You can open and download files, but not change them.</p>}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -153,9 +194,9 @@ function Browser({ scope, userId, folderId, onFolder }) {
           ))}
         </nav>
         {data.canAdd && (
-          <div className="flex flex-none gap-2">
-            <button type="button" className="btn-line !py-2.5 text-[13px]" onClick={() => setDialog({ kind: 'new' })}><PlusIcon /> New folder</button>
-            <button type="button" className="btn-solid !py-2.5 text-[13px]" disabled={!!uploading} onClick={() => input.current?.click()}><UploadIcon /> Upload</button>
+          <div className="flex w-full gap-2 sm:w-auto sm:flex-none">
+            <button type="button" className="btn-line flex-1 !py-2.5 text-[13px] sm:flex-none" onClick={() => setDialog({ kind: 'new' })}><PlusIcon /> New folder</button>
+            <button type="button" className="btn-solid flex-1 !py-2.5 text-[13px] sm:flex-none" disabled={!!uploading || !data.folder} title={data.folder ? undefined : 'Open or create a folder first'} onClick={() => input.current?.click()}><UploadIcon /> Upload</button>
             <input ref={input} type="file" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
           </div>
         )}
@@ -163,7 +204,7 @@ function Browser({ scope, userId, folderId, onFolder }) {
 
       {data.usage && (
         <div>
-          <div className="h-2 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Personal storage used">
+          <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Personal storage used">
             <div className={`h-full rounded-full ${pct > 90 ? 'bg-red-500' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-1 text-xs text-muted">{formatBytes(data.usage.bytes)} of {formatBytes(data.usage.quota)} used</p>
@@ -172,12 +213,13 @@ function Browser({ scope, userId, folderId, onFolder }) {
       {uploading && <p role="status" className="text-[13px] font-semibold text-accent-dark">{uploading}</p>}
 
       {items.length === 0 ? (
-        <div className={`rounded-2xl border border-dashed p-10 text-center ${dragging ? 'border-accent bg-tint/40' : 'border-line bg-surface'}`}>
+        <div className={`rounded-3xl border border-dashed p-12 text-center ${dragging ? 'border-accent bg-tint/40' : 'border-line bg-surface'}`}>
+          <span className="mx-auto mb-3 block h-20 w-20 opacity-90"><FolderArt /></span>
           <p className="font-display text-lg font-bold">{data.folder ? 'This folder is empty' : 'Nothing here yet'}</p>
-          <p className="mt-1 text-sm text-muted">{data.canAdd ? 'Drop files here, or use Upload and New folder.' : 'There is nothing to show.'}</p>
+          <p className="mt-1 text-sm text-muted">{data.canAdd ? (data.folder ? 'Drop files here, or use Upload and New folder.' : 'Create a folder first, then open it to upload files.') : 'There is nothing to show.'}</p>
         </div>
       ) : (
-        <ul className={`grid gap-3 sm:grid-cols-2 xl:grid-cols-3 ${dragging ? 'rounded-2xl outline-dashed outline-2 outline-accent' : ''}`}>
+        <ul className={`grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 ${dragging ? 'rounded-2xl outline-dashed outline-2 outline-accent' : ''}`}>
           {items.map((item) => (
             <li key={`${item.isFolder ? 'd' : 'f'}${item.id}`}>
               <ItemCard item={item} onOpen={() => (item.isFolder ? onFolder(item.id) : open(item))}
@@ -198,6 +240,72 @@ function Browser({ scope, userId, folderId, onFolder }) {
       {dialog?.kind === 'delete' && (
         <ConfirmDelete item={dialog.item} onClose={() => setDialog(null)}
           onConfirm={async () => { await (dialog.item.isFolder ? deleteFolder : deleteFile)(dialog.item.id); load(); }} />
+      )}
+      {preview && <AttachmentPreviewDialog file={preview.file} name={preview.name} type={preview.type} error={preview.error} onClose={() => setPreview(null)} />}
+    </div>
+  );
+}
+
+/** Everything you uploaded, as one flat list. Replace a file with a newer version instead of keeping copies. */
+function MyUploads() {
+  const toast = useToast();
+  const [files, setFiles] = useState(null);
+  const [error, setError] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState('');
+  const input = useRef(null);
+  const target = useRef(null);
+  const load = useCallback(() => listMyUploads().then((f) => { setFiles(f); setError(''); }).catch((err) => setError(err.message)), []);
+  useEffect(() => { load(); }, [load]);
+
+  async function replace(file, picked) {
+    if (!picked) return;
+    if (picked.size > MAX_UPLOAD_BYTES) { toast.error(`${picked.name} is over 25 MB.`); return; }
+    setBusy(file.id);
+    try { await replaceStorageFile(file.id, picked); toast.success(`${file.name} was replaced with the new version.`); await load(); }
+    catch (err) { toast.error(err.message); }
+    setBusy('');
+  }
+  async function open(file) {
+    setPreview({ name: file.name, type: file.type, file: null, error: '' });
+    try {
+      const blob = await fetchStorageFile(file.id);
+      setPreview({ name: file.name, type: file.type, file: blob ? new File([blob], file.name, { type: file.type }) : null, error: blob ? '' : 'This file is no longer available.' });
+    } catch (err) { setPreview({ name: file.name, type: file.type, file: null, error: err.message }); }
+  }
+
+  if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
+  if (!files) return <p className="p-8 text-center text-sm text-muted">Loading…</p>;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted">Files you uploaded. Use Replace to swap in a newer version. Only one copy is kept.</p>
+      <input ref={input} type="file" hidden onChange={(e) => { const f = target.current; const picked = e.target.files?.[0]; e.target.value = ''; if (f) replace(f, picked); }} />
+      {files.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line bg-surface p-10 text-center">
+          <p className="font-display text-lg font-bold">You have not uploaded anything yet</p>
+          <p className="mt-1 text-sm text-muted">Files you upload in My storage or Shared will show up here.</p>
+        </div>
+      ) : (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+          {files.map((f) => {
+            const isImage = /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(f.type || '');
+            const updated = new Date(f.updatedAt).getTime() - new Date(f.createdAt).getTime() > 1000;
+            return (
+              <li key={f.id} className="group relative min-w-0 rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40 focus-within:border-accent/40 focus-within:bg-tint/40">
+                <button type="button" onClick={() => open(f)} title={f.name} className="flex w-full min-w-0 flex-col items-center gap-2 text-center focus:outline-none">
+                  <span className="block h-24 w-24 sm:h-28 sm:w-28">{isImage ? <Thumb item={f} /> : <FileArt name={f.name} />}</span>
+                  <span className="block w-full min-w-0">
+                    <span className="line-clamp-2 break-all text-[13px] font-semibold leading-snug">{f.name}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-muted">{formatBytes(f.size)} · {updated ? `Updated ${when(f.updatedAt)}` : when(f.createdAt)}</span>
+                    <span className="block truncate text-[11px] text-muted">{f.place}</span>
+                  </span>
+                </button>
+                <button type="button" disabled={busy === f.id} onClick={() => { target.current = f; input.current?.click(); }} aria-label={`Replace ${f.name} with a new version`} title="Replace with a new version"
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-accent/40 bg-surface px-3 py-2 text-[13px] font-semibold text-accent shadow-card transition hover:border-accent hover:bg-accent hover:text-white disabled:opacity-50"><ReplaceIcon /> {busy === f.id ? 'Replacing…' : 'Replace'}</button>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {preview && <AttachmentPreviewDialog file={preview.file} name={preview.name} type={preview.type} error={preview.error} onClose={() => setPreview(null)} />}
     </div>
@@ -239,11 +347,11 @@ export default function Storage() {
   const { user } = useSession();
   const manager = isManager(user);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'shared' ? 'shared' : params.get('tab') === 'people' && manager ? 'people' : 'mine';
+  const tab = params.get('tab') === 'shared' ? 'shared' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && manager ? 'people' : 'mine';
   const folder = params.get('folder') || '';
   const person = tab === 'people' ? params.get('user') || '' : '';
   const go = (next) => setParams(next, { replace: false });
-  const tabs = [['mine', 'My storage'], ['shared', 'Shared'], ...(manager ? [['people', 'Employees']] : [])];
+  const tabs = [['mine', 'My storage', 'Mine'], ['shared', 'Shared', 'Shared'], ['uploads', 'My uploads', 'Uploads'], ...(manager ? [['people', 'Employees', 'People']] : [])];
 
   return (
     <AdminLayout>
@@ -252,13 +360,14 @@ export default function Storage() {
           <h1 className="text-2xl">Storage</h1>
           <p className="mt-1 text-sm text-muted">Keep important files here. My storage is private to you, Shared is for everyone.</p>
         </div>
-        <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line">
-          {tabs.map(([key, label]) => (
+        <div role="tablist" className="max-w-full overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><div className="flex gap-1 rounded-full border border-line bg-soft p-1 sm:inline-flex">
+          {tabs.map(([key, label, short]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => go(key === 'mine' ? {} : { tab: key })}
-              className={`-mb-px flex-none border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink'}`}>{label}</button>
+              className={`flex-1 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${tab === key ? 'bg-accent text-white shadow-lift' : 'text-muted hover:bg-surface hover:text-ink'}`}><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></button>
           ))}
-        </div>
-        {tab === 'people' && !person
+        </div></div>
+        {tab === 'uploads' ? <MyUploads />
+          : tab === 'people' && !person
           ? <People onPick={(id) => go({ tab: 'people', user: id })} />
           : <Browser key={`${tab}:${person}`} scope={tab === 'shared' ? 'shared' : 'personal'} userId={person} folderId={folder}
               onFolder={(id) => go({ ...(tab === 'mine' ? {} : { tab }), ...(person ? { user: person } : {}), ...(id ? { folder: id } : {}) })} />}
