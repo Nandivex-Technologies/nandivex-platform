@@ -63,11 +63,12 @@ export default function TaskPerson() {
             </section>
 
             <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-              <div className="flex flex-wrap gap-1.5 border-b border-line px-6 py-4 sm:px-8" role="tablist" aria-label="Filter tasks">
+              <div className="flex gap-2 overflow-x-auto border-b border-line px-4 py-4 sm:flex-wrap sm:overflow-visible sm:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] sm:[mask-image:none]" role="tablist" aria-label="Filter tasks">
                 {TABS.map(([key, label]) => (
                   <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
-                    className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${filter === key ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-accent'}`}>
-                    {label} <span className={filter === key ? 'text-white/80' : 'text-muted/70'}>{counts[key]}</span>
+                    className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border py-1.5 pl-3.5 pr-2 text-[13px] font-semibold transition active:scale-95 ${filter === key ? 'border-accent bg-accent text-white shadow-md shadow-accent/30' : 'border-line bg-soft text-muted hover:border-accent/40 hover:bg-tint hover:text-accent'}`}>
+                    {label}
+                    <span className={`min-w-[22px] rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold leading-none ${filter === key ? 'bg-white/25 text-white' : 'bg-surface text-muted'}`}>{counts[key]}</span>
                   </button>
                 ))}
               </div>
