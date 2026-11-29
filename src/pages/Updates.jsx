@@ -145,7 +145,7 @@ function Summary({ report, onPerson }) {
               </div>
               <div className="mt-3.5 grid grid-cols-2 gap-3 border-t border-line pt-3.5">
                 <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Posted</p><p className="mt-0.5 text-lg font-semibold tabular-nums">{p.submitted}</p></div>
-                <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Missed</p><p className={`mt-0.5 text-lg font-semibold tabular-nums ${p.missing.length ? 'text-amber-700' : ''}`}>{p.missing.length}</p></div>
+                <div><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">No report</p><p className={`mt-0.5 text-lg font-semibold tabular-nums ${p.missing.length ? 'text-amber-700' : ''}`}>{p.missing.length}</p></div>
               </div>
             </button>
           </li>
@@ -157,7 +157,7 @@ function Summary({ report, onPerson }) {
             <tr>
               <th className={th}>Person</th>
               <th className={`${th} text-right`}>Days posted</th>
-              <th className={`${th} text-right`}>Missed days</th>
+              <th className={`${th} text-right`}>Days without report</th>
               <th className={th}>Today</th>
             </tr>
           </thead>

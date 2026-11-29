@@ -20,3 +20,5 @@
 [2026-11-29 21:39:27 IST] [Claude] Added manager setting to let employees see each other's reports, with a read-only Team reports tab for employees when enabled.
 [2026-11-29 21:41:39 IST] [Claude] Restyled Settings page like phone settings: grouped rows with toggle switches and a sticky unsaved-changes bar.
 [2026-11-29 21:42:27 IST] [Claude] Fixed the Settings unsaved-changes bar wrapping on small screens and added space so it no longer hides the last row.
+[2026-11-29 21:45:37 IST] [Claude] CI passed and PR #60 (review notifications, team visibility setting, Settings restyle) was squash-merged into main.
+[2026-11-29 21:49:19 IST] [Claude] Turned the report submission window off by default and renamed Missed to No report in the Reports summary.
