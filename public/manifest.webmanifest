@@ -1,0 +1,14 @@
+{
+  "name": "NandiVex",
+  "short_name": "NandiVex",
+  "description": "NandiVex Technologies team platform",
+  "start_url": "/home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7A3CE0",
+  "icons": [
+    { "src": "/brand/app-icon-violet.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-violet.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}

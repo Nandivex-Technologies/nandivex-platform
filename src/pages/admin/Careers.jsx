@@ -57,6 +57,16 @@ export default function Careers() {
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
 
+  // Works with a finger as well as a mouse: the grip captures the pointer, and the row under it is found by position.
+  const rowAt = (x, y) => document.elementFromPoint(x, y)?.closest('[data-role-id]')?.getAttribute('data-role-id') || null;
+  function trackOver(e) {
+    const id = rowAt(e.clientX, e.clientY);
+    if (id !== overId) setOverId(id);
+    // Scroll the page when the finger nears the top or bottom edge.
+    if (e.clientY < 90) window.scrollBy(0, -12);
+    else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 12);
+  }
+
   // Moves `role` to the place of `target` among the roles being shown; the order is saved at once.
   async function moveTo(role, target) {
     if (!target || role.id === target.id || busy) return;
@@ -128,15 +138,14 @@ export default function Careers() {
             ) : (
               <ul className="divide-y divide-line">
                 {shown.map((r, i) => (
-                  <li key={r.id}
-                    onDragOver={(e) => { if (dragId) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (overId !== r.id) setOverId(r.id); } }}
-                    onDrop={(e) => { e.preventDefault(); moveTo(shown.find((x) => x.id === dragId), r); setDragId(null); setOverId(null); }}
+                  <li key={r.id} data-role-id={r.id}
                     className={`transition ${dragId === r.id ? 'opacity-40' : ''} ${overId === r.id && dragId && dragId !== r.id ? 'bg-tint/60 ring-2 ring-inset ring-accent' : ''}`}>
                     <div className="flex items-center gap-3 px-4 py-3.5 sm:px-6">
                     <button type="button" disabled={busy} aria-label={`Move ${r.title}. Drag, or use the up and down arrow keys.`} title="Drag to reorder"
-                      draggable={!busy}
-                      onDragStart={(e) => { setDragId(r.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id); const row = e.currentTarget.closest('li'); if (row) e.dataTransfer.setDragImage(row, 24, 24); }}
-                      onDragEnd={() => { setDragId(null); setOverId(null); }}
+                      onPointerDown={(e) => { if (e.button > 0) return; e.currentTarget.setPointerCapture(e.pointerId); setDragId(r.id); setOverId(null); }}
+                      onPointerMove={(e) => { if (dragId === r.id) trackOver(e); }}
+                      onPointerUp={(e) => { if (dragId !== r.id) return; const id = rowAt(e.clientX, e.clientY); setDragId(null); setOverId(null); if (id) moveTo(r, shown.find((x) => x.id === id)); }}
+                      onPointerCancel={() => { setDragId(null); setOverId(null); }}
                       onKeyDown={(e) => {
                         if (e.key === 'ArrowUp') { e.preventDefault(); moveTo(r, shown[i - 1]); }
                         if (e.key === 'ArrowDown') { e.preventDefault(); moveTo(r, shown[i + 1]); }
