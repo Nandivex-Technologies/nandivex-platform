@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
-import { formatBytes, getStorageOverview } from '../lib/storageApi.js';
+import { browseStorage, formatBytes, getStorageOverview } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
 import { isManager, useSession } from '../lib/session.jsx';
 import { getContactMessages } from '../lib/contactApi.js';
@@ -35,12 +35,14 @@ function Stat({ label, value, to, tone = 'stable', className = '' }) {
   return to ? <Link to={to} className={`${cls} transition hover:shadow-lift`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
-/** Managers: how much storage the company keeps in Shared, and how much each person keeps in their own space. */
-function StorageUsage() {
+/** Managers: how full the organization's Shared space is, and how full their own personal space is. */
+function StorageUsage({ userId }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { getStorageOverview().then(setData).catch((err) => setError(err.message)); }, []);
-  const personalTotal = data ? data.people.reduce((n, p) => n + p.bytes, 0) : 0;
+  const mine = data ? data.people.find((p) => p.id === userId) : null;
+  // Everyone's personal space together (admins included), out of everyone's personal limit added up.
+  const everyone = data ? data.people.reduce((n, p) => n + p.bytes, 0) : 0;
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line px-6 py-4 sm:px-8">
@@ -48,22 +50,57 @@ function StorageUsage() {
         <Link to="/storage" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-accent hover:text-accent">Open storage</Link>
       </div>
       {error ? <p role="alert" className="p-6 text-[13px] text-red-600">{error}</p> : !data ? <p className="p-8 text-center text-sm text-muted">Loading…</p> : (
-        <div className="p-6 sm:p-8">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-tint/60 p-4">
-              <p className="text-xs font-semibold text-muted">Company shared</p>
-              <p className="mt-1 font-display text-2xl font-extrabold">{formatBytes(data.shared.bytes)}</p>
-              <p className="text-xs text-muted">{data.shared.files} {data.shared.files === 1 ? 'file' : 'files'}</p>
-            </div>
-            <div className="rounded-2xl bg-soft p-4">
-              <p className="text-xs font-semibold text-muted">All personal storage</p>
-              <p className="mt-1 font-display text-2xl font-extrabold">{formatBytes(personalTotal)}</p>
-              <p className="text-xs text-muted">{data.people.reduce((n, p) => n + p.files, 0)} files across {data.people.filter((p) => p.files > 0).length} people</p>
-            </div>
-          </div>
+        <div className="grid gap-3 p-6 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
+          <UsageBar label="Organization shared" used={data.shared.bytes} total={data.shared.quota} />
+          <UsageBar label="My personal space" used={mine?.bytes ?? 0} total={data.quota} />
+          <UsageBar label="All employees' personal space" used={everyone} total={data.people.length * data.quota} />
         </div>
       )}
     </section>
+  );
+}
+
+/** Everyone: how full the organization's Shared space is, and how full your own personal space is. */
+function MyStorage() {
+  const [usage, setUsage] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    Promise.all([browseStorage({ scope: 'shared' }), browseStorage({ scope: 'personal' })])
+      .then(([shared, personal]) => setUsage({ shared: shared.usage, personal: personal.usage }))
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return null;
+  return (
+    <section className="rounded-2xl border border-line bg-surface shadow-card">
+      <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
+        <h2 className="text-base">Storage</h2>
+        <Link to="/storage" className="btn-line !py-2 text-[13px]">Open storage</Link>
+      </div>
+      {usage ? (
+        <div className="grid gap-3 p-6 sm:grid-cols-2 sm:p-8">
+          <UsageBar label="Organization shared" used={usage.shared.bytes} total={usage.shared.quota} />
+          <UsageBar label="My personal space" used={usage.personal.bytes} total={usage.personal.quota} />
+        </div>
+      ) : <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+    </section>
+  );
+}
+
+/** Used out of a fixed total: green, then amber from 70%, red from 90%. */
+function UsageBar({ label, used, total }) {
+  const pct = total ? Math.min(100, Math.round((used / total) * 100)) : 0;
+  const [text, bar] = pct >= 90 ? ['text-red-600', 'bg-red-500'] : pct >= 70 ? ['text-amber-600', 'bg-amber-500'] : ['text-emerald-600', 'bg-emerald-500'];
+  return (
+    <div className="rounded-2xl border border-line p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-semibold">{label}</p>
+        <p className={`font-display text-xl font-extrabold ${text}`}>{pct}%</p>
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${label} used`}>
+        <div className={`h-full rounded-full transition-all ${bar}`} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs text-muted">{formatBytes(used)} of {formatBytes(total)}</p>
+    </div>
   );
 }
 
@@ -113,11 +150,13 @@ export default function Home() {
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
               <h2 className="text-base">My tasks</h2>
-              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="btn-line !py-2 text-[13px]">Open my tasks <span aria-hidden="true">→</span></Link>
+              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="btn-line !py-2 text-[13px]">Open my tasks</Link>
             </div>
             <div className="p-6 sm:p-8"><StatsTiles stats={taskStats(myTasks)} /></div>
           </section>
         )}
+
+        {user && !manager && <MyStorage />}
 
         {manager && (
           <>
@@ -129,7 +168,7 @@ export default function Home() {
               <Stat label="Inactive 12h+" value={away} to="/admin" tone={away ? 'warn' : 'ok'} className="col-span-2 lg:col-span-1" />
             </div>
 
-            <StorageUsage />
+            <StorageUsage userId={user?.id} />
           </>
         )}
       </div>

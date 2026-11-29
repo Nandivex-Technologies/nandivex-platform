@@ -22,4 +22,7 @@ export const canChange = (u: StorageViewer, n: StorageNode) =>
   n.scope === 'SHARED' ? isManagerRole(u.role) || n.createdById === u.id : n.ownerId === u.id;
 
 /** Every file a person keeps for themselves, together, may not pass this. */
-export const PERSONAL_QUOTA_BYTES = 500 * 1024 * 1024;
+export const PERSONAL_QUOTA_BYTES = 1024 * 1024 * 1024;
+
+/** Everything in the shared space, together, may not pass this. */
+export const SHARED_QUOTA_BYTES = 5 * 1024 * 1024 * 1024;

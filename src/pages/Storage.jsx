@@ -204,7 +204,7 @@ function Browser({ scope, userId, folderId, onFolder }) {
 
       {data.usage && (
         <div>
-          <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Personal storage used">
+          <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Storage used">
             <div className={`h-full rounded-full ${pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />
           </div>
           <p className={`mt-1 text-xs ${pct >= 90 ? 'font-semibold text-red-600' : pct >= 70 ? 'font-semibold text-amber-700' : 'text-muted'}`}>{formatBytes(data.usage.bytes)} of {formatBytes(data.usage.quota)} used</p>
@@ -312,6 +312,31 @@ function MyUploads() {
   );
 }
 
+/** One person: photo, name, role, and how much of their personal space is used. */
+function PersonCard({ person: p, onPick }) {
+  const pct = p.quota ? Math.min(100, Math.round((p.bytes / p.quota) * 100)) : 0;
+  const bar = pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500';
+  return (
+    <button type="button" onClick={() => onPick(p.id)} className="group w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift">
+      <span className="flex items-center gap-3.5">
+        <Avatar user={p} path={`/employees/${p.id}/photo`} className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display font-bold text-white ring-4 ring-tint" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-base font-bold">{p.name}</span>
+          <span className="mt-0.5 inline-block max-w-full truncate rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-semibold text-accent-dark">{p.role}</span>
+        </span>
+        <span aria-hidden="true" className="text-lg text-muted/60 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span>
+      </span>
+      <span className="mt-3.5 block h-1.5 overflow-hidden rounded-full bg-soft" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${p.name} personal space used`}>
+        <span className={`block h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
+      </span>
+      <span className="mt-1.5 flex justify-between text-xs text-muted">
+        <span>{formatBytes(p.bytes)} of {formatBytes(p.quota)}</span>
+        <span>{p.files} {p.files === 1 ? 'file' : 'files'}</span>
+      </span>
+    </button>
+  );
+}
+
 /** Managers: pick a person to look into their personal storage. */
 function People({ onPick }) {
   const [people, setPeople] = useState(null);
@@ -328,14 +353,7 @@ function People({ onPick }) {
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((p) => (
           <li key={p.id}>
-            <button type="button" onClick={() => onPick(p.id)} className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-surface p-4 text-left shadow-card transition hover:border-accent/60 hover:bg-tint/30">
-              <Avatar user={p} path={`/employees/${p.id}/photo`} className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display font-bold text-white" />
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{p.name}</span>
-                <span className="block truncate text-xs text-muted">{p.role}</span>
-                <span className="block text-xs text-muted">{p.files} {p.files === 1 ? 'file' : 'files'}, {formatBytes(p.bytes)}</span>
-              </span>
-            </button>
+            <PersonCard person={p} onPick={onPick} />
           </li>
         ))}
       </ul>

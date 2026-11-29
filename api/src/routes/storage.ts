@@ -7,7 +7,7 @@ import { deleteBlobs, getBlob, newKey, putBlob } from '../blobStore';
 import { prisma } from '../db';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { isManagerRole } from '../roles';
-import { PERSONAL_QUOTA_BYTES, canAdd, canChange, canView } from '../storageAccess';
+import { PERSONAL_QUOTA_BYTES, SHARED_QUOTA_BYTES, canAdd, canChange, canView } from '../storageAccess';
 import type { StorageNode, StorageScope } from '../storageAccess';
 
 /* Storage. Everyone has a personal space and there is one shared space. Managers can look into anyone's personal space
@@ -111,9 +111,9 @@ storageRouter.get('/browse', wrap(async (req, res) => {
   const node: StorageNode = { scope: place.scope, ownerId: place.ownerId };
   if (place.scope === 'PERSONAL' && place.ownerId !== me.id && !place.folder) await audit(me.id, place.ownerId!, 'view_storage');
   let usage: { bytes: number; quota: number } | null = null;
-  if (place.scope === 'PERSONAL') {
-    const sum = await prisma.storageFile.aggregate({ where: { scope: 'PERSONAL', ownerId: place.ownerId }, _sum: { size: true } });
-    usage = { bytes: sum._sum.size ?? 0, quota: PERSONAL_QUOTA_BYTES };
+  {
+    const sum = await prisma.storageFile.aggregate({ where: placeWhere(place), _sum: { size: true } });
+    usage = { bytes: sum._sum.size ?? 0, quota: place.scope === 'PERSONAL' ? PERSONAL_QUOTA_BYTES : SHARED_QUOTA_BYTES };
   }
   res.json({
     scope: place.scope.toLowerCase(),
@@ -140,7 +140,7 @@ storageRouter.get('/mine', wrap(async (req, res) => {
   });
 }));
 
-/** Managers: how much each person keeps in their personal space, and how much the company keeps in Shared. */
+/** Managers: how much each person keeps in their personal space, and how much the organization keeps in Shared. */
 storageRouter.get('/overview', wrap(async (req, res) => {
   if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'You do not have access to this.' });
   const [users, personal, shared] = await Promise.all([
@@ -153,7 +153,7 @@ storageRouter.get('/overview', wrap(async (req, res) => {
     id: u.id, name: u.name, role: u.role, photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null,
     files: byOwner.get(u.id)?._count ?? 0, bytes: byOwner.get(u.id)?._sum.size ?? 0,
   })).sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
-  res.json({ quota: PERSONAL_QUOTA_BYTES, shared: { files: shared._count, bytes: shared._sum.size ?? 0 }, people });
+  res.json({ quota: PERSONAL_QUOTA_BYTES, shared: { files: shared._count, bytes: shared._sum.size ?? 0, quota: SHARED_QUOTA_BYTES }, people });
 }));
 
 /** Managers: everyone, with how much they keep in their personal space. */
@@ -165,6 +165,7 @@ storageRouter.get('/people', wrap(async (req, res) => {
   ]);
   const byOwner = new Map(sums.map((s) => [s.ownerId, s]));
   res.json({
+    quota: PERSONAL_QUOTA_BYTES,
     people: users.map((u) => ({
       id: u.id, name: u.name, email: u.email, role: u.role,
       photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null,
@@ -254,7 +255,10 @@ storageRouter.put('/files', rawFile, wrap(async (req, res) => {
   if (!canAdd(me, { scope: place.scope, ownerId: place.ownerId })) return res.status(403).json({ error: 'You cannot add to this space.' });
   if (place.scope === 'PERSONAL') {
     const used = (await prisma.storageFile.aggregate({ where: { scope: 'PERSONAL', ownerId: place.ownerId }, _sum: { size: true } }))._sum.size ?? 0;
-    if (used + body.length > PERSONAL_QUOTA_BYTES) return res.status(400).json({ error: `Your personal storage is full (${PERSONAL_QUOTA_BYTES / 1024 / 1024} MB). Delete something first.` });
+    if (used + body.length > PERSONAL_QUOTA_BYTES) return res.status(400).json({ error: `Your personal storage is full (${PERSONAL_QUOTA_BYTES / 1024 / 1024 / 1024} GB). Delete something first.` });
+  } else {
+    const used = (await prisma.storageFile.aggregate({ where: { scope: 'SHARED' }, _sum: { size: true } }))._sum.size ?? 0;
+    if (used + body.length > SHARED_QUOTA_BYTES) return res.status(400).json({ error: `Shared storage is full (${SHARED_QUOTA_BYTES / 1024 / 1024 / 1024} GB). Delete something first.` });
   }
   const type = uploadType(req);
   const folderId = place.folder?.id ?? null;
@@ -317,7 +321,10 @@ storageRouter.put('/files/:id/content', rawFile, wrap(async (req, res) => {
   if (file.uploadedById !== me.id && !canChange(me, node)) return res.status(403).json({ error: 'You cannot change this.' });
   if (file.scope === 'PERSONAL') {
     const used = (await prisma.storageFile.aggregate({ where: { scope: 'PERSONAL', ownerId: file.ownerId }, _sum: { size: true } }))._sum.size ?? 0;
-    if (used - file.size + body.length > PERSONAL_QUOTA_BYTES) return res.status(400).json({ error: `Personal storage is full (${PERSONAL_QUOTA_BYTES / 1024 / 1024} MB). Delete something first.` });
+    if (used - file.size + body.length > PERSONAL_QUOTA_BYTES) return res.status(400).json({ error: `Personal storage is full (${PERSONAL_QUOTA_BYTES / 1024 / 1024 / 1024} GB). Delete something first.` });
+  } else {
+    const used = (await prisma.storageFile.aggregate({ where: { scope: 'SHARED' }, _sum: { size: true } }))._sum.size ?? 0;
+    if (used - file.size + body.length > SHARED_QUOTA_BYTES) return res.status(400).json({ error: `Shared storage is full (${SHARED_QUOTA_BYTES / 1024 / 1024 / 1024} GB). Delete something first.` });
   }
   const type = uploadType(req);
   const key = newKey();

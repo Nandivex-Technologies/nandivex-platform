@@ -13,12 +13,12 @@ export function browseStorage({ scope, userId, folderId }) {
 }
 
 /** Managers: everyone with how much they keep in their personal space. */
-/** Managers: company Shared total and each person's personal use. */
+/** Managers: organization Shared total and each person's personal use. */
 export const getStorageOverview = () => api('/storage/overview');
 
 export async function listStoragePeople() {
-  const { people } = await api('/storage/people');
-  return people;
+  const { people, quota } = await api('/storage/people');
+  return people.map((p) => ({ ...p, quota }));
 }
 
 export async function createFolder({ name, scope, parentId }) {
