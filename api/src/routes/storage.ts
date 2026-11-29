@@ -63,17 +63,6 @@ async function resolvePlace(req: Request, res: Response, input: { folderId?: unk
 
 const placeWhere = (p: Place) => ({ scope: p.scope, ownerId: p.ownerId });
 
-/** "report.pdf" taken: "report (2).pdf". */
-function freeName(taken: Set<string>, name: string) {
-  if (!taken.has(name.toLowerCase())) return name;
-  const dot = name.lastIndexOf('.');
-  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
-  for (let n = 2; ; n += 1) {
-    const next = `${stem} (${n})${ext}`;
-    if (!taken.has(next.toLowerCase())) return next;
-  }
-}
-
 const folderNames = async (p: Place, parentId: string | null, except?: string) =>
   new Set((await prisma.storageFolder.findMany({ where: { ...placeWhere(p), parentId, NOT: except ? { id: except } : undefined }, select: { name: true } })).map((f) => f.name.toLowerCase()));
 const fileNames = async (p: Place, folderId: string | null, except?: string) =>
@@ -262,7 +251,9 @@ storageRouter.put('/files', rawFile, wrap(async (req, res) => {
   }
   const type = uploadType(req);
   const folderId = place.folder?.id ?? null;
-  const finalName = freeName(await fileNames(place, folderId), name.data);
+  // The same name twice in one folder is not allowed.
+  if ((await fileNames(place, folderId)).has(name.data.toLowerCase())) return res.status(409).json({ error: 'A file with this name already exists here.' });
+  const finalName = name.data;
   const key = newKey();
   await putBlob(key, body, type);
   try {

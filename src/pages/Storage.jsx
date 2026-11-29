@@ -152,6 +152,7 @@ function Browser({ scope, userId, folderId, onFolder }) {
     for (let i = 0; i < list.length; i += 1) {
       const file = list[i];
       if (file.size > MAX_UPLOAD_BYTES) { toast.error(`${file.name} is over 25 MB.`); continue; }
+      if (data?.files.some((f) => f.name.toLowerCase() === file.name.toLowerCase())) { toast.error(`${file.name} already exists in this folder.`); continue; }
       setUploading(`Uploading ${i + 1} of ${list.length}: ${file.name}`);
       try { await uploadStorageFile(file, { scope, folderId: data?.folder?.id }); } catch (err) { toast.error(`${file.name}: ${err.message}`); }
     }
@@ -185,16 +186,20 @@ function Browser({ scope, userId, folderId, onFolder }) {
       {!data.canAdd && <p className="rounded-xl bg-amber-500/10 px-4 py-2.5 text-[13px] font-semibold text-amber-800">You are looking at {data.owner?.name}&apos;s personal storage. You can open and download files, but not change them.</p>}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
-          <button type="button" onClick={() => onFolder('')} className={`font-semibold ${data.path.length ? 'text-accent hover:underline' : ''}`}>{rootLabel}</button>
-          {data.path.map((p, i) => (
-            <span key={p.id} className="flex items-center gap-1 text-muted">/
-              <button type="button" onClick={() => onFolder(p.id)} className={`max-w-[12rem] truncate font-semibold ${i === data.path.length - 1 ? 'text-ink' : 'text-accent hover:underline'}`}>{p.name}</button>
-            </span>
-          ))}
-        </nav>
+        {data.path.length > 0 && <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-0.5 text-sm">
+          {[{ id: '', name: rootLabel }, ...data.path].map((p, i, all) => {
+            const current = i === all.length - 1;
+            return (
+              <span key={p.id || 'root'} className="flex min-w-0 items-center gap-1">
+                {i > 0 && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="flex-none text-muted/60" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>}
+                <button type="button" onClick={() => onFolder(p.id)} aria-current={current ? 'page' : undefined}
+                  className={`max-w-[12rem] truncate rounded-lg px-2 py-1 font-semibold transition ${current ? 'text-ink' : 'text-muted hover:bg-tint hover:text-accent'}`}>{p.name}</button>
+              </span>
+            );
+          })}
+        </nav>}
         {data.canAdd && (
-          <div className="flex w-full gap-2 sm:w-auto sm:flex-none">
+          <div className="flex w-full gap-2 sm:ml-auto sm:w-auto sm:flex-none">
             <button type="button" className="btn-line flex-1 !py-2.5 text-[13px] sm:flex-none" onClick={() => setDialog({ kind: 'new' })}><PlusIcon /> New folder</button>
             <button type="button" className="btn-solid flex-1 !py-2.5 text-[13px] sm:flex-none" disabled={!!uploading || !data.folder} title={data.folder ? undefined : 'Open or create a folder first'} onClick={() => input.current?.click()}><UploadIcon /> Upload</button>
             <input ref={input} type="file" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
