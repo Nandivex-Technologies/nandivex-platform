@@ -56,7 +56,7 @@ export default function Home() {
           </div>
         </section>
 
-        {myTasks && (!manager || myTasks.length > 0) && (
+        {myTasks && (
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
               <h2 className="text-base">My tasks</h2>
@@ -75,11 +75,11 @@ export default function Home() {
             </div>
 
             <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-              <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
-                <h2 className="text-base">Recently added</h2>
-                <div className="flex items-center gap-4 text-[13px] font-semibold">
-                  <Link to="/admin" className="text-muted transition hover:text-accent">View all</Link>
-                  <Link to="/admin/employees/new" className="text-accent transition hover:text-accent-dark">Add employee</Link>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line px-6 py-4 sm:px-8">
+                <h2 className="whitespace-nowrap text-base">Recently added</h2>
+                <div className="flex items-center gap-2 text-[13px] font-semibold">
+                  <Link to="/admin" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-ink transition hover:border-accent hover:text-accent">View all</Link>
+                  <Link to="/admin/employees/new" className="whitespace-nowrap rounded-full bg-accent px-4 py-2 text-white shadow-lift transition hover:bg-accent-dark">Add employee</Link>
                 </div>
               </div>
               {people === null ? (

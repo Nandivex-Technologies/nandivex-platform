@@ -1,4 +1,5 @@
 import { prisma } from './db';
+import { sendPush } from './push';
 
 export function taskAssignmentNotification(task: { id: string; title: string }) {
   return { type: 'task_assigned', title: 'New task for you', body: task.title, link: `/tasks/${task.id}` };
@@ -27,8 +28,12 @@ export async function releaseDueTasks(now = new Date()) {
         data: notifications.map((task) => ({ userId: task.assigneeId, ...taskAssignmentNotification(task) })),
       });
     }
-    return due.length;
-  }, { timeout: 15_000 });
+    return { count: due.length, notifications };
+  }, { timeout: 15_000 }).then(({ count, notifications }) => {
+    // Phone alerts go out only after the transaction has committed.
+    for (const task of notifications) void sendPush([task.assigneeId], taskAssignmentNotification(task));
+    return count;
+  });
 }
 
 export function startTaskScheduler() {

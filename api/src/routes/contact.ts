@@ -4,6 +4,7 @@ import type { ContactMessage } from '@prisma/client';
 import { z } from 'zod';
 import { requireAuth, requireManager } from '../auth';
 import { prisma } from '../db';
+import { notifyManagers } from '../notify';
 
 /* The contact form on nandivex.com. Visitors post to the public endpoint; managers read and handle the messages
    from the admin portal. (The email to the team and the confirmation to the visitor are still sent by the
@@ -39,6 +40,7 @@ publicContactRouter.post('/', limiter, express.json({ limit: '20kb' }), async (r
   const { website, phone, company, topic, budget, ...d } = parsed.data;
   if (website) return res.json({ ok: true }); // a bot: pretend it worked
   await prisma.contactMessage.create({ data: { ...d, phone: phone || null, company: company || null, topic: topic || null, budget: budget || null } });
+  void notifyManagers({ type: 'contact_message', title: `${d.name} contacted you`, body: topic || d.message.slice(0, 120), link: '/admin/contact' });
   res.status(201).json({ ok: true });
 });
 

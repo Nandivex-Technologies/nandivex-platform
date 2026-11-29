@@ -1,8 +1,8 @@
 import { api } from './api.js';
 
 /** The latest notifications and how many are unread: { notifications, unread }. */
-export function listNotifications() {
-  return api('/notifications');
+export function listNotifications(limit) {
+  return api(limit ? `/notifications?limit=${limit}` : '/notifications');
 }
 
 export function markRead(id) {

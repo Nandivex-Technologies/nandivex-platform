@@ -9,11 +9,14 @@ export const notificationsRouter = Router();
 notificationsRouter.use(requireAuth);
 
 const LIMIT = 30;
+const MAX_LIMIT = 100;
 
 notificationsRouter.get('/', async (req, res) => {
   const userId = req.user!.id;
+  const asked = Number(req.query.limit);
+  const take = Number.isInteger(asked) && asked > 0 ? Math.min(asked, MAX_LIMIT) : LIMIT;
   const [rows, unread] = await Promise.all([
-    prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: LIMIT }),
+    prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take }),
     prisma.notification.count({ where: { userId, readAt: null } }),
   ]);
   res.json({

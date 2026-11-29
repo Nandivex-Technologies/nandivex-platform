@@ -4,6 +4,7 @@ import type { CareerKind, CareerRole, CareerSettings, CareerStatus } from '@pris
 import { z } from 'zod';
 import { requireAuth, requireManager } from '../auth';
 import { prisma } from '../db';
+import { notifyManagers } from '../notify';
 
 /* The Careers page on nandivex.com. Managers edit it from the admin portal; the website reads the public
    endpoint, so a change shows up for visitors straight away. */
@@ -82,11 +83,13 @@ publicCareersRouter.post('/interest', interestLimiter, express.json({ limit: '10
   const { website, links, ...d } = parsed.data;
   if (website) return res.json({ ok: true }); // a bot: pretend it worked
   const data = { ...d, kind: KIND_IN[d.kind], links: links || null };
+  const already = await prisma.careerInterest.findUnique({ where: { email_kind_area: { email: data.email, kind: data.kind, area: data.area } }, select: { id: true } });
   await prisma.careerInterest.upsert({
     where: { email_kind_area: { email: data.email, kind: data.kind, area: data.area } },
     update: { name: data.name, links: data.links },
     create: data,
   });
+  if (!already) void notifyManagers({ type: 'waitlist_joined', title: `${data.name} joined the waiting list`, body: `${d.kind}: ${data.area}`, link: '/admin/careers' });
   res.status(201).json({ ok: true });
 });
 

@@ -38,3 +38,13 @@ export async function notifyManagers(message: Message, ...except: string[]): Pro
     console.error('notifyManagers failed', err);
   }
 }
+
+/** Tells everyone on the team, except the people listed (the one who did it). */
+export async function notifyEveryone(message: Message, ...except: string[]): Promise<void> {
+  try {
+    const users = await prisma.user.findMany({ where: except.length > 0 ? { id: { notIn: except } } : {}, select: { id: true } });
+    await notify(users.map((u) => u.id), message);
+  } catch (err) {
+    console.error('notifyEveryone failed', err);
+  }
+}
