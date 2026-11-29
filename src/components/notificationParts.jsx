@@ -29,6 +29,7 @@ export const ICONS = {
   task_rejected: TASK,
   update_posted: NOTE,
   update_comment: NOTE,
+  update_submitted: NOTE,
   update_blocked: NOTE,
   update_reviewed: NOTE,
   update_reminder: NOTE,

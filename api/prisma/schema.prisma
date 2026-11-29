@@ -363,6 +363,7 @@ model UpdateSettings {
   windowEnabled Boolean  @default(true)
   opensAt       String   @default("17:00")
   closesAt      String   @default("23:00")
+  teamVisible   Boolean  @default(false)
   updatedAt     DateTime @updatedAt
 }
 

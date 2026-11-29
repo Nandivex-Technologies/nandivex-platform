@@ -66,7 +66,7 @@ const clock = (hhmm: string) => { const h = Number(hhmm.slice(0, 2)); return `${
 
 async function getSettings() {
   const s = await prisma.updateSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
-  return { enabled: s.windowEnabled, opensAt: s.opensAt, closesAt: s.closesAt };
+  return { enabled: s.windowEnabled, opensAt: s.opensAt, closesAt: s.closesAt, teamVisible: s.teamVisible };
 }
 type Settings = Awaited<ReturnType<typeof getSettings>>;
 
@@ -101,15 +101,16 @@ const rangeSchema = z.object({ from: dateStr, to: dateStr }).superRefine((r, ctx
   if (span < 0 || span > MAX_RANGE_DAYS) ctx.addIssue({ code: 'custom', message: `Pick a range of up to ${MAX_RANGE_DAYS} days.` });
 });
 
-/** Updates in a date range, newest first. A person gets their own; a manager gets everyone's (or one person's). */
+/** Updates in a date range, newest first. A person gets their own (or everyone's when the team can see reports); a manager gets everyone's or one person's. */
 updatesRouter.get('/', async (req, res) => {
   const me = req.user!;
   const q = rangeSchema.safeParse(req.query);
   const who = z.string().uuid().optional().safeParse(req.query.userId);
   if (!q.success || !who.success) return res.status(400).json({ error: q.success ? 'Could not read that request.' : q.error.issues[0].message });
 
-  const manager = isManagerRole(me.role);
-  const userId = manager ? who.data : me.id;
+  // Employees only see their own, unless a manager has opened reports up to the whole team.
+  const canSeeOthers = isManagerRole(me.role) || (await getSettings()).teamVisible;
+  const userId = canSeeOthers ? who.data : me.id;
   const rows = await prisma.dailyUpdate.findMany({
     where: { date: { gte: toDate(q.data.from), lte: toDate(q.data.to) }, ...(userId ? { userId } : {}) },
     include: INCLUDE,
@@ -128,13 +129,13 @@ const clockStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a valid tim
 /** A manager sets (or turns off) the posting window. */
 updatesRouter.put('/settings', async (req, res) => {
   if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can change the posting window.' });
-  const b = z.object({ enabled: z.boolean(), opensAt: clockStr, closesAt: clockStr }).safeParse(req.body);
+  const b = z.object({ enabled: z.boolean(), opensAt: clockStr, closesAt: clockStr, teamVisible: z.boolean() }).safeParse(req.body);
   if (!b.success) return res.status(400).json({ error: b.error.issues[0].message });
   if (toMin(b.data.closesAt) <= toMin(b.data.opensAt)) return res.status(400).json({ error: 'The closing time must be after the opening time.' });
   await prisma.updateSettings.upsert({
     where: { id: 1 },
-    create: { id: 1, windowEnabled: b.data.enabled, opensAt: b.data.opensAt, closesAt: b.data.closesAt },
-    update: { windowEnabled: b.data.enabled, opensAt: b.data.opensAt, closesAt: b.data.closesAt },
+    create: { id: 1, windowEnabled: b.data.enabled, opensAt: b.data.opensAt, closesAt: b.data.closesAt, teamVisible: b.data.teamVisible },
+    update: { windowEnabled: b.data.enabled, opensAt: b.data.opensAt, closesAt: b.data.closesAt, teamVisible: b.data.teamVisible },
   });
   const s = await getSettings();
   res.json({ ...s, state: windowState(s), today: istNow().date });
@@ -251,12 +252,15 @@ updatesRouter.put('/:date', async (req, res) => {
     return tx.dailyUpdate.findUniqueOrThrow({ where: { id: u.id }, include: INCLUDE });
   });
 
-  // Managers hear about it only when a blocker shows up, not about every update.
+  // Managers hear about a new report (or a changed one that had been reviewed) so it can be reviewed, and about a new blocker.
   const wasBlocked = !!existing && (existing.items.some((i) => i.status === 'BLOCKED') || !!existing.blockers);
   const out = dto(row);
   if (out.blocked && !wasBlocked) {
     const what = row.items.find((i) => i.status === 'BLOCKED')?.title || row.blockers || '';
     void notifyManagers({ type: 'update_blocked', title: `${me.name} reported a blocker`, body: what.slice(0, 120) || undefined, link: '/updates' }, me.id);
+  } else if (!existing || existing.reviewedAt) {
+    const first = row.items[0]?.title || '';
+    void notifyManagers({ type: 'update_submitted', title: existing ? `${me.name} changed a reviewed report` : `${me.name} submitted a report`, body: first.slice(0, 120) || undefined, link: '/updates' }, me.id);
   }
   res.json({ update: out });
 });

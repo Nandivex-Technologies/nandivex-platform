@@ -16,7 +16,7 @@ export default function Settings() {
           <p className="mt-1 text-sm text-muted">Workspace rules for the whole team.</p>
         </div>
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
-        {settings && <WindowSettings key={`${settings.opensAt}${settings.closesAt}${settings.enabled}`} settings={settings} onSaved={setSettings} />}
+        {settings && <WindowSettings key={`${settings.opensAt}${settings.closesAt}${settings.enabled}${settings.teamVisible}`} settings={settings} onSaved={setSettings} />}
       </div>
     </AdminLayout>
   );
