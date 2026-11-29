@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
 
@@ -51,16 +52,16 @@ export default function ChangePassword() {
           <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
             <div>
               <label htmlFor="current" className="mb-1.5 block text-sm font-semibold">Current password</label>
-              <input id="current" name="current" type="password" autoComplete="current-password" className="field" />
+              <PasswordInput id="current" name="current" autoComplete="current-password" />
             </div>
             <div>
               <label htmlFor="next" className="mb-1.5 block text-sm font-semibold">New password</label>
-              <input id="next" name="next" type="password" autoComplete="new-password" className="field" />
+              <PasswordInput id="next" name="next" autoComplete="new-password" />
               <p className="mt-1.5 text-[13px] text-muted">At least 10 characters, with a letter and a number.</p>
             </div>
             <div>
               <label htmlFor="confirm" className="mb-1.5 block text-sm font-semibold">Confirm new password</label>
-              <input id="confirm" name="confirm" type="password" autoComplete="new-password" className="field" />
+              <PasswordInput id="confirm" name="confirm" autoComplete="new-password" />
             </div>
 
             {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}

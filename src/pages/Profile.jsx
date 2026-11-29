@@ -350,7 +350,7 @@ export default function Profile() {
               <Field id="pf-name" label="Full name"><input id="pf-name" readOnly value={user?.name || ''} className="field bg-soft/60" /></Field>
               <Field id="pf-email" label="Email"><input id="pf-email" readOnly value={meta.email} className="field bg-soft/60" /></Field>
               <Field id="pf-dob" label="Date of birth" error={errors.dateOfBirth}>
-                <DatePicker id="pf-dob" value={form.dateOfBirth} max={todayYmd()} placeholder="Select date" invalid={!!errors.dateOfBirth} onChange={setValue('dateOfBirth')} />
+                <DatePicker id="pf-dob" showToday={false} value={form.dateOfBirth} max={todayYmd()} placeholder="Select date" invalid={!!errors.dateOfBirth} onChange={setValue('dateOfBirth')} />
               </Field>
               <Field id="pf-phone" label="Mobile number" error={errors.phone}>
                 <input
