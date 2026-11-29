@@ -182,7 +182,7 @@ export default function Updates() {
   const { user } = useSession();
   const toast = useToast();
   const manager = isManager(user);
-  const [tab, setTab] = useState(manager ? 'team' : 'mine');
+  const [tabPick, setTab] = useState(manager ? 'team' : 'mine');
   const [view, setView] = useState('updates');
   const [range, setRange] = useState('week');
   const [person, setPerson] = useState('');
@@ -196,19 +196,25 @@ export default function Updates() {
   const [editing, setEditing] = useState(null);
   const [reminding, setReminding] = useState(false);
   const [settings, setSettings] = useState(null);
+  const teamOpen = manager || !!settings?.teamVisible;
+  const tab = teamOpen ? tabPick : 'mine';
   const today = ymd(new Date());
   const weekend = [0, 6].includes(new Date().getDay());
 
   const loadMine = useCallback(() => {
     listUpdates({ from: shift(-29), to: ymd(new Date()), userId: user.id }).then((r) => { setMine(r); setError(''); }).catch((err) => setError(err.message));
   }, [user.id]);
+  const teamVisible = !!settings?.teamVisible;
   const loadTeam = useCallback(() => {
-    if (!manager) return;
     const r = rangeOf(range);
-    Promise.all([listUpdates(r), fetchReport({ ...r, today: ymd(new Date()) })])
-      .then(([list, rep]) => { setTeam(list); setReport(rep); setError(''); })
-      .catch((err) => setError(err.message));
-  }, [manager, range]);
+    if (manager) {
+      Promise.all([listUpdates(r), fetchReport({ ...r, today: ymd(new Date()) })])
+        .then(([list, rep]) => { setTeam(list); setReport(rep); setError(''); })
+        .catch((err) => setError(err.message));
+    } else if (teamVisible) {
+      listUpdates(r).then((list) => { setTeam(list); setError(''); }).catch((err) => setError(err.message));
+    }
+  }, [manager, teamVisible, range]);
   const loadSettings = useCallback(() => { getSettings().then(setSettings).catch(() => {}); }, []);
   useEffect(() => { loadSettings(); const t = setInterval(loadSettings, 60000); return () => clearInterval(t); }, [loadSettings]);
   useEffect(() => { loadMine(); }, [loadMine]);
@@ -225,7 +231,11 @@ export default function Updates() {
   const teamRows = useMemo(() => (team || []).filter((u) => (!person || u.person.id === person)
     && (filter === 'all' || (filter === 'blocked' ? u.blocked : !u.review && u.person.id !== user.id))), [team, person, filter, user.id]);
   const rows = tab === 'team' ? teamRows : mine;
-  const people = useMemo(() => (report?.people || []).map((p) => ({ value: p.id, label: p.name })), [report]);
+  const people = useMemo(() => {
+    if (report) return report.people.map((p) => ({ value: p.id, label: p.name }));
+    const seen = new Map((team || []).map((u) => [u.person.id, u.person.name]));
+    return [...seen].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [report, team]);
 
   const all = [...(team || []), ...(mine || [])];
   const openUpdate = open ? all.find((u) => u.id === open) : null;
@@ -253,10 +263,10 @@ export default function Updates() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl">Reports</h1>
-            <p className="mt-1 text-sm text-muted">{tab === 'team' ? 'Daily reports across the team.' : 'Your daily reports.'}</p>
+            <p className="mt-1 text-sm text-muted">{tab === 'team' ? (manager ? 'Daily reports across the team.' : 'What everyone on the team worked on.') : 'Your daily reports.'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {manager && <div className="w-full sm:w-auto"><Segmented label="Show" value={tab} onChange={(v) => { setTab(v); setOpen(null); }} options={[['team', 'Team report'], ['mine', 'My reports']]} /></div>}
+            {teamOpen && <div className="w-full sm:w-auto"><Segmented label="Show" value={tab} onChange={(v) => { setTab(v); setOpen(null); }} options={[['team', manager ? 'Team report' : 'Team reports'], ['mine', 'My reports']]} /></div>}
             {rows && rows.length > 0 && !showSummary && <button type="button" onClick={() => exportCsv(rows, `daily-updates-${today}`)} className="btn-line flex-1 whitespace-nowrap !py-2.5 text-[13px] sm:flex-none">Export CSV</button>}
             {canAdd && <button type="button" onClick={() => setWriting(true)} disabled={!isOpen} title={isOpen ? undefined : `Reports open ${windowText} (IST)`} className="btn-solid disabled:cursor-not-allowed disabled:opacity-50 flex-1 whitespace-nowrap !py-2.5 text-[13px] sm:flex-none"><PlusIcon /> Submit report</button>}
           </div>
@@ -275,7 +285,7 @@ export default function Updates() {
           <>
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Segmented label="Period" value={range} onChange={setRange} options={RANGES} />
-              <Segmented label="Page" value={view} onChange={setView} options={[['updates', 'Updates'], ['summary', 'Summary']]} />
+              {manager && <Segmented label="Page" value={view} onChange={setView} options={[['updates', 'Updates'], ['summary', 'Summary']]} />}
               {view === 'updates' && people.length > 1 && (
                 <div className="w-full sm:w-56"><Select compact value={person} onChange={setPerson} aria-label="Filter by person" placeholder="All people" clearLabel="All people" options={people} /></div>
               )}
@@ -297,7 +307,7 @@ export default function Updates() {
               </div>
             )}
 
-            {view === 'updates' && (
+            {manager && view === 'updates' && (
               <Segmented label="Filter" value={filter} onChange={setFilter} options={FILTERS} />
             )}
           </>

@@ -14,3 +14,9 @@
 [2026-11-29 21:25:23 IST] [Claude] Shortened period selector labels on mobile so all options fit without clipping.
 [2026-11-29 21:26:48 IST] [Claude] Fixed the submission window checkbox on the Settings page so it can be unchecked.
 [2026-11-29 21:27:42 IST] [Claude] Settings Save button now enables only on changes and leaving with unsaved changes asks to save, discard or keep editing.
+[2026-11-29 21:28:31 IST] [Claude] Opened PR #59 for the Reports redesign (professional daily reports with submission window and Settings page).
+[2026-11-29 21:30:22 IST] [Claude] CI passed and PR #59 was squash-merged into main.
+[2026-11-29 21:34:55 IST] [Claude] Managers now get a notification when a report is submitted or a reviewed report is changed, so it can be reviewed.
+[2026-11-29 21:39:27 IST] [Claude] Added manager setting to let employees see each other's reports, with a read-only Team reports tab for employees when enabled.
+[2026-11-29 21:41:39 IST] [Claude] Restyled Settings page like phone settings: grouped rows with toggle switches and a sticky unsaved-changes bar.
+[2026-11-29 21:42:27 IST] [Claude] Fixed the Settings unsaved-changes bar wrapping on small screens and added space so it no longer hides the last row.
