@@ -106,8 +106,10 @@ export default function Employees() {
                   <span className="min-w-0"><Link to={`/admin/employees/${p.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold group-hover:text-accent">{p.name}</Link><span className="block text-xs text-muted">Added {fmtDate(p.createdAt)}</span></span>
                 </div>
                 <span className="truncate text-sm text-muted">{p.email}</span>
-                <span><RoleBadge role={p.role} /></span>
-                <span><StatusBadge status={p.status} /></span>
+                <div className="flex flex-wrap items-center gap-2 lg:contents">
+                  <span><RoleBadge role={p.role} /></span>
+                  <span><StatusBadge status={p.status} /></span>
+                </div>
               </li>
             ))}
           </ul>

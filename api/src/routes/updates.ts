@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { requireAuth } from '../auth';
 import { prisma } from '../db';
-import { notify } from '../notify';
+import { notify, notifyEveryone } from '../notify';
 import { isManagerRole } from '../roles';
 
 /* Daily updates: what each person did and plans to do, with optional pictures. Everyone writes their own,
@@ -153,6 +153,10 @@ updatesRouter.put('/:date', async (req, res) => {
     update: data,
     include: INCLUDE,
   });
+  // Tell the team when someone posts a day's update for the first time (not on every edit).
+  if (!existing) {
+    void notifyEveryone({ type: 'update_posted', title: `${me.name} posted an update`, body: (b.data.done || b.data.plan || b.data.blockers || '').slice(0, 120) || undefined, link: '/updates' }, me.id);
+  }
   res.json({ update: dto(row, me.id) });
 });
 
