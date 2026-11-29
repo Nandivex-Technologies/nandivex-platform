@@ -48,3 +48,12 @@ export function getSettings() {
 export function saveSettings(values) {
   return api('/updates/settings', { method: 'PUT', body: values });
 }
+
+/** Which notifications are on or off for managers and employees (managers only). */
+export function getNotificationSettings() {
+  return api('/notification-settings');
+}
+
+export function saveNotificationSettings(muted) {
+  return api('/notification-settings', { method: 'PUT', body: { muted } });
+}

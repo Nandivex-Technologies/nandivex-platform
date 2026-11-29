@@ -1,6 +1,7 @@
 import { prisma } from './db';
 import { MANAGER_ROLE_NAMES } from './roles';
 import { sendPush } from './push';
+import { mutedTypes } from './notifyEvents';
 
 interface Message {
   type: string;
@@ -14,6 +15,7 @@ interface Message {
 export async function notify(userIds: string[], message: Message): Promise<void> {
   if (userIds.length === 0) return;
   try {
+    if ((await mutedTypes()).has(message.type)) return;
     await prisma.notification.createMany({ data: userIds.map((userId) => ({ userId, ...message })) });
     void sendPush(userIds, message);
   } catch (err) {

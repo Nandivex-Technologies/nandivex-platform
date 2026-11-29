@@ -9,6 +9,7 @@ import { careersRouter, publicCareersRouter } from './routes/careers';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
 import { notificationsRouter } from './routes/notifications';
+import { notificationSettingsRouter } from './routes/notificationSettings';
 import { profileRouter } from './routes/profile';
 import { rolesRouter } from './routes/roles';
 import { storageRouter } from './routes/storage';
@@ -42,6 +43,7 @@ export function createApp() {
   app.use('/employees', employeesRouter);
   app.use('/profile', profileRouter);
   app.use('/notifications', notificationsRouter);
+  app.use('/notification-settings', notificationSettingsRouter);
   app.use('/roles', rolesRouter);
   app.use('/careers', careersRouter);
   app.use('/contact-messages', contactRouter);
