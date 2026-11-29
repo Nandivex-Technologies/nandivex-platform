@@ -11,6 +11,7 @@ import { employeesRouter } from './routes/employees';
 import { notificationsRouter } from './routes/notifications';
 import { profileRouter } from './routes/profile';
 import { rolesRouter } from './routes/roles';
+import { storageRouter } from './routes/storage';
 import { tasksRouter } from './routes/tasks';
 import { updatesRouter } from './routes/updates';
 
@@ -46,6 +47,7 @@ export function createApp() {
   app.use('/contact-messages', contactRouter);
   app.use('/tasks', tasksRouter);
   app.use('/updates', updatesRouter);
+  app.use('/storage', storageRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -74,6 +74,13 @@ function UpdatesIcon() {
     </svg>
   );
 }
+function StorageIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M3.5 7.5a2 2 0 0 1 2-2H10l2 2.5h6.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+    </svg>
+  );
+}
 function PanelIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -110,6 +117,7 @@ const CRUMBS = [
   { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Task' }] },
   { match: (p) => p.startsWith('/tasks'), trail: [{ label: 'Tasks' }] },
   { match: (p) => p.startsWith('/updates'), trail: [{ label: 'Daily updates' }] },
+  { match: (p) => p.startsWith('/storage'), trail: [{ label: 'Storage' }] },
   { match: (p) => p.startsWith('/notifications'), trail: [{ label: 'Notifications' }] },
   { match: (p) => p.startsWith('/profile'), trail: [{ label: 'Profile' }] },
   { match: (p) => p.startsWith('/home'), trail: [{ label: 'Home' }] },
@@ -134,6 +142,7 @@ export default function AdminLayout({ children }) {
         { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
         { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
         { to: '/updates', label: 'Daily updates', icon: <UpdatesIcon />, active: pathname.startsWith('/updates') },
+        { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
       ],
     },
     ...(manager ? [

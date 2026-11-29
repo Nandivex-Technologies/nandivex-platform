@@ -5,6 +5,7 @@ import { decryptField } from '../crypto';
 import { prisma } from '../db';
 import { sendLoginEmail } from '../mail';
 import { notify, notifyManagers } from '../notify';
+import { deleteBlobs } from '../blobStore';
 import { generatePassword, hashPassword, passwordSchema } from '../password';
 import { profileDto } from './profile';
 import { MANAGER_ROLE_NAMES, canonicalRole, isManagerRole, roleKey, roleNameSchema } from '../roles';
@@ -89,7 +90,10 @@ employeesRouter.delete('/:id', async (req, res) => {
     });
     if (managers <= 1) return res.status(400).json({ error: 'At least one admin must remain.' });
   }
+  // Their personal files go with them: the database rows cascade, the stored bytes are removed here.
+  const stored = await prisma.storageFile.findMany({ where: { ownerId: user.id }, select: { storageKey: true } });
   await prisma.user.delete({ where: { id: user.id } });
+  await deleteBlobs(stored.map((f) => f.storageKey)).catch((err) => console.error('Could not remove stored files', err));
   await notifyManagers({ type: 'employee_removed', title: `${user.name} was removed`, body: `Removed by ${req.user!.name}` }, req.user!.id);
   return res.status(204).end();
 });

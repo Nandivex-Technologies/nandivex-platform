@@ -19,6 +19,11 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default('mailto:support@nandivex.com'),
+  // Storage files. With S3_BUCKET they go to that private bucket (credentials come from the server's AWS role);
+  // without it they go to STORAGE_DIR on disk, which is for local development only.
+  S3_BUCKET: z.string().optional(),
+  AWS_REGION: z.string().default('ap-south-1'),
+  STORAGE_DIR: z.string().default('./storage-data'),
   // Optional first admin, created only while there are no users yet.
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().email().optional(),

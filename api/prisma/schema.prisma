@@ -50,6 +50,8 @@ model User {
   dailyUpdates       DailyUpdate[]
   updateReactions    UpdateReaction[]
   updateComments     UpdateComment[]
+  storageFolders     StorageFolder[]
+  storageFiles       StorageFile[]
 }
 
 // Personal and payroll details each person keeps about themselves. PAN and the bank account number are
@@ -391,4 +393,44 @@ model UpdateComment {
   createdAt DateTime    @default(now())
 
   @@index([updateId, createdAt])
+}
+
+// Storage: folders and files that people keep. PERSONAL belongs to one person (ownerId), SHARED to everyone.
+// The bytes live in S3 (or a local folder in development); a file row only holds the key.
+enum StorageScope {
+  PERSONAL
+  SHARED
+}
+
+model StorageFolder {
+  id          String          @id @default(uuid())
+  name        String
+  scope       StorageScope
+  ownerId     String?
+  owner       User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parentId    String?
+  parent      StorageFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    StorageFolder[] @relation("FolderTree")
+  files       StorageFile[]
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  @@index([scope, ownerId, parentId])
+}
+
+model StorageFile {
+  id           String         @id @default(uuid())
+  name         String
+  contentType  String
+  size         Int
+  storageKey   String         @unique
+  scope        StorageScope
+  ownerId      String?
+  owner        User?          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  folderId     String?
+  folder       StorageFolder? @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  uploadedById String?
+  createdAt    DateTime       @default(now())
+
+  @@index([scope, ownerId, folderId])
 }
