@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listNotifications, markAllRead, markRead } from '../lib/notificationsApi.js';
+import { disablePush, enablePush, pushState } from '../lib/push.js';
+import { useToast } from './Toast.jsx';
 
 /* The bell in the top bar: a badge with the unread count, and a panel with the latest notifications.
    It checks for new ones every minute and when the tab comes back into view. */
@@ -40,6 +42,22 @@ export default function NotificationBell() {
   const [items, setItems] = useState(null);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  const [push, setPush] = useState('unsupported');
+  const [pushBusy, setPushBusy] = useState(false);
+  const toast = useToast();
+
+  useEffect(() => { pushState().then(setPush); }, []);
+
+  async function togglePush() {
+    setPushBusy(true);
+    try {
+      setPush(push === 'on' ? await disablePush() : await enablePush());
+    } catch (err) {
+      toast.error(err.message || 'Could not change phone alerts.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -136,6 +154,18 @@ export default function NotificationBell() {
                 </li>
               ))}
             </ul>
+          )}
+          {(push === 'on' || push === 'off' || push === 'denied') && (
+            <div className="flex items-center justify-between gap-3 border-t border-line bg-soft/60 px-5 py-3">
+              <p className="text-[13px] leading-snug text-muted">
+                {push === 'on' ? 'Alerts are on for this device.' : push === 'denied' ? 'Alerts are blocked. Allow notifications for this app in your phone settings.' : 'Get alerts on this device, even when the app is closed.'}
+              </p>
+              {push !== 'denied' && (
+                <button type="button" onClick={togglePush} disabled={pushBusy} className="flex-none rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-accent transition hover:border-accent disabled:opacity-60">
+                  {push === 'on' ? 'Turn off' : 'Turn on'}
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
