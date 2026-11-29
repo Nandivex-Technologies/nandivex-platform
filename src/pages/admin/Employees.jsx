@@ -38,9 +38,15 @@ function StatusBadge({ person }) {
   );
 }
 
-function Stat({ label, value }) {
+const STAT_TONES = {
+  stable: 'border-blue-500/30 bg-blue-500/5 text-blue-600',
+  ok: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-600',
+  warn: 'border-amber-500/40 bg-amber-500/5 text-amber-600',
+};
+
+function Stat({ label, value, tone, className = '' }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+    <div className={`rounded-2xl border p-4 shadow-card sm:p-5 ${STAT_TONES[tone]} ${className}`}>
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-1 font-display text-3xl font-extrabold">{value}</p>
     </div>
@@ -72,19 +78,22 @@ export default function Employees() {
     const q = query.trim().toLowerCase();
     return (people || []).filter((p) =>
       (roleFilter === 'all' || p.role === roleFilter) &&
-      (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)));
+      (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)))
+      // Founder and Co-Founder first, then everyone else A to Z by name.
+      .sort((a, b) => Number(isLeadership(b.role)) - Number(isLeadership(a.role)) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [people, query, roleFilter]);
 
   const roleOptions = [...new Set((people || []).map((p) => p.role))].sort((a, b) => a.localeCompare(b));
-  const leadership = (people || []).filter((p) => isLeadership(p.role)).length;
   const waiting = (people || []).filter((p) => p.status !== 'active').length;
+  // Signed in before, but not seen in the last 12 hours (people still waiting to sign in for the first time are counted under Invited).
+  const away = (people || []).filter((p) => p.status === 'active' && (!p.lastActiveAt || Date.now() - new Date(p.lastActiveAt).getTime() > 12 * 3600 * 1000)).length;
 
   return (
     <AdminLayout>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="People" value={people ? people.length : '–'} />
-        <Stat label="Founder and Co-Founder" value={people ? leadership : '–'} />
-        <Stat label="Yet to sign in" value={people ? waiting : '–'} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Stat label="People" value={people ? people.length : '–'} tone="stable" />
+        <Stat label="Invited" value={people ? waiting : '–'} tone={waiting ? 'warn' : 'ok'} />
+        <Stat label="Inactive 12h+" value={people ? away : '–'} tone={away ? 'warn' : 'ok'} className="col-span-2 sm:col-span-1" />
       </div>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
