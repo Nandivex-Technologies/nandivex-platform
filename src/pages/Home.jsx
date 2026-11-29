@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
-import { isLeadership } from '../data/roles.js';
 import { formatBytes, getStorageOverview } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
 import { isManager, useSession } from '../lib/session.jsx';
+import { getContactMessages } from '../lib/contactApi.js';
+import { statusOf } from '../lib/taskRules.js';
 import { listTasks } from '../lib/tasksApi.js';
 
 
@@ -15,13 +16,23 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function Stat({ label, value }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
+const TONES = {
+  danger: { card: 'border-red-500/30 bg-red-500/5', value: 'text-red-600', word: 'Danger' },
+  ok: { card: 'border-emerald-500/30 bg-emerald-500/5', value: 'text-emerald-600', word: 'OK' },
+  stable: { card: 'border-blue-500/30 bg-blue-500/5', value: 'text-blue-600', word: 'Stable' },
+  warn: { card: 'border-amber-500/40 bg-amber-500/5', value: 'text-amber-600', word: 'Attention' },
+};
+
+function Stat({ label, value, to, tone = 'stable' }) {
+  const t = TONES[tone];
+  const body = (
+    <>
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 font-display text-3xl font-extrabold">{value}</p>
-    </div>
+      <p className={`mt-1 font-display text-3xl font-extrabold ${t.value}`}>{value}<span className="sr-only"> ({t.word})</span></p>
+    </>
   );
+  const cls = `block rounded-2xl border p-4 shadow-card sm:p-5 ${t.card}`;
+  return to ? <Link to={to} className={`${cls} transition hover:shadow-lift`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
 /** Managers: how much storage the company keeps in Shared, and how much each person keeps in their own space. */
@@ -61,11 +72,20 @@ export default function Home() {
   const manager = isManager(user);
   const [people, setPeople] = useState(null);
   const [myTasks, setMyTasks] = useState(null);
+  const [allTasks, setAllTasks] = useState(null);
+  const [unhandled, setUnhandled] = useState(null);
 
   useEffect(() => {
     if (!manager) return;
     listEmployees().then(setPeople).catch(() => setPeople([]));
+    listTasks().then(setAllTasks).catch(() => setAllTasks([]));
+    getContactMessages().then((m) => setUnhandled(m.filter((x) => x.status === 'new').length)).catch(() => setUnhandled(null));
   }, [manager]);
+
+  // Open = given and not yet handed in or approved (waiting, sent back, or overdue). Review = handed in, waiting for a decision.
+  const overdue = allTasks ? allTasks.filter((t) => !t.scheduledAt && statusOf(t) === 'missed').length : 0;
+  const inReview = allTasks ? allTasks.filter((t) => !t.scheduledAt && statusOf(t) === 'submitted').length : 0;
+  const taskCount = (statuses) => (allTasks ? allTasks.filter((t) => !t.scheduledAt && statuses.includes(statusOf(t))).length : '–');
 
   // Tasks given to this person (a manager sees the card only once they have one).
   useEffect(() => {
@@ -91,7 +111,7 @@ export default function Home() {
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
               <h2 className="text-base">My tasks</h2>
-              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="text-[13px] font-semibold text-accent transition hover:text-accent-dark">Open my tasks</Link>
+              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="btn-line !py-2 text-[13px]">Open my tasks <span aria-hidden="true">→</span></Link>
             </div>
             <div className="p-6 sm:p-8"><StatsTiles stats={taskStats(myTasks)} /></div>
           </section>
@@ -99,10 +119,11 @@ export default function Home() {
 
         {manager && (
           <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Stat label="People" value={people ? people.length : '–'} />
-              <Stat label="Founder and Co-Founder" value={people ? people.filter((p) => isLeadership(p.role)).length : '–'} />
-              <Stat label="Yet to sign in" value={people ? people.filter((p) => p.status !== 'active').length : '–'} />
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <Stat label="People" value={people ? people.length : '–'} to="/admin" tone="stable" />
+              <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks" tone={overdue ? 'danger' : 'stable'} />
+              <Stat label="In review" value={taskCount(['submitted'])} to="/tasks" tone={inReview ? 'warn' : 'ok'} />
+              <Stat label="New messages" value={unhandled ?? '–'} to="/admin/contact" tone={unhandled ? 'danger' : 'ok'} />
             </div>
 
             <StorageUsage />

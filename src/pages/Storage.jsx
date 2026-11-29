@@ -106,7 +106,7 @@ function Thumb({ item }) {
 
 function ItemCard({ item, onOpen, onRename, onDelete }) {
   const isImage = !item.isFolder && /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(item.type || '');
-  const detail = item.isFolder ? (item.createdBy || '') : `${formatBytes(item.size)} · ${when(item.createdAt)}`;
+  const detail = item.isFolder ? (item.createdBy || '') : `${formatBytes(item.size)}, ${when(item.createdAt)}`;
   return (
     <div className="group relative rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40 focus-within:border-accent/40 focus-within:bg-tint/40">
       <button type="button" onClick={onOpen} title={item.name} className="flex w-full flex-col items-center gap-2 text-center focus:outline-none">
@@ -205,9 +205,9 @@ function Browser({ scope, userId, folderId, onFolder }) {
       {data.usage && (
         <div>
           <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Personal storage used">
-            <div className={`h-full rounded-full ${pct > 90 ? 'bg-red-500' : 'bg-accent'}`} style={{ width: `${pct}%` }} />
+            <div className={`h-full rounded-full ${pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />
           </div>
-          <p className="mt-1 text-xs text-muted">{formatBytes(data.usage.bytes)} of {formatBytes(data.usage.quota)} used</p>
+          <p className={`mt-1 text-xs ${pct >= 90 ? 'font-semibold text-red-600' : pct >= 70 ? 'font-semibold text-amber-700' : 'text-muted'}`}>{formatBytes(data.usage.bytes)} of {formatBytes(data.usage.quota)} used</p>
         </div>
       )}
       {uploading && <p role="status" className="text-[13px] font-semibold text-accent-dark">{uploading}</p>}
@@ -296,7 +296,7 @@ function MyUploads() {
                   <span className="block h-24 w-24 sm:h-28 sm:w-28">{isImage ? <Thumb item={f} /> : <FileArt name={f.name} />}</span>
                   <span className="block w-full min-w-0">
                     <span className="line-clamp-2 break-all text-[13px] font-semibold leading-snug">{f.name}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-muted">{formatBytes(f.size)} · {updated ? `Updated ${when(f.updatedAt)}` : when(f.createdAt)}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-muted">{formatBytes(f.size)}, {updated ? `Updated ${when(f.updatedAt)}` : when(f.createdAt)}</span>
                     <span className="block truncate text-[11px] text-muted">{f.place}</span>
                   </span>
                 </button>
@@ -333,7 +333,7 @@ function People({ onPick }) {
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{p.name}</span>
                 <span className="block truncate text-xs text-muted">{p.role}</span>
-                <span className="block text-xs text-muted">{p.files} {p.files === 1 ? 'file' : 'files'} · {formatBytes(p.bytes)}</span>
+                <span className="block text-xs text-muted">{p.files} {p.files === 1 ? 'file' : 'files'}, {formatBytes(p.bytes)}</span>
               </span>
             </button>
           </li>

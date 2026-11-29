@@ -78,7 +78,7 @@ function UpdateCard({ update, onOpen }) {
         <Avatar user={update.person} path={`/employees/${update.person.id}/photo`} className={avatarClass} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold leading-tight">{update.person.name}</p>
-          <p className="truncate text-xs text-muted">{update.person.role} · {timeOf(update.updatedAt)}</p>
+          <p className="truncate text-xs text-muted">{update.person.role}, {timeOf(update.updatedAt)}</p>
         </div>
         {update.blockers && <span className="flex-none rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-bold text-red-600">Blocked</span>}
       </header>
@@ -209,7 +209,7 @@ function UpdateDetail({ update, me, onPatch, onClose, onEdit }) {
             <Avatar user={update.person} path={`/employees/${update.person.id}/photo`} className={avatarClass} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold leading-tight">{update.person.name}</p>
-              <p className="truncate text-xs text-muted">{update.person.role} · {dayLabel(update.date)} · {timeOf(update.updatedAt)}</p>
+              <p className="truncate text-xs text-muted">{update.person.role}, {dayLabel(update.date)}, {timeOf(update.updatedAt)}</p>
             </div>
             {update.person.id === me?.id && (update.date === shift(0)
               ? <button type="button" onClick={onEdit} className="btn-line flex-none !px-3.5 !py-1.5 text-[13px]">Edit</button>
@@ -360,10 +360,10 @@ function UpdateForm({ existing, editing, onSaved, onDeleted, onCancel }) {
 
   const days = [[shift(0), 'Today'], [shift(-1), 'Yesterday']].filter(([d]) => editing ? d === editing.date : free.includes(d));
   const area = 'w-full resize-none rounded-xl border border-line bg-surface px-3.5 py-3 text-[14px] leading-relaxed outline-none transition placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/10';
-  const Label = ({ htmlFor, dot, children, hint, count, max }) => (
+  const Label = ({ htmlFor, children, hint, count, max }) => (
     <div className="mb-2 flex items-center justify-between gap-3">
       <label htmlFor={htmlFor} className="flex items-center gap-2 text-[13px] font-semibold">
-        <span className={`h-2 w-2 rounded-full ${dot}`} />{children}{hint && <span className="font-normal text-muted">{hint}</span>}
+        {children}{hint && <span className="font-normal text-muted">{hint}</span>}
       </label>
       {max && <span className="text-[11px] tabular-nums text-muted">{count}/{max}</span>}
     </div>
@@ -379,24 +379,24 @@ function UpdateForm({ existing, editing, onSaved, onDeleted, onCancel }) {
         </div>
 
         <div>
-          <Label htmlFor="u-done" dot="bg-emerald-500" hint="(optional with a picture)" count={done.length} max={4000}>What did you work on?</Label>
+          <Label htmlFor="u-done" hint="(optional with a picture)" count={done.length} max={4000}>What did you work on?</Label>
           <textarea id="u-done" value={done} onChange={(e) => setDone(e.target.value)} rows={5} maxLength={4000} placeholder="Shipped, fixed, reviewed, met…" className={area} />
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <Label htmlFor="u-plan" dot="bg-accent" hint="(optional)" count={plan.length} max={4000}>What is next?</Label>
+            <Label htmlFor="u-plan" hint="(optional)" count={plan.length} max={4000}>What is next?</Label>
             <textarea id="u-plan" value={plan} onChange={(e) => setPlan(e.target.value)} rows={3} maxLength={4000} placeholder="Plan for the next day" className={area} />
           </div>
           <div>
-            <Label htmlFor="u-blk" dot="bg-red-500" hint="(optional)" count={blockers.length} max={2000}>Blockers</Label>
+            <Label htmlFor="u-blk" hint="(optional)" count={blockers.length} max={2000}>Blockers</Label>
             <textarea id="u-blk" value={blockers} onChange={(e) => setBlockers(e.target.value)} rows={3} maxLength={2000} placeholder="Anything stopping you?" className={area} />
           </div>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-[13px] font-semibold"><span className="h-2 w-2 rounded-full bg-amber-500" />Pictures <span className="font-normal text-muted">(optional)</span></p>
+            <p className="flex items-center gap-2 text-[13px] font-semibold">Pictures <span className="font-normal text-muted">(optional)</span></p>
             <span className="text-[11px] tabular-nums text-muted">{total}/{MAX_IMAGES}</span>
           </div>
           <div className="flex flex-wrap gap-3">

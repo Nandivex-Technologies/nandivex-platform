@@ -72,7 +72,7 @@ export default function ContactMessages() {
             <div className="flex flex-wrap gap-1.5 border-b border-line px-6 py-4 sm:px-8" role="tablist" aria-label="Filter messages">
               {tabs.map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={filter === key} onClick={() => setFilter(key)}
-                  className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${filter === key ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-accent'}`}>
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-[13px] font-semibold transition ${filter === key ? 'border-accent bg-accent text-white shadow-lift' : 'border-line bg-surface text-muted hover:border-accent hover:text-accent'}`}>
                   {label} <span className={filter === key ? 'text-white/80' : 'text-muted/70'}>{counts[key]}</span>
                 </button>
               ))}
@@ -92,8 +92,7 @@ export default function ContactMessages() {
                       <div className="flex items-start gap-3">
                         <button type="button" onClick={() => setOpenId(open ? null : m.id)} aria-expanded={open} className="min-w-0 flex-1 text-left">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {m.status === 'new' && <span className="h-2 w-2 flex-none rounded-full bg-accent" aria-label="New" />}
-                            <span className="font-semibold">{m.name}</span>
+                            <span className={m.status === 'new' ? 'font-extrabold' : 'font-semibold'}>{m.name}</span>
                             <span className="text-[13px] text-muted">{m.email}</span>
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
