@@ -24,6 +24,7 @@ model Role {
 
 model User {
   id                 String               @id @default(uuid())
+  pushSubscriptions  PushSubscription[]
   name               String
   // Stored lower-case. Everyone has their own address.
   email              String               @unique
@@ -122,6 +123,19 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])
+}
+
+// One browser or installed app that agreed to get push alerts. A person can have several (phone, laptop).
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 enum CareerKind {
