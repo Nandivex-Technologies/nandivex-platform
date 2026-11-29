@@ -23,7 +23,7 @@ const TONES = {
   warn: { card: 'border-amber-500/40 bg-amber-500/5', value: 'text-amber-600', word: 'Attention' },
 };
 
-function Stat({ label, value, to, tone = 'stable' }) {
+function Stat({ label, value, to, tone = 'stable', className = '' }) {
   const t = TONES[tone];
   const body = (
     <>
@@ -31,7 +31,7 @@ function Stat({ label, value, to, tone = 'stable' }) {
       <p className={`mt-1 font-display text-3xl font-extrabold ${t.value}`}>{value}<span className="sr-only"> ({t.word})</span></p>
     </>
   );
-  const cls = `block rounded-2xl border p-4 shadow-card sm:p-5 ${t.card}`;
+  const cls = `block rounded-2xl border p-4 shadow-card sm:p-5 ${t.card} ${className}`;
   return to ? <Link to={to} className={`${cls} transition hover:shadow-lift`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
@@ -85,6 +85,8 @@ export default function Home() {
   // Open = given and not yet handed in or approved (waiting, sent back, or overdue). Review = handed in, waiting for a decision.
   const overdue = allTasks ? allTasks.filter((t) => !t.scheduledAt && statusOf(t) === 'missed').length : 0;
   const inReview = allTasks ? allTasks.filter((t) => !t.scheduledAt && statusOf(t) === 'submitted').length : 0;
+  // Signed in before, but not seen in the last 12 hours.
+  const away = people ? people.filter((p) => p.status === 'active' && (!p.lastActiveAt || Date.now() - new Date(p.lastActiveAt).getTime() > 12 * 3600 * 1000)).length : '–';
   const taskCount = (statuses) => (allTasks ? allTasks.filter((t) => !t.scheduledAt && statuses.includes(statusOf(t))).length : '–');
 
   // Tasks given to this person (a manager sees the card only once they have one).
@@ -119,11 +121,12 @@ export default function Home() {
 
         {manager && (
           <>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
               <Stat label="People" value={people ? people.length : '–'} to="/admin" tone="stable" />
               <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks" tone={overdue ? 'danger' : 'stable'} />
               <Stat label="In review" value={taskCount(['submitted'])} to="/tasks" tone={inReview ? 'warn' : 'ok'} />
               <Stat label="New messages" value={unhandled ?? '–'} to="/admin/contact" tone={unhandled ? 'danger' : 'ok'} />
+              <Stat label="Inactive 12h+" value={away} to="/admin" tone={away ? 'warn' : 'ok'} className="col-span-2 lg:col-span-1" />
             </div>
 
             <StorageUsage />
