@@ -91,7 +91,7 @@ export default function Home() {
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
               <h2 className="text-base">My tasks</h2>
-              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="text-[13px] font-semibold text-accent transition hover:text-accent-dark">Open my tasks</Link>
+              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="btn-line !py-2 text-[13px]">Open my tasks <span aria-hidden="true">→</span></Link>
             </div>
             <div className="p-6 sm:p-8"><StatsTiles stats={taskStats(myTasks)} /></div>
           </section>
