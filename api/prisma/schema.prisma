@@ -360,7 +360,7 @@ model DailyUpdate {
 // When people may post their daily update (India time). There is only ever one row (id 1).
 model UpdateSettings {
   id            Int      @id @default(1)
-  windowEnabled Boolean  @default(true)
+  windowEnabled Boolean  @default(false)
   opensAt       String   @default("17:00")
   closesAt      String   @default("23:00")
   teamVisible   Boolean  @default(false)

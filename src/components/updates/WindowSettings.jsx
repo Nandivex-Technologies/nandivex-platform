@@ -65,7 +65,7 @@ export default function WindowSettings({ settings, onSaved }) {
     <form onSubmit={submit} noValidate className="space-y-3 pb-24">
       <h2 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted">Daily reports</h2>
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-        <Row title="Submission window" hint="Employees can only submit, edit or delete a report between the times below, and only for the same day. Anyone who misses it counts as missed.">
+        <Row title="Submission window" hint={enabled ? 'Employees can only submit, edit or delete a report between the times below, and only for the same day.' : 'Off: employees can submit a report any time, for today or yesterday.'}>
           <Switch checked={enabled} onChange={setEnabled} label="Submission window" />
         </Row>
         {enabled && (
