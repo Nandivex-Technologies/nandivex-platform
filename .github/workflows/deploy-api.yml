@@ -1,15 +1,11 @@
 name: Deploy API
 
-# Runs when the API changes on main. It asks the app server (over AWS Systems Manager) to run the fixed
+# CI calls this after all checks pass on main when the API changed (or run it by hand). It asks the app server (over AWS Systems Manager) to run the fixed
 # `nandivex-api-deploy` document: back up the current image, pull this commit, rebuild, restart, check
 # /health, and roll back by itself if the check fails. See deploy/README.md.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'api/**'
-      - '.github/workflows/deploy-api.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -45,8 +41,8 @@ jobs:
           echo "SSM command: $CID"
 
           STATUS=Pending
-          for _ in $(seq 1 120); do
-            sleep 10
+          for _ in $(seq 1 240); do
+            sleep 5
             STATUS=$(aws ssm get-command-invocation --command-id "$CID" --instance-id "$INSTANCE_ID" \
               --query Status --output text 2>/dev/null || echo Pending)
             case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
@@ -66,6 +62,6 @@ jobs:
         run: |
           for _ in 1 2 3 4 5; do
             if curl -fsS https://api.nandivex.in/health; then echo; exit 0; fi
-            sleep 5
+            sleep 3
           done
           echo "api.nandivex.in/health did not answer"; exit 1

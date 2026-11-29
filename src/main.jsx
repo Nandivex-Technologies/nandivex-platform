@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Navigate, Route, RouterProvider, Routes, createBrowserRouter } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, RouterProvider, Routes, createBrowserRouter, useLocation } from 'react-router-dom';
 import './index.css';
 import Login from './pages/Login.jsx';
 import { ToastProvider } from './components/Toast.jsx';
@@ -39,9 +40,37 @@ const TaskNew = APP_ENABLED ? lazy(() => import('./pages/TaskNew.jsx')) : null;
 const Updates = APP_ENABLED ? lazy(() => import('./pages/Updates.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 
+/* The tab title follows the page. index.html only carries a neutral fallback, so signed-in pages never say "Sign in". */
+const TITLES = [
+  ['/', 'Sign in'],
+  ['/forgot-password', 'Forgot password'],
+  ['/reset-password', 'Reset password'],
+  ['/change-password', 'Change password'],
+  ['/home', 'Home'],
+  ['/profile', 'Profile'],
+  ['/tasks/new', 'New task'],
+  ['/tasks', 'Tasks'],
+  ['/updates', 'Updates'],
+  ['/admin/careers', 'Careers'],
+  ['/admin/contact', 'Contact messages'],
+  ['/admin/employees', 'Employees'],
+  ['/admin', 'Employees'],
+];
+
+function TitleManager() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    const hit = TITLES.find(([p]) => (p === '/' ? path === '/' : path === p || path.startsWith(p + '/')));
+    document.title = hit ? `${hit[1]} | NandiVex` : 'NandiVex';
+  }, [pathname]);
+  return null;
+}
+
 function App() {
   return (
     <SessionProvider>
+      <TitleManager />
       <ToastProvider>
       <Suspense fallback={null}>
         <Routes>
