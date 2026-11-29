@@ -4,12 +4,11 @@ import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
 import { isLeadership } from '../data/roles.js';
+import { formatBytes, getStorageOverview } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
 import { isManager, useSession } from '../lib/session.jsx';
 import { listTasks } from '../lib/tasksApi.js';
 
-const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
 
 function greeting() {
   const h = new Date().getHours();
@@ -22,6 +21,38 @@ function Stat({ label, value }) {
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-1 font-display text-3xl font-extrabold">{value}</p>
     </div>
+  );
+}
+
+/** Managers: how much storage the company keeps in Shared, and how much each person keeps in their own space. */
+function StorageUsage() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { getStorageOverview().then(setData).catch((err) => setError(err.message)); }, []);
+  const personalTotal = data ? data.people.reduce((n, p) => n + p.bytes, 0) : 0;
+  return (
+    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line px-6 py-4 sm:px-8">
+        <h2 className="text-base">Storage</h2>
+        <Link to="/storage" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-accent hover:text-accent">Open storage</Link>
+      </div>
+      {error ? <p role="alert" className="p-6 text-[13px] text-red-600">{error}</p> : !data ? <p className="p-8 text-center text-sm text-muted">Loading…</p> : (
+        <div className="p-6 sm:p-8">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-tint/60 p-4">
+              <p className="text-xs font-semibold text-muted">Company shared</p>
+              <p className="mt-1 font-display text-2xl font-extrabold">{formatBytes(data.shared.bytes)}</p>
+              <p className="text-xs text-muted">{data.shared.files} {data.shared.files === 1 ? 'file' : 'files'}</p>
+            </div>
+            <div className="rounded-2xl bg-soft p-4">
+              <p className="text-xs font-semibold text-muted">All personal storage</p>
+              <p className="mt-1 font-display text-2xl font-extrabold">{formatBytes(personalTotal)}</p>
+              <p className="text-xs text-muted">{data.people.reduce((n, p) => n + p.files, 0)} files across {data.people.filter((p) => p.files > 0).length} people</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -74,36 +105,7 @@ export default function Home() {
               <Stat label="Yet to sign in" value={people ? people.filter((p) => p.status !== 'active').length : '–'} />
             </div>
 
-            <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line px-6 py-4 sm:px-8">
-                <h2 className="whitespace-nowrap text-base">Recently added</h2>
-                <div className="flex items-center gap-2 text-[13px] font-semibold">
-                  <Link to="/admin" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-ink transition hover:border-accent hover:text-accent">View all</Link>
-                  <Link to="/admin/employees/new" className="whitespace-nowrap rounded-full bg-accent px-4 py-2 text-white shadow-lift transition hover:bg-accent-dark">Add employee</Link>
-                </div>
-              </div>
-              {people === null ? (
-                <p className="p-8 text-center text-sm text-muted">Loading…</p>
-              ) : people.length === 0 ? (
-                <p className="p-8 text-center text-sm text-muted">No employees yet.</p>
-              ) : (
-                <ul className="divide-y divide-line">
-                  {people.slice(0, 5).map((p) => (
-                    <li key={p.id}>
-                      <Link to={`/admin/employees/${p.id}`} className="flex items-center gap-3 px-6 py-3.5 transition hover:bg-soft/60 sm:px-8">
-                        <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-sm font-bold text-accent-dark">{initials(p.name)}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{p.name}</span>
-                          <span className="block truncate text-xs text-muted">{p.email}</span>
-                        </span>
-                        <span className="hidden whitespace-nowrap rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark sm:inline-flex">{p.role}</span>
-                        <span className="hidden whitespace-nowrap text-xs text-muted md:block">Added {fmtDate(p.createdAt)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <StorageUsage />
           </>
         )}
       </div>

@@ -127,6 +127,35 @@ storageRouter.get('/browse', wrap(async (req, res) => {
   });
 }));
 
+/** Everything this person uploaded, anywhere, as one flat list. Newest first. */
+storageRouter.get('/mine', wrap(async (req, res) => {
+  const me = req.user!;
+  const files = await prisma.storageFile.findMany({ where: { uploadedById: me.id }, orderBy: { updatedAt: 'desc' }, include: { folder: { select: { name: true } } } });
+  res.json({
+    files: files.map((f) => ({
+      id: f.id, name: f.name, type: f.contentType, size: f.size,
+      createdAt: f.createdAt.toISOString(), updatedAt: f.updatedAt.toISOString(),
+      place: `${f.scope === 'SHARED' ? 'Shared' : 'My storage'}${f.folder ? ` / ${f.folder.name}` : ''}`,
+    })),
+  });
+}));
+
+/** Managers: how much each person keeps in their personal space, and how much the company keeps in Shared. */
+storageRouter.get('/overview', wrap(async (req, res) => {
+  if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'You do not have access to this.' });
+  const [users, personal, shared] = await Promise.all([
+    prisma.user.findMany({ select: { id: true, name: true, role: true, photoUpdatedAt: true } }),
+    prisma.storageFile.groupBy({ by: ['ownerId'], where: { scope: 'PERSONAL' }, _sum: { size: true }, _count: true }),
+    prisma.storageFile.aggregate({ where: { scope: 'SHARED' }, _sum: { size: true }, _count: true }),
+  ]);
+  const byOwner = new Map(personal.map((s) => [s.ownerId, s]));
+  const people = users.map((u) => ({
+    id: u.id, name: u.name, role: u.role, photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null,
+    files: byOwner.get(u.id)?._count ?? 0, bytes: byOwner.get(u.id)?._sum.size ?? 0,
+  })).sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name));
+  res.json({ quota: PERSONAL_QUOTA_BYTES, shared: { files: shared._count, bytes: shared._sum.size ?? 0 }, people });
+}));
+
 /** Managers: everyone, with how much they keep in their personal space. */
 storageRouter.get('/people', wrap(async (req, res) => {
   if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'You do not have access to this.' });
@@ -221,6 +250,7 @@ storageRouter.put('/files', rawFile, wrap(async (req, res) => {
   if (!name.success) return res.status(400).json({ error: name.error.issues[0].message });
   const place = await resolvePlace(req, res, req.query);
   if (!place) return;
+  if (!place.folder) return res.status(400).json({ error: 'Open or create a folder first, then upload into it.' });
   if (!canAdd(me, { scope: place.scope, ownerId: place.ownerId })) return res.status(403).json({ error: 'You cannot add to this space.' });
   if (place.scope === 'PERSONAL') {
     const used = (await prisma.storageFile.aggregate({ where: { scope: 'PERSONAL', ownerId: place.ownerId }, _sum: { size: true } }))._sum.size ?? 0;
@@ -274,6 +304,32 @@ storageRouter.get('/files/:id', wrap(async (req, res) => {
     return res.send(data.subarray(start, end + 1));
   }
   return res.send(data);
+}));
+
+/** Replace a file with a newer version: same name and place, new content. Whoever uploaded it (or may change it) can do this. */
+storageRouter.put('/files/:id/content', rawFile, wrap(async (req, res) => {
+  const me = req.user!;
+  const body = req.body;
+  if (!Buffer.isBuffer(body) || body.length === 0) return res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
+  const file = await prisma.storageFile.findUnique({ where: { id: String(req.params.id) } });
+  const node = file && nodeOf(file);
+  if (!file || !node || !canView(me, node)) return res.status(404).json(NOT_FOUND);
+  if (file.uploadedById !== me.id && !canChange(me, node)) return res.status(403).json({ error: 'You cannot change this.' });
+  if (file.scope === 'PERSONAL') {
+    const used = (await prisma.storageFile.aggregate({ where: { scope: 'PERSONAL', ownerId: file.ownerId }, _sum: { size: true } }))._sum.size ?? 0;
+    if (used - file.size + body.length > PERSONAL_QUOTA_BYTES) return res.status(400).json({ error: `Personal storage is full (${PERSONAL_QUOTA_BYTES / 1024 / 1024} MB). Delete something first.` });
+  }
+  const type = uploadType(req);
+  const key = newKey();
+  await putBlob(key, body, type);
+  try {
+    const saved = await prisma.storageFile.update({ where: { id: file.id }, data: { storageKey: key, contentType: type, size: body.length } });
+    await deleteBlobs([file.storageKey]).catch((err) => console.error('Could not remove old version', err));
+    res.json({ file: { id: saved.id, name: saved.name, size: saved.size, updatedAt: saved.updatedAt.toISOString() } });
+  } catch (err) {
+    await deleteBlobs([key]).catch(() => undefined);
+    throw err;
+  }
 }));
 
 storageRouter.patch('/files/:id', express.json({ limit: '2kb' }), wrap(async (req, res) => {

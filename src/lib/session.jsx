@@ -1,3 +1,4 @@
+import { ensurePush } from './push.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { api } from './api.js';
@@ -17,6 +18,9 @@ export function SessionProvider({ children }) {
     api('/auth/me').then((r) => live && setUser(r.user)).catch(() => live && setUser(null));
     return () => { live = false; };
   }, []);
+
+  // Phone and desktop alerts are always on for a signed-in person.
+  useEffect(() => { if (user) ensurePush(); }, [user]);
 
   const signIn = useCallback(async (email, password) => {
     const { user: u } = await api('/auth/login', { method: 'POST', body: { email, password } });

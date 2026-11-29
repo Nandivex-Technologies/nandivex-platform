@@ -431,6 +431,9 @@ model StorageFile {
   folder       StorageFolder? @relation(fields: [folderId], references: [id], onDelete: Cascade)
   uploadedById String?
   createdAt    DateTime       @default(now())
+  // Changes when the file is replaced with a newer version.
+  updatedAt    DateTime       @default(now()) @updatedAt
 
   @@index([scope, ownerId, folderId])
+  @@index([uploadedById])
 }

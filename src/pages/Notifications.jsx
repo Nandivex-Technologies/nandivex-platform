@@ -4,7 +4,7 @@ import AdminLayout from '../components/admin/AdminLayout.jsx';
 import { BellIcon, NotifIcon, ago } from '../components/notificationParts.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { listNotifications, markAllRead } from '../lib/notificationsApi.js';
-import { disablePush, enablePush, pushState } from '../lib/push.js';
+import { enablePush, pushState } from '../lib/push.js';
 
 /* A full page of notifications, newest first, grouped like Instagram: Today, Last 7 days, Earlier. */
 
@@ -58,7 +58,7 @@ export default function Notifications() {
   async function togglePush() {
     setPushBusy(true);
     try {
-      setPush(push === 'on' ? await disablePush() : await enablePush());
+      setPush(await enablePush());
     } catch (err) {
       toast.error(err.message || 'Could not change phone alerts.');
     } finally {
@@ -81,11 +81,11 @@ export default function Notifications() {
         {(push === 'on' || push === 'off' || push === 'denied') && (
           <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-tint/60 px-4 py-3">
             <p className="text-[13px] leading-snug text-muted">
-              {push === 'on' ? 'Alerts are on for this device.' : push === 'denied' ? 'Alerts are blocked. Allow notifications for this app in your phone settings.' : 'Get alerts on this device, even when the app is closed.'}
+              {push === 'on' ? 'Alerts are on for this device, even when the app is closed.' : push === 'denied' ? 'Alerts are blocked. Allow notifications for this app in your phone or browser settings.' : 'Allow alerts to get notified on this device, even when the app is closed.'}
             </p>
-            {push !== 'denied' && (
+            {push === 'off' && (
               <button type="button" onClick={togglePush} disabled={pushBusy} className="flex-none rounded-full bg-accent px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60">
-                {push === 'on' ? 'Turn off' : 'Turn on'}
+                Allow alerts
               </button>
             )}
           </div>
