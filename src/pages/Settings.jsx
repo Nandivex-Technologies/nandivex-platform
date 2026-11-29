@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
 import WindowSettings from '../components/updates/WindowSettings.jsx';
-import { getSettings } from '../lib/updatesApi.js';
+import NotificationSettings from '../components/NotificationSettings.jsx';
+import { getNotificationSettings, getSettings } from '../lib/updatesApi.js';
 
 /* Workspace settings for Founders, Co-Founders and Admins. */
 export default function Settings() {
   const [settings, setSettings] = useState(null);
+  const [notif, setNotif] = useState(null);
   const [error, setError] = useState('');
+  useEffect(() => { getNotificationSettings().then(setNotif).catch((e) => setError(e.message)); }, []);
   useEffect(() => { getSettings().then(setSettings).catch((e) => setError(e.message)); }, []);
   return (
     <AdminLayout>
@@ -17,6 +20,7 @@ export default function Settings() {
         </div>
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
         {settings && <WindowSettings key={`${settings.opensAt}${settings.closesAt}${settings.enabled}${settings.teamVisible}`} settings={settings} onSaved={setSettings} />}
+        {notif && <NotificationSettings key={notif.muted.join(',')} data={notif} onSaved={setNotif} />}
       </div>
     </AdminLayout>
   );

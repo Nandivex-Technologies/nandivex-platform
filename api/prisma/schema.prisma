@@ -427,3 +427,10 @@ model StorageFile {
   @@index([scope, ownerId, folderId])
   @@index([uploadedById])
 }
+
+/// Which notification types are switched off for the whole workspace (one row, id 1). Empty = everything on.
+model NotificationSettings {
+  id        Int      @id @default(1)
+  muted     String[]
+  updatedAt DateTime @updatedAt
+}

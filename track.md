@@ -22,3 +22,5 @@
 [2026-11-29 21:42:27 IST] [Claude] Fixed the Settings unsaved-changes bar wrapping on small screens and added space so it no longer hides the last row.
 [2026-11-29 21:45:37 IST] [Claude] CI passed and PR #60 (review notifications, team visibility setting, Settings restyle) was squash-merged into main.
 [2026-11-29 21:49:19 IST] [Claude] Turned the report submission window off by default and renamed Missed to No report in the Reports summary.
+[2026-11-29 21:52:08 IST] [Claude] PR #61 merged and deployed: submission window off by default, No report wording.
+[2026-11-29 22:00:06 IST] [Claude] Added manager-only notification settings (per-event on/off for admins and employees) with NotificationSettings table, notify() filtering, and Settings page section.

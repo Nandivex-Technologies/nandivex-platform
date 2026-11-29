@@ -1,0 +1,43 @@
+import { prisma } from './db';
+
+export type Audience = 'managers' | 'employees';
+
+/** Every notification an admin may switch off. Password and security notices are not listed: they always go out. */
+export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; hint: string }[] = [
+  { type: 'update_submitted', audience: 'managers', label: 'Report submitted', hint: 'Someone posts or changes a daily report.' },
+  { type: 'update_blocked', audience: 'managers', label: 'Blocker reported', hint: 'A report mentions a blocker or risk.' },
+  { type: 'task_submitted', audience: 'managers', label: 'Task proof handed in', hint: 'An employee submits proof for a task.' },
+  { type: 'contact_message', audience: 'managers', label: 'Website message', hint: 'Someone writes through the contact form.' },
+  { type: 'waitlist_joined', audience: 'managers', label: 'Waiting list sign-up', hint: 'Someone joins a careers waiting list.' },
+  { type: 'employee_added', audience: 'managers', label: 'Employee added', hint: 'A new person is added to the team.' },
+  { type: 'employee_removed', audience: 'managers', label: 'Employee removed', hint: 'A person is removed from the team.' },
+  { type: 'first_signin', audience: 'managers', label: 'First sign-in', hint: 'A new employee signs in for the first time.' },
+  { type: 'update_reminder', audience: 'employees', label: 'Report reminder', hint: 'A manager reminds people who have not posted a report.' },
+  { type: 'update_reviewed', audience: 'employees', label: 'Report reviewed', hint: 'A manager reviews their report.' },
+  { type: 'task_assigned', audience: 'employees', label: 'Task assigned', hint: 'A task is given to them.' },
+  { type: 'task_approved', audience: 'employees', label: 'Task approved', hint: 'Their proof is accepted.' },
+  { type: 'task_rejected', audience: 'employees', label: 'Task needs more proof', hint: 'Their proof is sent back.' },
+];
+
+const KNOWN = new Set(NOTIFY_EVENTS.map((e) => e.type));
+let cache: { at: number; muted: Set<string> } | null = null;
+const TTL_MS = 30_000;
+
+/** The notification types that are switched off. Cached briefly so each notification is not a query. */
+export async function mutedTypes(): Promise<Set<string>> {
+  if (cache && Date.now() - cache.at < TTL_MS) return cache.muted;
+  const row = await prisma.notificationSettings.findUnique({ where: { id: 1 } });
+  cache = { at: Date.now(), muted: new Set(row?.muted ?? []) };
+  return cache.muted;
+}
+
+export async function getMuted(): Promise<string[]> {
+  return [...(await mutedTypes())].filter((t) => KNOWN.has(t));
+}
+
+export async function saveMuted(muted: string[]): Promise<string[]> {
+  const clean = [...new Set(muted.filter((t) => KNOWN.has(t)))];
+  await prisma.notificationSettings.upsert({ where: { id: 1 }, create: { id: 1, muted: clean }, update: { muted: clean } });
+  cache = { at: Date.now(), muted: new Set(clean) };
+  return clean;
+}
