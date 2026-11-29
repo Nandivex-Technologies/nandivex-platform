@@ -10,6 +10,8 @@
     --c-accent: 122 60 224; --c-accent-dark: 90 36 176; --c-tint: 237 227 251; --c-night: 21 14 36;
   }
   html, body { overflow-x: clip; }
+  /* Installed as an app: keep content clear of the notch / home bar, and stop pull-to-refresh bouncing the page. */
+  body { overscroll-behavior-y: none; padding-bottom: env(safe-area-inset-bottom); -webkit-tap-highlight-color: transparent; }
   body { @apply bg-paper text-ink font-sans antialiased; }
   ::selection { @apply bg-accent text-white; }
   h1, h2, h3 { @apply font-display font-extrabold tracking-tight; }
