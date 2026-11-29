@@ -1,135 +1,225 @@
-import express, { Router } from 'express';
+import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { requireAuth } from '../auth';
 import { prisma } from '../db';
-import { notify, notifyEveryone } from '../notify';
+import { notify, notifyManagers } from '../notify';
 import { isManagerRole } from '../roles';
 
-/* Daily updates: what each person did and plans to do, with optional pictures. Everyone writes their own,
-   one per day. Every update is visible to everyone in the company. An update may be pictures only. */
+/* Daily updates: a work report. Each person writes one per day, as a list of work items (what, status) plus what is next and any blockers. A person sees their own; Founders, Co-Founders and Admins see
+   everyone's, review them, and see who has not posted. */
 
 export const updatesRouter = Router();
 updatesRouter.use(requireAuth);
 
-const PAGE = 60;
-const BACKFILL_DAYS = 1;
 const DAY_MS = 86400000;
-const MAX_IMAGES = 6;
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
-/** Only pictures a browser shows as a picture; nothing it would run as a page (SVG, HTML). */
-const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-/** The emojis people can react with. */
-export const REACTIONS = ['👍', '❤️', '🎉', '👏', '🔥', '😮'];
-const MAX_COMMENT = 1000;
+const BACKFILL_DAYS = 1;
+const MAX_RANGE_DAYS = 62;
+const MAX_ITEMS = 20;
 
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date.');
 const toDate = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+const isWeekday = (d: Date) => d.getUTCDay() !== 0 && d.getUTCDay() !== 6;
 
 const text = (max: number) =>
   z.string().transform((s) => s.trim()).pipe(z.string().max(max, `Keep it under ${max} characters.`));
+
+const itemSchema = z.object({
+  title: text(500).pipe(z.string().min(1, 'Describe each piece of work.')),
+  status: z.enum(['DONE', 'IN_PROGRESS', 'BLOCKED']).default('DONE'),
+});
 const bodySchema = z.object({
-  done: text(4000).optional().default(''),
-  plan: text(4000).optional().default(''),
+  items: z.array(itemSchema).min(1, 'Add at least one piece of work.').max(MAX_ITEMS, `Add up to ${MAX_ITEMS} items.`),
+  plan: text(2000).optional().default(''),
   blockers: text(2000).optional().default(''),
-  /** The pictures are uploaded right after this call, so an update with no text is fine when this is true. */
-  hasImages: z.boolean().optional().default(false),
 });
 
 const INCLUDE = {
   user: { select: { id: true, name: true, role: true, photoUpdatedAt: true } },
-  images: { select: { id: true, contentType: true }, orderBy: { createdAt: 'asc' } },
-  reactions: { orderBy: { createdAt: 'asc' as const }, select: { emoji: true, userId: true, user: { select: { name: true } } } },
-  _count: { select: { comments: true } },
+  reviewedBy: { select: { id: true, name: true } },
+  items: { orderBy: { position: 'asc' as const } },
 } satisfies Prisma.DailyUpdateInclude;
 type Row = Prisma.DailyUpdateGetPayload<{ include: typeof INCLUDE }>;
 
-/** Reactions as one entry per emoji with how many people chose it and whether the viewer did. */
-const reactionSummary = (rows: { emoji: string; userId: string; user: { name: string } }[], viewerId: string) =>
-  REACTIONS.map((emoji) => {
-    const mine = rows.filter((r) => r.emoji === emoji);
-    return { emoji, count: mine.length, mine: mine.some((r) => r.userId === viewerId), by: mine.map((r) => (r.userId === viewerId ? 'You' : r.user.name)) };
-  }).filter((r) => r.count > 0);
-
-const dto = (u: Row, viewerId: string) => ({
+const dto = (u: Row) => ({
   id: u.id,
   date: isoDay(u.date),
-  done: u.done,
+  items: u.items.map((i) => ({ id: i.id, title: i.title, status: i.status })),
   plan: u.plan ?? '',
   blockers: u.blockers ?? '',
-  images: u.images.map((i) => ({ id: i.id, contentType: i.contentType })),
-  reactions: reactionSummary(u.reactions, viewerId),
-  commentCount: u._count.comments,
+  blocked: u.items.some((i) => i.status === 'BLOCKED') || !!u.blockers,
+  review: u.reviewedAt && u.reviewedBy ? { by: { id: u.reviewedBy.id, name: u.reviewedBy.name }, at: u.reviewedAt.toISOString(), note: u.reviewNote ?? '' } : null,
   updatedAt: u.updatedAt.toISOString(),
   person: { id: u.user.id, name: u.user.name, role: u.user.role, photoVersion: u.user.photoUpdatedAt ? u.user.photoUpdatedAt.getTime() : null },
 });
 
-/** Returns an error message when the day is not one the person may write for. */
-function dayProblem(day: Date): string | null {
-  const today = toDate(isoDay(new Date()));
+/** The date and minute of the day right now in India, which is when the posting window is measured. */
+function istNow() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, minutes: Number(get('hour')) * 60 + Number(get('minute')) };
+}
+const shiftDay = (s: string, days: number) => isoDay(new Date(toDate(s).getTime() + days * DAY_MS));
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const clock = (hhmm: string) => { const h = Number(hhmm.slice(0, 2)); return `${h % 12 || 12}:${hhmm.slice(3, 5)} ${h < 12 ? 'AM' : 'PM'}`; };
+
+async function getSettings() {
+  const s = await prisma.updateSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+  return { enabled: s.windowEnabled, opensAt: s.opensAt, closesAt: s.closesAt };
+}
+type Settings = Awaited<ReturnType<typeof getSettings>>;
+
+/** Where "now" sits against the posting window: open, before it opens, after it closes, or no window at all. */
+function windowState(s: Settings): 'off' | 'open' | 'before' | 'after' {
+  if (!s.enabled) return 'off';
+  const m = istNow().minutes;
+  return m < toMin(s.opensAt) ? 'before' : m >= toMin(s.closesAt) ? 'after' : 'open';
+}
+
+/** Returns an error message when updates cannot be written right now. */
+function windowProblem(s: Settings): string | null {
+  return windowState(s) === 'open' || !s.enabled ? null : `Daily updates can be posted between ${clock(s.opensAt)} and ${clock(s.closesAt)} (India time).`;
+}
+
+/** Returns an error message when the day is not one the person may write for. With a posting window only today counts. */
+function dayProblem(date: string, s: Settings): string | null {
+  const today = istNow().date;
   // One day of slack, so a time zone ahead of the server's is not refused.
-  if (day.getTime() > today.getTime() + DAY_MS) return 'You cannot write an update for a future day.';
-  if (day.getTime() < today.getTime() - (BACKFILL_DAYS + 1) * DAY_MS) return 'You can only write an update for today or yesterday.';
+  if (date > shiftDay(today, 1)) return 'You cannot write an update for a future day.';
+  if (s.enabled) return date < today ? 'Updates can only be posted for today.' : null;
+  if (date < shiftDay(today, -BACKFILL_DAYS)) return 'You can only write an update for today or yesterday.';
   return null;
 }
 
 const LOCKED = 'An update can only be changed on the day it was written.';
 /** An update stays editable only on its own day; after that it is fixed. */
-const isLocked = (day: Date) => day.getTime() < toDate(isoDay(new Date())).getTime();
+const isLocked = (date: string) => date < istNow().date;
 
-/** Latest first. `before` (a date) continues from the oldest day of the previous page; days are never split. */
+const rangeSchema = z.object({ from: dateStr, to: dateStr }).superRefine((r, ctx) => {
+  const span = (toDate(r.to).getTime() - toDate(r.from).getTime()) / DAY_MS;
+  if (span < 0 || span > MAX_RANGE_DAYS) ctx.addIssue({ code: 'custom', message: `Pick a range of up to ${MAX_RANGE_DAYS} days.` });
+});
+
+/** Updates in a date range, newest first. A person gets their own; a manager gets everyone's (or one person's). */
 updatesRouter.get('/', async (req, res) => {
-  const q = z.object({ before: dateStr.optional(), userId: z.string().uuid().optional() }).safeParse(req.query);
-  if (!q.success) return res.status(400).json({ error: 'Could not read that request.' });
+  const me = req.user!;
+  const q = rangeSchema.safeParse(req.query);
+  const who = z.string().uuid().optional().safeParse(req.query.userId);
+  if (!q.success || !who.success) return res.status(400).json({ error: q.success ? 'Could not read that request.' : q.error.issues[0].message });
 
-  const where: Prisma.DailyUpdateWhereInput = {
-    ...(q.data.before ? { date: { lt: toDate(q.data.before) } } : {}),
-    ...(q.data.userId ? { userId: q.data.userId } : {}),
-  };
+  const manager = isManagerRole(me.role);
+  const userId = manager ? who.data : me.id;
   const rows = await prisma.dailyUpdate.findMany({
-    where,
+    where: { date: { gte: toDate(q.data.from), lte: toDate(q.data.to) }, ...(userId ? { userId } : {}) },
     include: INCLUDE,
-    orderBy: [{ date: 'desc' }, { updatedAt: 'desc' }],
-    take: PAGE + 1,
+    orderBy: [{ date: 'desc' }, { user: { name: 'asc' } }],
   });
-  if (rows.length <= PAGE) return res.json({ updates: rows.map((r) => dto(r, req.user!.id)), next: null });
-
-  // More exist. Cut at a day boundary so the next page starts on a whole day.
-  const lastDay = isoDay(rows[PAGE - 1].date);
-  const whole = rows.slice(0, PAGE).filter((r) => isoDay(r.date) !== lastDay);
-  if (whole.length === 0) return res.json({ updates: rows.slice(0, PAGE).map((r) => dto(r, req.user!.id)), next: lastDay });
-  res.json({ updates: whole.map((r) => dto(r, req.user!.id)), next: isoDay(whole[whole.length - 1].date) });
+  res.json({ updates: rows.map(dto) });
 });
 
-/** One picture of an update. */
-updatesRouter.get('/images/:id', async (req, res) => {
-  const id = z.string().uuid().safeParse(req.params.id);
-  if (!id.success) return res.status(404).json({ error: 'Not found.' });
-  const img = await prisma.updateImage.findUnique({ where: { id: id.data } });
-  if (!img) return res.status(404).json({ error: 'Not found.' });
-  res.setHeader('Content-Type', img.contentType);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'private, max-age=3600');
-  res.end(Buffer.from(img.data));
+/** The posting window and whether it is open right now. */
+updatesRouter.get('/settings', async (_req, res) => {
+  const s = await getSettings();
+  res.json({ ...s, state: windowState(s), today: istNow().date });
 });
 
-/** Removes one picture from the signed-in person's own update. An update left with nothing in it is removed too. */
-updatesRouter.delete('/images/:id', async (req, res) => {
-  const id = z.string().uuid().safeParse(req.params.id);
-  if (!id.success) return res.status(404).json({ error: 'Not found.' });
-  const img = await prisma.updateImage.findUnique({ where: { id: id.data }, include: { update: true } });
-  if (!img || img.update.userId !== req.user!.id) return res.status(404).json({ error: 'Not found.' });
-  if (isLocked(img.update.date)) return res.status(403).json({ error: LOCKED });
-  await prisma.updateImage.delete({ where: { id: img.id } });
-  const left = await prisma.updateImage.count({ where: { updateId: img.updateId } });
-  if (left === 0 && !img.update.done && !img.update.plan && !img.update.blockers) {
-    await prisma.dailyUpdate.delete({ where: { id: img.updateId } });
+const clockStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Pick a valid time.');
+/** A manager sets (or turns off) the posting window. */
+updatesRouter.put('/settings', async (req, res) => {
+  if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can change the posting window.' });
+  const b = z.object({ enabled: z.boolean(), opensAt: clockStr, closesAt: clockStr }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ error: b.error.issues[0].message });
+  if (toMin(b.data.closesAt) <= toMin(b.data.opensAt)) return res.status(400).json({ error: 'The closing time must be after the opening time.' });
+  await prisma.updateSettings.upsert({
+    where: { id: 1 },
+    create: { id: 1, windowEnabled: b.data.enabled, opensAt: b.data.opensAt, closesAt: b.data.closesAt },
+    update: { windowEnabled: b.data.enabled, opensAt: b.data.opensAt, closesAt: b.data.closesAt },
+  });
+  const s = await getSettings();
+  res.json({ ...s, state: windowState(s), today: istNow().date });
+});
+
+/** Everyone who should have posted on a weekday of the range, and did not. Created accounts count from their first day. */
+async function weekdayGaps(from: string, to: string, today: string) {
+  const users = await prisma.user.findMany({ select: { id: true, name: true, role: true, photoUpdatedAt: true, createdAt: true }, orderBy: { name: 'asc' } });
+  const posted = await prisma.dailyUpdate.findMany({
+    where: { date: { gte: toDate(from), lte: toDate(to) } },
+    select: { userId: true, date: true },
+  });
+  const have = new Set(posted.map((p) => `${p.userId}|${isoDay(p.date)}`));
+  const days: string[] = [];
+  for (let t = toDate(from).getTime(); t <= toDate(to).getTime(); t += DAY_MS) {
+    const d = new Date(t);
+    if (isWeekday(d)) days.push(isoDay(d));
   }
-  res.status(204).end();
+  const gaps = users.map((u) => {
+    const joined = isoDay(u.createdAt);
+    // Past days count as missed. Today only counts as "not yet", and is reported separately.
+    const missing = days.filter((d) => d < today && d >= joined && !have.has(`${u.id}|${d}`));
+    const pendingToday = days.includes(today) && today >= joined && !have.has(`${u.id}|${today}`);
+    return { user: u, missing, pendingToday };
+  });
+  return { gaps, have };
+}
+
+/** Manager report: per person blockers and missed days, plus company totals. */
+updatesRouter.get('/report', async (req, res) => {
+  if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can see the team report.' });
+  const q = rangeSchema.safeParse(req.query);
+  const today = dateStr.safeParse(req.query.today);
+  if (!q.success || !today.success) return res.status(400).json({ error: q.success ? 'Could not read that request.' : q.error.issues[0].message });
+
+  const rows = await prisma.dailyUpdate.findMany({
+    where: { date: { gte: toDate(q.data.from), lte: toDate(q.data.to) } },
+    include: INCLUDE,
+  });
+  const { gaps } = await weekdayGaps(q.data.from, q.data.to, today.data);
+
+  const people = gaps.map(({ user, missing, pendingToday }) => {
+    const mine = rows.filter((r) => r.userId === user.id);
+    return {
+      id: user.id,
+      name: user.name,
+      role: user.role,
+      photoVersion: user.photoUpdatedAt ? user.photoUpdatedAt.getTime() : null,
+      submitted: mine.length,
+      blocked: mine.filter((r) => dto(r).blocked).length,
+      awaitingReview: mine.filter((r) => !r.reviewedAt && r.userId !== req.user!.id).length,
+      missing,
+      pendingToday,
+      postedToday: mine.some((r) => isoDay(r.date) === today.data),
+    };
+  });
+
+  res.json({
+    people,
+    totals: {
+      blocked: people.reduce((n, p) => n + p.blocked, 0),
+      awaitingReview: people.reduce((n, p) => n + p.awaitingReview, 0),
+      pendingToday: people.filter((p) => p.pendingToday).length,
+      postedToday: people.filter((p) => p.postedToday).length,
+      missedDays: people.reduce((n, p) => n + p.missing.length, 0),
+      people: people.length,
+    },
+  });
 });
 
-/** Writes (or rewrites) the signed-in person's update for a day. */
+/** Reminds people who have not posted for a day (everyone missing, or just the listed people). */
+updatesRouter.post('/remind', async (req, res) => {
+  if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can send reminders.' });
+  const b = z.object({ date: dateStr, userIds: z.array(z.string().uuid()).max(500).optional() }).safeParse(req.body);
+  if (!b.success) return res.status(400).json({ error: 'Could not read that request.' });
+
+  const { gaps } = await weekdayGaps(b.data.date, b.data.date, '9999-12-31');
+  // On a weekend there is nothing to post; weekdayGaps then has no day and nobody is missing.
+  const missing = gaps.filter((g) => g.missing.includes(b.data.date) && (!b.data.userIds || b.data.userIds.includes(g.user.id))).map((g) => g.user.id);
+  const label = toDate(b.data.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  await notify(missing, { type: 'update_reminder', title: 'Please post your daily update', body: `Your update for ${label} is missing.`, link: '/updates' });
+  res.json({ sent: missing.length });
+});
+
+/** Writes (or rewrites) the signed-in person's update for a day. Changing it clears an earlier review. */
 updatesRouter.put('/:date', async (req, res) => {
   const me = req.user!;
   const d = dateStr.safeParse(req.params.date);
@@ -137,132 +227,81 @@ updatesRouter.put('/:date', async (req, res) => {
   const b = bodySchema.safeParse(req.body);
   if (!b.success) return res.status(400).json({ error: b.error.issues[0].message });
 
+  const settings = await getSettings();
+  const closed = windowProblem(settings);
+  if (closed) return res.status(403).json({ error: closed });
   const day = toDate(d.data);
-  const problem = dayProblem(day);
+  const problem = dayProblem(d.data, settings);
   if (problem) return res.status(400).json({ error: problem });
 
-  const existing = await prisma.dailyUpdate.findUnique({ where: { userId_date: { userId: me.id, date: day } }, include: { _count: { select: { images: true } } } });
-  if (existing && isLocked(day)) return res.status(403).json({ error: LOCKED });
-  const hasPictures = b.data.hasImages || (existing?._count.images ?? 0) > 0;
-  if (!b.data.done && !b.data.plan && !b.data.blockers && !hasPictures) return res.status(400).json({ error: 'Write something or add a picture.' });
+  const existing = await prisma.dailyUpdate.findUnique({ where: { userId_date: { userId: me.id, date: day } }, include: { items: { select: { status: true } } } });
+  if (existing && isLocked(d.data)) return res.status(403).json({ error: LOCKED });
 
-  const data = { done: b.data.done, plan: b.data.plan || null, blockers: b.data.blockers || null };
-  const row = await prisma.dailyUpdate.upsert({
-    where: { userId_date: { userId: me.id, date: day } },
-    create: { userId: me.id, date: day, ...data },
-    update: data,
-    include: INCLUDE,
+  const data = { plan: b.data.plan || null, blockers: b.data.blockers || null, reviewedById: null, reviewedAt: null, reviewNote: null };
+  const items = b.data.items.map((i, position) => ({ title: i.title, status: i.status, position }));
+  const row = await prisma.$transaction(async (tx) => {
+    const u = await tx.dailyUpdate.upsert({
+      where: { userId_date: { userId: me.id, date: day } },
+      create: { userId: me.id, date: day, ...data },
+      update: data,
+      select: { id: true },
+    });
+    await tx.updateItem.deleteMany({ where: { updateId: u.id } });
+    await tx.updateItem.createMany({ data: items.map((i) => ({ ...i, updateId: u.id })) });
+    return tx.dailyUpdate.findUniqueOrThrow({ where: { id: u.id }, include: INCLUDE });
   });
-  // Tell the team when someone posts a day's update for the first time (not on every edit).
-  if (!existing) {
-    void notifyEveryone({ type: 'update_posted', title: `${me.name} posted an update`, body: (b.data.done || b.data.plan || b.data.blockers || '').slice(0, 120) || undefined, link: '/updates' }, me.id);
+
+  // Managers hear about it only when a blocker shows up, not about every update.
+  const wasBlocked = !!existing && (existing.items.some((i) => i.status === 'BLOCKED') || !!existing.blockers);
+  const out = dto(row);
+  if (out.blocked && !wasBlocked) {
+    const what = row.items.find((i) => i.status === 'BLOCKED')?.title || row.blockers || '';
+    void notifyManagers({ type: 'update_blocked', title: `${me.name} reported a blocker`, body: what.slice(0, 120) || undefined, link: '/updates' }, me.id);
   }
-  res.json({ update: dto(row, me.id) });
+  res.json({ update: out });
 });
 
-const rawImage = express.raw({ type: (req) => IMAGE_TYPES.has((req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()), limit: MAX_IMAGE_BYTES });
-
-/** Adds a picture (the request body is the picture itself) to the signed-in person's update for a day. */
-updatesRouter.put('/:date/images', (req, res, next) => {
-  // A bigger body than allowed is answered in plain words instead of the generic 413.
-  rawImage(req, res, (err) => {
-    if (err && (err as { status?: number }).status === 413) return res.status(413).json({ error: 'That picture is too large (8 MB at most).' });
-    next(err);
-  });
-}, async (req, res) => {
-  const d = dateStr.safeParse(req.params.date);
-  if (!d.success) return res.status(400).json({ error: d.error.issues[0].message });
-  const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
-  if (!IMAGE_TYPES.has(type) || !Buffer.isBuffer(req.body) || req.body.length === 0) {
-    return res.status(400).json({ error: 'Pictures must be JPG, PNG, WebP or GIF.' });
-  }
-  const day = toDate(d.data);
-  const problem = dayProblem(day);
-  if (problem) return res.status(400).json({ error: problem });
-
-  const update = await prisma.dailyUpdate.findUnique({ where: { userId_date: { userId: req.user!.id, date: day } }, include: { _count: { select: { images: true } } } });
-  if (!update) return res.status(404).json({ error: 'Post the update first.' });
-  if (isLocked(day)) return res.status(403).json({ error: LOCKED });
-  if (update._count.images >= MAX_IMAGES) return res.status(400).json({ error: `You can add up to ${MAX_IMAGES} pictures.` });
-
-  const img = await prisma.updateImage.create({
-    data: { updateId: update.id, contentType: type, size: req.body.length, data: new Uint8Array(req.body) },
-    select: { id: true, contentType: true },
-  });
-  await prisma.dailyUpdate.update({ where: { id: update.id }, data: { updatedAt: new Date() } });
-  res.json({ image: img });
-});
-
-/** Removes the signed-in person's own update for a day, pictures included. */
+/** Removes the signed-in person's own update for a day. */
 updatesRouter.delete('/:date', async (req, res) => {
   const d = dateStr.safeParse(req.params.date);
   if (!d.success) return res.status(400).json({ error: d.error.issues[0].message });
-  if (isLocked(toDate(d.data))) return res.status(403).json({ error: LOCKED });
+  if (isLocked(d.data)) return res.status(403).json({ error: LOCKED });
+  const closed = windowProblem(await getSettings());
+  if (closed) return res.status(403).json({ error: closed });
   await prisma.dailyUpdate.deleteMany({ where: { userId: req.user!.id, date: toDate(d.data) } });
   res.status(204).end();
 });
 
-const commentSelect = { id: true, body: true, createdAt: true, user: { select: { id: true, name: true, role: true, photoUpdatedAt: true } } } as const;
-type CommentRow = Prisma.UpdateCommentGetPayload<{ select: typeof commentSelect }>;
-const commentDto = (c: CommentRow) => ({
-  id: c.id,
-  body: c.body,
-  createdAt: c.createdAt.toISOString(),
-  person: { id: c.user.id, name: c.user.name, role: c.user.role, photoVersion: c.user.photoUpdatedAt ? c.user.photoUpdatedAt.getTime() : null },
-});
-
 const idParam = z.string().uuid();
 
-/** Puts your emoji on an update (replacing an earlier one), or takes it back when it is the same. Returns the new summary. */
-updatesRouter.post('/:id/reactions', async (req, res) => {
+/** A manager marks someone else's update as reviewed, with an optional remark. */
+updatesRouter.post('/:id/review', async (req, res) => {
   const me = req.user!;
+  if (!isManagerRole(me.role)) return res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can review updates.' });
   const id = idParam.safeParse(req.params.id);
-  const body = z.object({ emoji: z.string() }).safeParse(req.body);
-  if (!id.success || !body.success || !REACTIONS.includes(body.data.emoji)) return res.status(400).json({ error: 'Could not read that request.' });
-  const update = await prisma.dailyUpdate.findUnique({ where: { id: id.data }, select: { id: true } });
-  if (!update) return res.status(404).json({ error: 'Not found.' });
+  const b = z.object({ note: text(1000).optional().default('') }).safeParse(req.body);
+  if (!id.success) return res.status(404).json({ error: 'Not found.' });
+  if (!b.success) return res.status(400).json({ error: b.error.issues[0].message });
+  const u = await prisma.dailyUpdate.findUnique({ where: { id: id.data }, select: { id: true, userId: true, date: true } });
+  if (!u) return res.status(404).json({ error: 'Not found.' });
+  if (u.userId === me.id) return res.status(403).json({ error: 'You cannot review your own update.' });
 
-  // One emoji per person: picking another one replaces it, picking the same one takes it back.
-  const had = await prisma.updateReaction.findUnique({ where: { updateId_userId_emoji: { updateId: id.data, userId: me.id, emoji: body.data.emoji } } });
-  await prisma.$transaction([
-    prisma.updateReaction.deleteMany({ where: { updateId: id.data, userId: me.id } }),
-    ...(had ? [] : [prisma.updateReaction.create({ data: { updateId: id.data, userId: me.id, emoji: body.data.emoji } })]),
-  ]);
-
-  const rows = await prisma.updateReaction.findMany({ where: { updateId: id.data }, orderBy: { createdAt: 'asc' }, select: { emoji: true, userId: true, user: { select: { name: true } } } });
-  res.json({ reactions: reactionSummary(rows, me.id) });
+  const row = await prisma.dailyUpdate.update({
+    where: { id: u.id },
+    data: { reviewedById: me.id, reviewedAt: new Date(), reviewNote: b.data.note || null },
+    include: INCLUDE,
+  });
+  await notify([u.userId], { type: 'update_reviewed', title: `${me.name} reviewed your update`, body: b.data.note.slice(0, 120) || undefined, link: '/updates' });
+  res.json({ update: dto(row) });
 });
 
-updatesRouter.get('/:id/comments', async (req, res) => {
+/** Takes a review back. */
+updatesRouter.delete('/:id/review', async (req, res) => {
+  if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can review updates.' });
   const id = idParam.safeParse(req.params.id);
   if (!id.success) return res.status(404).json({ error: 'Not found.' });
-  const rows = await prisma.updateComment.findMany({ where: { updateId: id.data }, select: commentSelect, orderBy: { createdAt: 'asc' }, take: 200 });
-  res.json({ comments: rows.map(commentDto) });
-});
-
-updatesRouter.post('/:id/comments', async (req, res) => {
-  const me = req.user!;
-  const id = idParam.safeParse(req.params.id);
-  const body = z.object({ body: text(MAX_COMMENT).pipe(z.string().min(1, 'Write a comment first.')) }).safeParse(req.body);
-  if (!id.success) return res.status(404).json({ error: 'Not found.' });
-  if (!body.success) return res.status(400).json({ error: body.error.issues[0].message });
-  const update = await prisma.dailyUpdate.findUnique({ where: { id: id.data }, select: { id: true, userId: true } });
-  if (!update) return res.status(404).json({ error: 'Not found.' });
-
-  const row = await prisma.updateComment.create({ data: { updateId: update.id, userId: me.id, body: body.data.body }, select: commentSelect });
-  if (update.userId !== me.id) {
-    await notify([update.userId], { type: 'update_comment', title: `${me.name} commented on your update`, body: body.data.body.slice(0, 120), link: '/updates' });
-  }
-  res.json({ comment: commentDto(row) });
-});
-
-/** The author deletes their own comment; a Founder, Co-Founder or Admin may delete any. */
-updatesRouter.delete('/comments/:id', async (req, res) => {
-  const me = req.user!;
-  const id = idParam.safeParse(req.params.id);
-  if (!id.success) return res.status(404).json({ error: 'Not found.' });
-  const c = await prisma.updateComment.findUnique({ where: { id: id.data } });
-  if (!c || (c.userId !== me.id && !isManagerRole(me.role))) return res.status(404).json({ error: 'Not found.' });
-  await prisma.updateComment.delete({ where: { id: c.id } });
-  res.status(204).end();
+  const u = await prisma.dailyUpdate.findUnique({ where: { id: id.data }, select: { id: true } });
+  if (!u) return res.status(404).json({ error: 'Not found.' });
+  const row = await prisma.dailyUpdate.update({ where: { id: u.id }, data: { reviewedById: null, reviewedAt: null, reviewNote: null }, include: INCLUDE });
+  res.json({ update: dto(row) });
 });

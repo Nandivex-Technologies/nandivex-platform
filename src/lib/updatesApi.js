@@ -1,15 +1,19 @@
-import { api, apiBlob, apiUpload } from './api.js';
+import { api } from './api.js';
 
-/** Daily updates, newest day first. Returns { updates, next }; pass next as `before` to load older days. */
-export function listUpdates({ before, userId } = {}) {
-  const q = new URLSearchParams();
-  if (before) q.set('before', before);
+/** Updates between two days ('YYYY-MM-DD'), newest first. A manager can pass userId; everyone else only gets their own. */
+export async function listUpdates({ from, to, userId }) {
+  const q = new URLSearchParams({ from, to });
   if (userId) q.set('userId', userId);
-  const qs = q.toString();
-  return api(`/updates${qs ? `?${qs}` : ''}`);
+  const { updates } = await api(`/updates?${q}`);
+  return updates;
 }
 
-/** Saves your update for a day ('YYYY-MM-DD'). Set hasImages when pictures follow and there is no text. */
+/** Managers only: per person blockers and missed days, and totals. */
+export function fetchReport({ from, to, today }) {
+  return api(`/updates/report?${new URLSearchParams({ from, to, today })}`);
+}
+
+/** Saves your update for a day. values: { items: [{ title, status }], plan, blockers }. */
 export async function saveUpdate(date, values) {
   const { update } = await api(`/updates/${date}`, { method: 'PUT', body: values });
   return update;
@@ -19,34 +23,28 @@ export function deleteUpdate(date) {
   return api(`/updates/${date}`, { method: 'DELETE' });
 }
 
-/** Adds one picture (a File) to the update for that day. The update must be saved first. */
-export function addUpdateImage(date, file) {
-  return apiUpload(`/updates/${date}/images`, file);
+/** Managers only: marks an update reviewed, with an optional remark. */
+export async function reviewUpdate(id, note) {
+  const { update } = await api(`/updates/${id}/review`, { method: 'POST', body: { note } });
+  return update;
 }
 
-export function deleteUpdateImage(id) {
-  return api(`/updates/images/${id}`, { method: 'DELETE' });
+export async function clearReview(id) {
+  const { update } = await api(`/updates/${id}/review`, { method: 'DELETE' });
+  return update;
 }
 
-/** A picture needs the session cookie, so it is fetched as a Blob. */
-export const fetchUpdateImage = (id) => apiBlob(`/updates/images/${id}`);
-
-/** Adds your emoji to an update, or takes it back if it is already there. Returns the new reaction summary. */
-export async function toggleReaction(id, emoji) {
-  const { reactions } = await api(`/updates/${id}/reactions`, { method: 'POST', body: { emoji } });
-  return reactions;
+/** Managers only: reminds everyone who has not posted for a day. Returns { sent }. */
+export function remindMissing(date) {
+  return api('/updates/remind', { method: 'POST', body: { date } });
 }
 
-export async function listComments(id) {
-  const { comments } = await api(`/updates/${id}/comments`);
-  return comments;
+/** The posting window and whether it is open now: { enabled, opensAt, closesAt, state: 'open'|'before'|'after'|'off', today }. */
+export function getSettings() {
+  return api('/updates/settings');
 }
 
-export async function addComment(id, body) {
-  const { comment } = await api(`/updates/${id}/comments`, { method: 'POST', body: { body } });
-  return comment;
-}
-
-export function deleteComment(id) {
-  return api(`/updates/comments/${id}`, { method: 'DELETE' });
+/** Managers only: values { enabled, opensAt, closesAt } ('HH:MM', India time). */
+export function saveSettings(values) {
+  return api('/updates/settings', { method: 'PUT', body: values });
 }
