@@ -164,7 +164,7 @@ export default function AddEmployee() {
                   </div>
                   <p className="mt-1.5 text-[13px]">
                     <span className={`font-semibold ${strength.text}`}>{strength.label}</span>
-                    {strength.hint && <span className="text-muted"> · {strength.hint}</span>}
+                    {strength.hint && <span className="text-muted">, {strength.hint}</span>}
                   </p>
                 </>
               ) : (

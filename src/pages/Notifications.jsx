@@ -113,7 +113,6 @@ export default function Notifications() {
                         {n.body && <span className="text-muted">{': '}{n.body}</span>}
                         <span className="ml-1.5 whitespace-nowrap text-muted/80">{ago(n.createdAt)}</span>
                       </span>
-                      {fresh.has(n.id) && <span className="h-2.5 w-2.5 flex-none rounded-full bg-accent" aria-label="Unread" />}
                     </button>
                   </li>
                 ))}

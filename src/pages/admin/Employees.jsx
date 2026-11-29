@@ -31,10 +31,8 @@ function StatusBadge({ person }) {
   const invited = person.status !== 'active' || !person.lastActiveAt;
   const now = !invited && Date.now() - new Date(person.lastActiveAt).getTime() < 5 * 60000;
   const tone = invited ? 'border-amber-500/30 bg-amber-500/10 text-amber-700' : now ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700' : 'border-line bg-soft text-muted';
-  const dot = invited ? 'bg-amber-500' : now ? 'bg-emerald-500' : 'bg-muted/50';
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${tone}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {invited ? 'Login sent' : lastActiveText(person.lastActiveAt)}
     </span>
   );

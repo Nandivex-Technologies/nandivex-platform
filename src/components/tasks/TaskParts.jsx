@@ -299,7 +299,7 @@ export function ItemAdder({ onAdd, disabled = false, hint, item, material = fals
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-accent"><UploadIcon /></span>
             <span className="min-w-0">
               <span className="block break-words text-sm font-semibold text-ink">{file?.name || item?.fileName || 'Choose a file or drag it here'}</span>
-              <span className="mt-1 block text-xs text-muted">{file ? `${fmtSize(file.size)} · Click to choose a different file` : item?.fileName ? 'Click to replace this file' : 'Images, audio, video, PDFs, documents and ZIP files up to 25 MB'}</span>
+              <span className="mt-1 block text-xs text-muted">{file ? `${fmtSize(file.size)}. Click to choose a different file` : item?.fileName ? 'Click to replace this file' : 'Images, audio, video, PDFs, documents and ZIP files up to 25 MB'}</span>
             </span>
           </label>
         )}

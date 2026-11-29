@@ -92,8 +92,7 @@ export default function ContactMessages() {
                       <div className="flex items-start gap-3">
                         <button type="button" onClick={() => setOpenId(open ? null : m.id)} aria-expanded={open} className="min-w-0 flex-1 text-left">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {m.status === 'new' && <span className="h-2 w-2 flex-none rounded-full bg-accent" aria-label="New" />}
-                            <span className="font-semibold">{m.name}</span>
+                            <span className={m.status === 'new' ? 'font-extrabold' : 'font-semibold'}>{m.name}</span>
                             <span className="text-[13px] text-muted">{m.email}</span>
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
