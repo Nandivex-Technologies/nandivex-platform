@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminLayout from '../components/admin/AdminLayout.jsx';
 import { BellIcon, NotifIcon, ago } from '../components/notificationParts.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { listNotifications, markAllRead, markRead } from '../lib/notificationsApi.js';
+import { listNotifications, markAllRead } from '../lib/notificationsApi.js';
 import { disablePush, enablePush, pushState } from '../lib/push.js';
 
 /* A full page of notifications, newest first, grouped like Instagram: Today, Last 7 days, Earlier. */
@@ -20,15 +20,22 @@ export default function Notifications() {
   const navigate = useNavigate();
   const toast = useToast();
   const [items, setItems] = useState(null);
-  const [unread, setUnread] = useState(0);
+  // Ids that were unread when this visit began. They stay highlighted while the page is open and are
+  // already read the next time the person comes back: seeing them is enough, no click needed.
+  const [fresh, setFresh] = useState(() => new Set());
+  const seeded = useRef(false);
   const [push, setPush] = useState('unsupported');
   const [pushBusy, setPushBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const { notifications, unread: n } = await listNotifications(100);
+      const { notifications, unread } = await listNotifications(100);
       setItems(notifications);
-      setUnread(n);
+      if (!seeded.current) {
+        seeded.current = true;
+        setFresh(new Set(notifications.filter((n) => !n.read).map((n) => n.id)));
+      }
+      if (unread > 0) markAllRead().then(() => window.dispatchEvent(new Event('notifications:changed'))).catch(() => {});
     } catch (err) {
       setItems((cur) => cur || []);
       toast.error(err.message);
@@ -44,21 +51,8 @@ export default function Notifications() {
     return out.filter((s) => s.rows.length > 0);
   }, [items]);
 
-  function changed() { window.dispatchEvent(new Event('notifications:changed')); }
-
   function open(n) {
-    if (!n.read) {
-      setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-      setUnread((c) => Math.max(0, c - 1));
-      markRead(n.id).then(changed).catch(() => {});
-    }
     if (n.link) navigate(n.link);
-  }
-
-  function readAll() {
-    setItems((list) => list.map((x) => ({ ...x, read: true })));
-    setUnread(0);
-    markAllRead().then(changed).catch(() => {});
   }
 
   async function togglePush() {
@@ -82,7 +76,6 @@ export default function Notifications() {
             </button>
             <h1 className="text-2xl">Notifications</h1>
           </div>
-          {unread > 0 && <button type="button" onClick={readAll} className="text-[13px] font-semibold text-accent transition hover:text-accent-dark">Mark all as read</button>}
         </div>
 
         {(push === 'on' || push === 'off' || push === 'denied') && (
@@ -113,14 +106,14 @@ export default function Notifications() {
               <ul className="mt-2">
                 {s.rows.map((n) => (
                   <li key={n.id}>
-                    <button type="button" onClick={() => open(n)} className="flex w-full items-center gap-3.5 rounded-2xl px-1 py-3 text-left transition hover:bg-soft/70 sm:px-3">
+                    <button type="button" onClick={() => open(n)} className={`flex w-full items-center gap-3.5 rounded-2xl px-2 py-3 text-left transition hover:bg-soft/70 sm:px-3 ${fresh.has(n.id) ? 'bg-tint/50' : ''}`}>
                       <span className="grid h-12 w-12 flex-none place-items-center rounded-full bg-tint text-accent-dark"><NotifIcon type={n.type} size={20} /></span>
                       <span className="min-w-0 flex-1 text-[15px] leading-snug">
-                        <span className={n.read ? 'font-medium' : 'font-bold'}>{n.title}</span>
+                        <span className={fresh.has(n.id) ? 'font-bold' : 'font-medium'}>{n.title}</span>
                         {n.body && <span className="text-muted">{': '}{n.body}</span>}
                         <span className="ml-1.5 whitespace-nowrap text-muted/80">{ago(n.createdAt)}</span>
                       </span>
-                      {!n.read && <span className="h-2.5 w-2.5 flex-none rounded-full bg-accent" aria-label="Unread" />}
+                      {fresh.has(n.id) && <span className="h-2.5 w-2.5 flex-none rounded-full bg-accent" aria-label="Unread" />}
                     </button>
                   </li>
                 ))}
