@@ -78,7 +78,9 @@ export default function Employees() {
     const q = query.trim().toLowerCase();
     return (people || []).filter((p) =>
       (roleFilter === 'all' || p.role === roleFilter) &&
-      (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)));
+      (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)))
+      // Founder and Co-Founder first, then everyone else A to Z by name.
+      .sort((a, b) => Number(isLeadership(b.role)) - Number(isLeadership(a.role)) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [people, query, roleFilter]);
 
   const roleOptions = [...new Set((people || []).map((p) => p.role))].sort((a, b) => a.localeCompare(b));
