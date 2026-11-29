@@ -34,6 +34,16 @@ function BriefcaseIcon() {
     </svg>
   );
 }
+function SettingsIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </svg>
+  );
+}
+
 function MailIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -116,7 +126,8 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
   { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Task' }] },
   { match: (p) => p.startsWith('/tasks'), trail: [{ label: 'Tasks' }] },
-  { match: (p) => p.startsWith('/updates'), trail: [{ label: 'Daily updates' }] },
+  { match: (p) => p.startsWith('/updates'), trail: [{ label: 'Reports' }] },
+  { match: (p) => p.startsWith('/settings'), trail: [{ label: 'Settings' }] },
   { match: (p) => p.startsWith('/storage'), trail: [{ label: 'Storage' }] },
   { match: (p) => p.startsWith('/notifications'), trail: [{ label: 'Notifications' }] },
   { match: (p) => p.startsWith('/profile'), trail: [{ label: 'Profile' }] },
@@ -141,7 +152,7 @@ export default function AdminLayout({ children }) {
       items: [
         { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
         { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
-        { to: '/updates', label: 'Daily updates', icon: <UpdatesIcon />, active: pathname.startsWith('/updates') },
+        { to: '/updates', label: 'Reports', icon: <UpdatesIcon />, active: pathname.startsWith('/updates') },
         { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
       ],
     },
@@ -154,6 +165,7 @@ export default function AdminLayout({ children }) {
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
+      { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];
   const trail = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;

@@ -29,6 +29,9 @@ export const ICONS = {
   task_rejected: TASK,
   update_posted: NOTE,
   update_comment: NOTE,
+  update_blocked: NOTE,
+  update_reviewed: NOTE,
+  update_reminder: NOTE,
   contact_message: MAIL,
   waitlist_joined: <>{PERSON}<path d="M17 8h5M19.5 5.5v5" /></>,
 };

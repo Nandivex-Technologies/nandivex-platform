@@ -47,9 +47,8 @@ model User {
   tasksCreated       Task[]               @relation("TaskCreator")
   tasksReviewed      TaskSubmission[]     @relation("TaskReviewer")
   taskMaterialUploads TaskMaterialUpload[]
-  dailyUpdates       DailyUpdate[]
-  updateReactions    UpdateReaction[]
-  updateComments     UpdateComment[]
+  dailyUpdates       DailyUpdate[]        @relation("UpdateAuthor")
+  updatesReviewed    DailyUpdate[]        @relation("UpdateReviewer")
   storageFolders     StorageFolder[]
   storageFiles       StorageFile[]
 }
@@ -337,62 +336,52 @@ model TaskMaterialUpload {
   @@index([expiresAt])
 }
 
-// What a person did and plans to do on one day, with optional pictures. One per person per day, visible to everyone
-// in the company. `done` is empty when the update is pictures only.
+// A person's work report for one day: a list of work items (what, status), what is next and
+// blockers. One per person per day. Founders, Co-Founders and Admins see everyone's and review them.
 model DailyUpdate {
-  id        String        @id @default(uuid())
-  userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date      DateTime      @db.Date
-  done      String
-  plan      String?
-  blockers  String?
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  images    UpdateImage[]
-  reactions UpdateReaction[]
-  comments  UpdateComment[]
+  id           String       @id @default(uuid())
+  userId       String
+  user         User         @relation("UpdateAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  date         DateTime     @db.Date
+  plan         String?
+  blockers     String?
+  reviewedById String?
+  reviewedBy   User?        @relation("UpdateReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  items        UpdateItem[]
 
   @@unique([userId, date])
   @@index([date])
 }
 
-// A picture attached to a daily update, kept in the database like task files.
-model UpdateImage {
-  id          String      @id @default(uuid())
-  updateId    String
-  update      DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
-  contentType String
-  size        Int
-  data        Bytes
-  createdAt   DateTime    @default(now())
+// When people may post their daily update (India time). There is only ever one row (id 1).
+model UpdateSettings {
+  id            Int      @id @default(1)
+  windowEnabled Boolean  @default(true)
+  opensAt       String   @default("17:00")
+  closesAt      String   @default("23:00")
+  updatedAt     DateTime @updatedAt
+}
+
+enum UpdateItemStatus {
+  DONE
+  IN_PROGRESS
+  BLOCKED
+}
+
+// One piece of work in a daily update.
+model UpdateItem {
+  id       String           @id @default(uuid())
+  updateId String
+  update   DailyUpdate      @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  title    String
+  status   UpdateItemStatus @default(DONE)
+  position Int              @default(0)
 
   @@index([updateId])
-}
-
-// One emoji from one person on a daily update. Pressing it again takes it back.
-model UpdateReaction {
-  id        String      @id @default(uuid())
-  updateId  String
-  update    DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  emoji     String
-  createdAt DateTime    @default(now())
-
-  @@unique([updateId, userId, emoji])
-}
-
-model UpdateComment {
-  id        String      @id @default(uuid())
-  updateId  String
-  update    DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  body      String
-  createdAt DateTime    @default(now())
-
-  @@index([updateId, createdAt])
 }
 
 // Storage: folders and files that people keep. PERSONAL belongs to one person (ownerId), SHARED to everyone.

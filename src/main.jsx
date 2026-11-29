@@ -40,6 +40,7 @@ const TaskPerson = APP_ENABLED ? lazy(() => import('./pages/TaskPerson.jsx')) : 
 const TaskNew = APP_ENABLED ? lazy(() => import('./pages/TaskNew.jsx')) : null;
 const Notifications = APP_ENABLED ? lazy(() => import('./pages/Notifications.jsx')) : null;
 const Updates = APP_ENABLED ? lazy(() => import('./pages/Updates.jsx')) : null;
+const Settings = APP_ENABLED ? lazy(() => import('./pages/Settings.jsx')) : null;
 const Storage = APP_ENABLED ? lazy(() => import('./pages/Storage.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 
@@ -93,6 +94,7 @@ function App() {
               <Route path="/tasks/:id" element={<RequireAuth><TaskDetail /></RequireAuth>} />
               <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
               <Route path="/updates" element={<RequireAuth><Updates /></RequireAuth>} />
+              <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
               <Route path="/storage" element={<RequireAuth><Storage /></RequireAuth>} />
               <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
               <Route path="/admin/careers" element={<RequireAuth manager><Careers /></RequireAuth>} />
