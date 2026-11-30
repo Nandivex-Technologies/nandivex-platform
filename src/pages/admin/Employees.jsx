@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import AdminLayout from '../../components/admin/AdminLayout.jsx';
 import Select from '../../components/Select.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { isLeadership } from '../../data/roles.js';
@@ -78,7 +78,7 @@ export default function Employees() {
     const q = query.trim().toLowerCase();
     return (people || []).filter((p) =>
       (roleFilter === 'all' || p.role === roleFilter) &&
-      (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)))
+      (!q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)))
       // Founder and Co-Founder first, then everyone else A to Z by name.
       .sort((a, b) => Number(isLeadership(b.role)) - Number(isLeadership(a.role)) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [people, query, roleFilter]);
@@ -89,7 +89,7 @@ export default function Employees() {
   const away = (people || []).filter((p) => p.status === 'active' && (!p.lastActiveAt || Date.now() - new Date(p.lastActiveAt).getTime() > 12 * 3600 * 1000)).length;
 
   return (
-    <AdminLayout>
+    <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Stat label="People" value={people ? people.length : '–'} tone="stable" />
         <Stat label="Invited" value={people ? waiting : '–'} tone={waiting ? 'warn' : 'ok'} />
@@ -99,7 +99,7 @@ export default function Employees() {
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative sm:w-full sm:max-w-sm">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" aria-label="Search employees" className="field !pl-11" />
+          <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or Employee ID" aria-label="Search by name or Employee ID" className="field !pl-11" />
         </div>
         <Select aria-label="Filter by role" value={roleFilter} onChange={setRoleFilter} options={[{ value: 'all', label: 'All roles' }, ...roleOptions.map((r) => ({ value: r, label: r }))]} className="sm:w-[220px]" />
         <Link to="/admin/employees/new" className="btn-solid sm:ml-auto">
@@ -110,16 +110,16 @@ export default function Employees() {
 
       <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
         {people === null ? (
-          <p className="p-8 text-center text-sm text-muted">Loading…</p>
+          <LoadingSkeleton />
         ) : shown.length === 0 ? (
           <div className="p-10 text-center">
             <p className="font-display text-lg font-bold">{people.length === 0 ? 'No employees yet' : 'No one matches'}</p>
-            <p className="mt-1 text-sm text-muted">{people.length === 0 ? 'Add the first person to get started.' : 'Try a different name or role.'}</p>
+            <p className="mt-1 text-sm text-muted">{people.length === 0 ? 'Add the first person to get started.' : 'Try a different name, Employee ID, or role.'}</p>
           </div>
         ) : (
           <ul className="divide-y divide-line">
             <li className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] gap-4 bg-soft px-6 py-3 text-xs font-bold uppercase tracking-wider text-muted lg:grid">
-              <span>Name</span><span>Email</span><span>Role</span><span>Last active</span>
+              <span>Name</span><span>Employee ID</span><span>Role</span><span>Last active</span>
             </li>
             {shown.map((p) => (
               <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] lg:items-center lg:gap-4">
@@ -127,7 +127,10 @@ export default function Employees() {
                   <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-sm font-bold text-accent-dark">{initials(p.name)}</span>
                   <span className="min-w-0"><Link to={`/admin/employees/${p.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold group-hover:text-accent">{p.name}</Link><span className="block text-xs text-muted">Added {fmtDate(p.createdAt)}</span></span>
                 </div>
-                <span className="truncate text-sm text-muted">{p.email}</span>
+                <span className="min-w-0 text-sm text-muted">
+                  <span className="mr-2 font-medium lg:hidden">Employee ID</span>
+                  <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{p.id}</span>
+                </span>
                 <div className="flex flex-wrap items-center gap-2 lg:contents">
                   <span><RoleBadge role={p.role} /></span>
                   <span><StatusBadge person={p} /></span>
@@ -140,6 +143,6 @@ export default function Employees() {
 
       {loadError && <p role="alert" className="mt-4 text-sm text-red-600">{loadError}</p>}
 
-    </AdminLayout>
+    </>
   );
 }

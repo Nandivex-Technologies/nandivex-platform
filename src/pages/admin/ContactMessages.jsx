@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import AdminLayout from '../../components/admin/AdminLayout.jsx';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { deleteContactMessage, getContactMessages, setContactStatus } from '../../lib/contactApi.js';
@@ -57,7 +57,7 @@ export default function ContactMessages() {
   const close = useCallback(() => setDeleting(null), []);
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl">Contact</h1>
@@ -65,7 +65,7 @@ export default function ContactMessages() {
         </div>
 
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
-        {!list && !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+        {!list && !error && <LoadingSkeleton />}
 
         {list && (
           <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
@@ -139,6 +139,6 @@ export default function ContactMessages() {
           </div>
         </Dialog>
       )}
-    </AdminLayout>
+    </>
   );
 }

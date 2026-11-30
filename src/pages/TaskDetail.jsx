@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import { ItemAdder, ItemList, StatusBadge, TrashIcon } from '../components/tasks/TaskParts.jsx';
 import TaskEditor from '../components/tasks/TaskEditor.jsx';
@@ -69,15 +69,15 @@ export default function TaskDetail() {
 
   if (loadError) {
     return (
-      <AdminLayout>
+      <>
         <div className="rounded-2xl border border-line bg-surface p-8 text-center shadow-card">
           <p role="alert" className="text-sm text-red-600">{loadError}</p>
           <Link to="/tasks" className="btn-line mt-5 inline-flex">Back to Tasks</Link>
         </div>
-      </AdminLayout>
+      </>
     );
   }
-  if (!task) return <AdminLayout><p className="p-8 text-center text-sm text-muted">Loading…</p></AdminLayout>;
+  if (!task) return <LoadingSkeleton variant="detail" count={2} />;
 
   const mine = task.assignee.id === user.id;
   const late = isOverdue(task);
@@ -89,7 +89,7 @@ export default function TaskDetail() {
 
   if (editing) {
     return (
-      <AdminLayout>
+      <>
         <TaskEditor key={task.id} task={task} onSave={(saved) => {
           setTask(saved);
           setEditing(false);
@@ -98,7 +98,7 @@ export default function TaskDetail() {
           setEditing(false);
           if (refresh) getTask(id).then(setTask).catch((err) => toast.error(err.message));
         }} />
-      </AdminLayout>
+      </>
     );
   }
 
@@ -187,7 +187,7 @@ export default function TaskDetail() {
   }
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         <Card
           footer={manager ? (
@@ -318,6 +318,6 @@ export default function TaskDetail() {
           </div>
         </Dialog>
       )}
-    </AdminLayout>
+    </>
   );
 }

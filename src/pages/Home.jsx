@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
 import { browseStorage, formatBytes, getStorageOverview } from '../lib/storageApi.js';
@@ -49,7 +49,7 @@ function StorageUsage({ userId }) {
         <h2 className="text-base">Storage</h2>
         <Link to="/storage" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-accent hover:text-accent">Open storage</Link>
       </div>
-      {error ? <p role="alert" className="p-6 text-[13px] text-red-600">{error}</p> : !data ? <p className="p-8 text-center text-sm text-muted">Loading…</p> : (
+      {error ? <p role="alert" className="p-6 text-[13px] text-red-600">{error}</p> : !data ? <LoadingSkeleton variant="cards" count={3} className="p-6 sm:p-8" /> : (
         <div className="grid gap-3 p-6 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
           <UsageBar label="Organization shared" used={data.shared.bytes} total={data.shared.quota} />
           <UsageBar label="My personal space" used={mine?.bytes ?? 0} total={data.quota} />
@@ -81,7 +81,7 @@ function MyStorage() {
           <UsageBar label="Organization shared" used={usage.shared.bytes} total={usage.shared.quota} />
           <UsageBar label="My personal space" used={usage.personal.bytes} total={usage.personal.quota} />
         </div>
-      ) : <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+      ) : <LoadingSkeleton variant="cards" count={2} className="p-6 sm:p-8" />}
     </section>
   );
 }
@@ -136,7 +136,7 @@ export default function Home() {
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         <section className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-6 shadow-card sm:flex-row sm:items-center sm:p-8">
           <Avatar user={user} className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display text-2xl font-bold text-white" />
@@ -172,6 +172,6 @@ export default function Home() {
           </>
         )}
       </div>
-    </AdminLayout>
+    </>
   );
 }

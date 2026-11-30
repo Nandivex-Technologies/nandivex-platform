@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import AdminLayout from '../../components/admin/AdminLayout.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import Select from '../../components/Select.jsx';
 import { addCareerRole, deleteCareerRole, getCareers, saveCareerRole } from '../../lib/careersApi.js';
@@ -262,15 +262,15 @@ export default function CareerRole() {
   }
 
   return (
-    <AdminLayout>
+    <>
       {loadError && (
         <div className="rounded-2xl border border-line bg-surface p-8 text-center shadow-card">
           <p role="alert" className="text-sm text-red-600">{loadError}</p>
           <Link to="/admin/careers" className="btn-line mt-5 inline-flex">Back to Careers</Link>
         </div>
       )}
-      {!initial && !loadError && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+      {!initial && !loadError && <LoadingSkeleton variant="form" count={4} />}
       {initial && <RoleForm key={id || 'new'} initial={initial} isNew={isNew} onSave={onSave} onDelete={onDelete} />}
-    </AdminLayout>
+    </>
   );
 }

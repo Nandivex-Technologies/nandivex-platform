@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import AdminLayout from '../../components/admin/AdminLayout.jsx';
 import Select from '../../components/Select.jsx';
 import { createEmployee, listRoles } from '../../lib/employeesApi.js';
 
@@ -112,7 +111,7 @@ export default function AddEmployee() {
   const strength = strengthOf(values.password);
 
   return (
-    <AdminLayout>
+    <>
       <form onSubmit={submit} noValidate className="rounded-2xl border border-line bg-surface shadow-card">
         <div className="grid gap-5 p-6 sm:grid-cols-2 sm:p-8">
           <div>
@@ -189,6 +188,6 @@ export default function AddEmployee() {
           </div>
         </div>
       </form>
-    </AdminLayout>
+    </>
   );
 }

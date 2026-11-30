@@ -64,6 +64,8 @@ a.shell-menu-item:hover { background: rgb(var(--c-soft)); color: rgb(var(--c-ink
 .shell-right { display: flex; align-items: center; gap: 14px; margin-left: auto; min-width: 0; }
 .shell-actions { display: flex; align-items: center; gap: 14px; }
 .shell-main { min-width: 0; padding-top: var(--bar); }
+.workspace-page-in { animation: shell-content-in .22s ease-out; }
+@keyframes shell-content-in { from { opacity: .55; } to { opacity: 1; } }
 .shell-scrim { position: fixed; inset: 0; z-index: 35; background: rgba(27, 20, 38, .4); backdrop-filter: blur(2px); }
 
 /* Small screens: the sidebar is a drawer opened from the top bar. */
@@ -102,5 +104,5 @@ a.shell-menu-item:hover { background: rgb(var(--c-soft)); color: rgb(var(--c-ink
 }
 @media (prefers-reduced-motion: reduce) {
   .shell, .shell-bar, .shell-sidebar, .shell-sidebar * { transition: none !important; }
-  .shell-menu { animation: none; }
+  .shell-menu, .workspace-page-in { animation: none; }
 }

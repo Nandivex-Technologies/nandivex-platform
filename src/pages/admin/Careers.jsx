@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import AdminLayout from '../../components/admin/AdminLayout.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import CareerInterests from './CareerInterests.jsx';
 import { getCareers, reorderCareerRoles } from '../../lib/careersApi.js';
@@ -96,7 +96,7 @@ export default function Careers() {
   const tabs = [['all', 'All'], ['open', 'Open'], ['upcoming', 'Coming soon'], ['hidden', 'Hidden']];
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -174,9 +174,9 @@ export default function Careers() {
 
         {data && <CareerInterests />}
 
-        {!data && !loadError && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+        {!data && !loadError && <LoadingSkeleton />}
       </div>
 
-    </AdminLayout>
+    </>
   );
 }

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import DatePicker from '../components/DatePicker.jsx';
-import Avatar from '../components/Avatar.jsx';
 import AssignmentTiming from '../components/tasks/AssignmentTiming.jsx';
+import AssigneePicker from '../components/tasks/AssigneePicker.jsx';
 import { MaterialEditor } from '../components/tasks/TaskParts.jsx';
 import { isAdminRole } from '../data/roles.js';
 import { listEmployees } from '../lib/employeesApi.js';
@@ -35,20 +34,7 @@ export default function TaskNew() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => { listEmployees().then(setPeople).catch(() => setPeople([])); }, []);
-  const [query, setQuery] = useState('');
   const everyone = useMemo(() => (people || []).filter((p) => !isAdminRole(p.role)), [people]);
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return everyone.filter((p) => !q || p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q));
-  }, [everyone, query]);
-  const picked = new Set(v.assigneeIds);
-  const toggle = (id) => setV((x) => ({ ...x, assigneeIds: x.assigneeIds.includes(id) ? x.assigneeIds.filter((i) => i !== id) : [...x.assigneeIds, id] }));
-  const allShown = visible.length > 0 && visible.every((p) => picked.has(p.id));
-  const toggleShown = () => setV((x) => {
-    const ids = new Set(x.assigneeIds);
-    for (const p of visible) allShown ? ids.delete(p.id) : ids.add(p.id);
-    return { ...x, assigneeIds: [...ids] };
-  });
 
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
 
@@ -118,39 +104,15 @@ export default function TaskNew() {
   }
 
   return (
-    <AdminLayout>
+    <>
       <form onSubmit={submit} noValidate className="rounded-2xl border border-line bg-surface shadow-card">
         <div className="space-y-5 p-6 sm:p-8">
           <Field id="t-title" label="Title" error={errors.title}>
             <input id="t-title" value={v.title} onChange={(e) => set('title')(e.target.value)} maxLength={120} autoComplete="off" placeholder="e.g. Record a demo of the login screen" className={`field ${errors.title ? 'field-error' : ''}`} />
           </Field>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <p id="t-who-label" className="text-sm font-semibold">Assign to</p>
-              <p className="text-[13px] text-muted">{v.assigneeIds.length ? `${v.assigneeIds.length} selected` : 'Pick one or more people'}</p>
-            </div>
-            <div className={`rounded-xl border bg-surface ${errors.assigneeIds ? 'border-red-500' : 'border-line'}`} role="group" aria-labelledby="t-who-label">
-              <div className="flex items-center gap-3 border-b border-line px-3 py-2">
-                <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={people ? 'Search by name or role' : 'Loading…'} aria-label="Search people" className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-muted" />
-                <button type="button" onClick={toggleShown} disabled={!visible.length} className="flex-none text-[13px] font-semibold text-accent hover:text-accent-dark disabled:opacity-50">{allShown ? 'Clear' : query ? 'Select shown' : 'Select all'}</button>
-              </div>
-              <ul className="max-h-64 divide-y divide-line overflow-y-auto">
-                {visible.map((p) => (
-                  <li key={p.id}>
-                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-tint/30">
-                      <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 flex-none accent-[var(--accent,#7c3aed)]" />
-                      <Avatar user={p} path={`/employees/${p.id}/photo`} className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-accent text-xs font-bold text-white" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}{p.id === user?.id && <span className="ml-1.5 text-xs font-semibold text-accent">(You)</span>}</span>
-                      <span className="flex-none rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-accent-dark">{p.role}</span>
-                    </label>
-                  </li>
-                ))}
-                {people && visible.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted">No one matches.</li>}
-              </ul>
-            </div>
-            {errors.assigneeIds && <p className="mt-1.5 text-[13px] text-red-500">{errors.assigneeIds}</p>}
-          </div>
+          <AssigneePicker people={people ? everyone : null} currentUserId={user?.id} value={v.assigneeIds}
+            onChange={set('assigneeIds')} error={errors.assigneeIds} disabled={busy} />
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="t-due" label="Due date" hint="Optional.">
@@ -185,6 +147,6 @@ export default function TaskNew() {
           </div>
         </div>
       </form>
-    </AdminLayout>
+    </>
   );
 }

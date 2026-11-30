@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useNavigate } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import { BellIcon, NotifIcon, ago } from '../components/notificationParts.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { listNotifications, markAllRead } from '../lib/notificationsApi.js';
@@ -67,7 +67,7 @@ export default function Notifications() {
   }
 
   return (
-    <AdminLayout>
+    <>
       <div className="mx-auto max-w-2xl">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -92,7 +92,7 @@ export default function Notifications() {
         )}
 
         {items === null ? (
-          <p className="py-16 text-center text-sm text-muted">Loading…</p>
+          <LoadingSkeleton />
         ) : items.length === 0 ? (
           <div className="py-20 text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-tint text-accent-dark"><BellIcon size={24} /></span>
@@ -121,6 +121,6 @@ export default function Notifications() {
           ))
         )}
       </div>
-    </AdminLayout>
+    </>
   );
 }

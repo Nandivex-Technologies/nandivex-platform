@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { api } from './api.js';
 import { APP_ENABLED } from './flags.js';
 import { isManagerRole } from '../data/roles.js';
+import PageLoading from '../components/PageLoading.jsx';
 
 const Ctx = createContext(null);
 export const useSession = () => useContext(Ctx);
@@ -47,7 +48,7 @@ export function homeFor(user) {
 /** Route guard. `manager` also requires an admin-level role. */
 export function RequireAuth({ children, manager = false }) {
   const { user } = useSession();
-  if (user === undefined) return null;
+  if (user === undefined) return <PageLoading />;
   if (!user) return <Navigate to="/" replace />;
   if (manager && !isManager(user)) return <Navigate to="/home" replace />;
   return children;

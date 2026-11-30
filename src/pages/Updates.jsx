@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Select from '../components/Select.jsx';
 import { useToast } from '../components/Toast.jsx';
 import Modal from '../components/updates/Modal.jsx';
-import UpdateDetail from '../components/updates/UpdateDetail.jsx';
-import UpdateForm from '../components/updates/UpdateForm.jsx';
 import { exportCsv, fmtTime, longDay, rangeOf, shift, shortDay, ymd } from '../components/updates/updateUtils.js';
 import { isManager, useSession } from '../lib/session.jsx';
 import { fetchReport, getSettings, listUpdates, remindMissing } from '../lib/updatesApi.js';
+
+const UpdateDetail = lazy(() => import('../components/updates/UpdateDetail.jsx'));
+const UpdateForm = lazy(() => import('../components/updates/UpdateForm.jsx'));
 
 /* Daily updates: a work report. Everyone posts one per day (today or yesterday): work items with status
    what is next, and blockers. People see their own; Founders, Co-Founders and Admins see the
@@ -47,7 +48,7 @@ function Stat({ label, value, tone = '', onClick, active }) {
 function Person({ person }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Avatar user={person} path={`/employees/${person.id}/photo`} className={avatar} />
+      <Avatar user={person} path={`/employees/${person.id}/photo`} defer className={avatar} />
       <div className="min-w-0">
         <p className="truncate text-[13px] font-semibold leading-tight">{person.name}</p>
         <p className="truncate text-[11px] text-muted">{person.role}</p>
@@ -258,7 +259,7 @@ export default function Updates() {
   const showSummary = tab === 'team' && view === 'summary';
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -314,10 +315,10 @@ export default function Updates() {
         )}
 
         {showSummary
-          ? (report ? <Summary report={report} onPerson={(id) => { setPerson(id); setView('updates'); }} /> : !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>)
+          ? (report ? <Summary report={report} onPerson={(id) => { setPerson(id); setView('updates'); }} /> : !error && <LoadingSkeleton variant="cards" />)
           : (
             <>
-              {!rows && !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+              {!rows && !error && <LoadingSkeleton />}
               {rows && rows.length === 0 && (
                 <div className="rounded-2xl border border-line bg-surface p-10 text-center shadow-card">
                   <p className="font-display text-lg font-bold">No updates found</p>
@@ -329,13 +330,19 @@ export default function Updates() {
           )}
       </div>
 
-      {openUpdate && <UpdateDetail key={openUpdate.id} update={openUpdate} me={user} onPatch={patch} canEdit={isOpen} onClose={() => setOpen(null)} onEdit={() => { setEditing(openUpdate); setOpen(null); }} />}
+      {openUpdate && (
+        <Suspense fallback={<Modal title="Report" onClose={() => setOpen(null)}><LoadingSkeleton variant="detail" count={2} label="Loading report…" className="px-6 py-4" /></Modal>}>
+          <UpdateDetail key={openUpdate.id} update={openUpdate} me={user} onPatch={patch} canEdit={isOpen} onClose={() => setOpen(null)} onEdit={() => { setEditing(openUpdate); setOpen(null); }} />
+        </Suspense>
+      )}
 
       {(writing || editing) && (
         <Modal title={editing ? 'Edit your update' : 'New update'} subtitle={editing ? 'You can change this until the day ends.' : 'List the work you did, with its status.'} onClose={closeForm}>
-          <UpdateForm todayOnly={!!windowed} existing={mineByDay} editing={editing} onSaved={saved} onDeleted={saved} onCancel={closeForm} />
+          <Suspense fallback={<LoadingSkeleton variant="form" count={2} label="Loading form…" className="px-6 py-4" />}>
+            <UpdateForm todayOnly={!!windowed} existing={mineByDay} editing={editing} onSaved={saved} onDeleted={saved} onCancel={closeForm} />
+          </Suspense>
         </Modal>
       )}
-    </AdminLayout>
+    </>
   );
 }
