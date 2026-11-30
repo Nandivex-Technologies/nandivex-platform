@@ -30,9 +30,12 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
     await burnVerify(password);
     return res.status(401).json({ error: 'Incorrect email or password.' });
   }
+  const clientInfo = { ip: req.ip ?? null, userAgent: (req.get('user-agent') ?? '').slice(0, 300) || null };
   if (!(await verifyPassword(user.passwordHash, password))) {
+    await prisma.loginEvent.create({ data: { userId: user.id, success: false, ...clientInfo } }).catch((err) => console.error('login history failed', err));
     return res.status(401).json({ error: 'Incorrect email or password.' });
   }
+  await prisma.loginEvent.create({ data: { userId: user.id, success: true, ...clientInfo } }).catch((err) => console.error('login history failed', err));
 
   const updated = await prisma.user.update({
     where: { id: user.id },

@@ -28,6 +28,7 @@ const Login = lazy(() => import('./pages/Login.jsx'));
 const WorkspaceLayout = APP_ENABLED ? lazy(() => import('./components/admin/WorkspaceLayout.jsx')) : null;
 const Employees = APP_ENABLED ? lazy(() => import('./pages/admin/Employees.jsx')) : null;
 const Careers = APP_ENABLED ? lazy(() => import('./pages/admin/Careers.jsx')) : null;
+const LoginHistory = APP_ENABLED ? lazy(() => import('./pages/admin/LoginHistory.jsx')) : null;
 const ContactMessages = APP_ENABLED ? lazy(() => import('./pages/admin/ContactMessages.jsx')) : null;
 const CareerRole = APP_ENABLED ? lazy(() => import('./pages/admin/CareerRole.jsx')) : null;
 const AddEmployee = APP_ENABLED ? lazy(() => import('./pages/admin/AddEmployee.jsx')) : null;
@@ -61,6 +62,7 @@ const TITLES = [
   ['/notifications', 'Notifications'],
   ['/admin/careers', 'Careers'],
   ['/admin/contact', 'Contact messages'],
+  ['/admin/logins', 'Login history'],
   ['/admin/employees', 'Employees'],
   ['/admin', 'Employees'],
 ];
@@ -105,7 +107,8 @@ function App() {
                 <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
                 <Route path="/storage" element={<Storage />} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
-                <Route path="/admin/careers" element={<RequireAuth manager><Careers /></RequireAuth>} />
+                <Route path="/admin/logins" element={<RequireAuth manager><LoginHistory /></RequireAuth>} />
+                <Route path="/admin/careers"element={<RequireAuth manager><Careers /></RequireAuth>} />
                 <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
                 <Route path="/admin/careers/new" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
                 <Route path="/admin/careers/:id" element={<RequireAuth manager><CareerRole /></RequireAuth>} />

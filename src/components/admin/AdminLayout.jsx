@@ -24,6 +24,14 @@ function PeopleIcon() {
     </svg>
   );
 }
+function ClockIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
 function BriefcaseIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -118,6 +126,7 @@ const CRUMBS = [
   { match: (p) => p === '/admin/careers/new', trail: [{ label: 'Website' }, { label: 'Careers', to: '/admin/careers' }, { label: 'Add role' }] },
   { match: (p) => /^\/admin\/careers\/[^/]+/.test(p), trail: [{ label: 'Website' }, { label: 'Careers', to: '/admin/careers' }, { label: 'Edit role' }] },
   { match: (p) => p.startsWith('/admin/careers'), trail: [{ label: 'Website' }, { label: 'Careers' }] },
+  { match: (p) => p.startsWith('/admin/logins'), trail: [{ label: 'People' }, { label: 'Login history' }] },
   { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Website' }, { label: 'Contact' }] },
   { match: (p) => p.startsWith('/admin'), trail: [{ label: 'Employees' }] },
   { match: (p) => p === '/tasks/new', trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Assign task' }] },
@@ -141,6 +150,7 @@ export default function AdminLayout({ children }) {
   const footRef = useRef(null);
   const careersActive = pathname.startsWith('/admin/careers');
   const contactActive = pathname.startsWith('/admin/contact');
+  const loginsActive = pathname.startsWith('/admin/logins');
   const websiteActive = careersActive || contactActive;
 
   const manager = isManager(user);
@@ -155,7 +165,13 @@ export default function AdminLayout({ children }) {
       ],
     },
     ...(manager ? [
-      { label: 'People', items: [{ to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive }] },
+      {
+        label: 'People',
+        items: [
+          { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive && !loginsActive },
+          { to: '/admin/logins', label: 'Login history', icon: <ClockIcon />, active: loginsActive },
+        ],
+      },
       {
         label: 'Website',
         items: [

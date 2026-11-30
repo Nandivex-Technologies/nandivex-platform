@@ -6,10 +6,11 @@ import Avatar from '../../components/Avatar.jsx';
 import EmployeeIdField from '../../components/EmployeeIdField.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
-import { getEmployeeProfile, removeEmployee, resetPassword, revealSecret, updateEmployee } from '../../lib/employeesApi.js';
+import { getEmployeeProfile, listLogins, removeEmployee, resetPassword, revealSecret, updateEmployee } from '../../lib/employeesApi.js';
 import { TasksCard } from '../../components/tasks/PersonTasks.jsx';
 import { listTasks } from '../../lib/tasksApi.js';
 import { useSession } from '../../lib/session.jsx';
+import { deviceName, fmtWhen } from '../../lib/loginUtils.js';
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDob = (ymd) => (ymd ? new Date(`${ymd}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
@@ -135,6 +136,38 @@ function AccountCard({ id, p, onSaved }) {
   );
 }
 
+/** Recent sign-ins (and failed attempts) for this person. */
+function LoginHistoryCard({ id }) {
+  const [logins, setLogins] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setLogins(null);
+    listLogins(id).then((l) => { if (active) setLogins(l); }).catch(() => { if (active) setLogins([]); });
+    return () => { active = false; };
+  }, [id]);
+
+  return (
+    <section className="rounded-2xl border border-line bg-surface shadow-card">
+      <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">Login history</h2>
+      {!logins && <p className="p-6 text-[13px] text-muted sm:p-8">Loading…</p>}
+      {logins && logins.length === 0 && <p className="p-6 text-[13px] text-muted sm:p-8">No sign-ins recorded yet.</p>}
+      {logins && logins.length > 0 && (
+        <ul className="max-h-96 divide-y divide-line overflow-y-auto">
+          {logins.map((l) => (
+            <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3 sm:px-8">
+              <div className="min-w-0">
+                <p className="text-[14px] font-medium">{fmtWhen(l.at)}</p>
+                <p className="text-[13px] text-muted">{deviceName(l.userAgent)}{l.ip ? ` · ${l.ip}` : ''}</p>
+              </div>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${l.success ? 'bg-tint text-accent-dark' : 'bg-red-500/10 text-red-600'}`}>{l.success ? 'Signed in' : 'Failed attempt'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function EmployeeProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -234,6 +267,8 @@ export default function EmployeeProfile() {
             <Item label="IFSC code" value={p.bank.ifsc} mono />
             <Item label="Branch" value={p.bank.branch} />
           </Card>
+
+          <LoginHistoryCard id={id} />
 
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">Actions</h2>

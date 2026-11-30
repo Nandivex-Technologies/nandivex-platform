@@ -35,3 +35,5 @@
 [2026-11-30 10:06:26 IST] [Claude] Storage folder icons now show a peek of the newest image/file inside (like Windows); browse API returns folder peek.
 [2026-11-30 10:08:37 IST] [Claude] Storage tabs reordered: Shared first and default, My storage second.
 [2026-11-30 10:11:04 IST] [Claude] Made storage folder peek more visible: higher paper, file-type label and lines for non-image files.
+[2026-11-30 12:49:01 IST] [Claude] Added login history: LoginEvent table + migration, records success/failed sign-ins (IP, device) in /auth/login, manager APIs GET /employees/logins and /employees/:id/logins, and a Login history card on the admin employee profile.
+[2026-11-30 13:02:48 IST] [Claude] Added separate Login history page (/admin/logins) with sidebar link, filters and search; shared login helpers moved to src/lib/loginUtils.js.
