@@ -79,20 +79,27 @@ const FolderBack = () => (
 );
 const FolderFront = () => (
   <svg viewBox="0 0 96 80" className="absolute inset-0 h-full w-full" aria-hidden="true">
-    <path d="M6 34a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" className="fill-accent" />
-    <path d="M6 34a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v5H6z" fill="#fff" fillOpacity="0.22" />
+    <path d="M6 42a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" className="fill-accent" />
+    <path d="M6 42a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v4H6z" fill="#fff" fillOpacity="0.22" />
   </svg>
 );
 
 /* A folder that shows what is inside: the newest image (or file) peeks out of the top, like Windows. Empty folders show nothing. */
 function FolderArt({ peek }) {
-  const isImage = !!peek && /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(peek.type || '');
+  const isImage = !!peek && peek.size <= 8 * 1024 * 1024 && /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(peek.type || '');
   return (
     <span className="relative block h-full w-full">
       <FolderBack />
       {peek && (
-        <span className="absolute left-[24%] top-[14%] block h-[46%] w-[52%] -rotate-3 overflow-hidden rounded-[3px] bg-white shadow-sm ring-1 ring-black/10">
-          {isImage ? <Thumb item={peek} /> : <span className="grid h-full w-full place-items-center p-0.5"><FileArt name={peek.name} /></span>}
+        <span className="absolute left-[14%] top-[6%] block h-[56%] w-[72%] -rotate-2 overflow-hidden rounded-[3px] bg-white shadow-sm ring-1 ring-black/10">
+          {isImage
+            ? <Thumb item={peek} />
+            : (
+              <span className="flex h-full w-full flex-col items-center gap-1 px-2 pt-1.5">
+                <span className="text-[13px] font-extrabold leading-none text-accent-dark">{(peek.name.includes('.') ? peek.name.split('.').pop() : 'FILE').slice(0, 4).toUpperCase()}</span>
+                <span className="mt-0.5 h-[2px] w-full rounded bg-line" /><span className="h-[2px] w-4/5 self-start rounded bg-line" /><span className="h-[2px] w-3/5 self-start rounded bg-line" />
+              </span>
+            )}
         </span>
       )}
       <FolderFront />
@@ -408,11 +415,11 @@ export default function Storage() {
   const { user } = useSession();
   const manager = isManager(user);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'shared' ? 'shared' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && manager ? 'people' : 'mine';
+  const tab = params.get('tab') === 'mine' ? 'mine' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && manager ? 'people' : 'shared';
   const folder = params.get('folder') || '';
   const person = tab === 'people' ? params.get('user') || '' : '';
   const go = (next) => setParams(next, { replace: false });
-  const tabs = [['mine', 'My storage', 'Mine'], ['shared', 'Shared', 'Shared'], ['uploads', 'My uploads', 'Uploads'], ...(manager ? [['people', 'Employees', 'People']] : [])];
+  const tabs = [['shared', 'Shared', 'Shared'], ['mine', 'My storage', 'Mine'], ['uploads', 'My uploads', 'Uploads'], ...(manager ? [['people', 'Employees', 'People']] : [])];
 
   return (
     <>
@@ -423,7 +430,7 @@ export default function Storage() {
         </div>
         <div role="tablist" className="max-w-full overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><div className="flex gap-1 rounded-full border border-line bg-soft p-1 sm:inline-flex">
           {tabs.map(([key, label, short]) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => go(key === 'mine' ? {} : { tab: key })}
+            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => go(key === 'shared' ? {} : { tab: key })}
               className={`flex-1 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${tab === key ? 'bg-accent text-white shadow-lift' : 'text-muted hover:bg-surface hover:text-ink'}`}><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></button>
           ))}
         </div></div>
@@ -431,7 +438,7 @@ export default function Storage() {
           : tab === 'people' && !person
           ? <People onPick={(id) => go({ tab: 'people', user: id })} />
           : <Browser key={`${tab}:${person}`} scope={tab === 'shared' ? 'shared' : 'personal'} userId={person} folderId={folder}
-              onFolder={(id) => go({ ...(tab === 'mine' ? {} : { tab }), ...(person ? { user: person } : {}), ...(id ? { folder: id } : {}) })} />}
+              onFolder={(id) => go({ ...(tab === 'shared' ? {} : { tab }), ...(person ? { user: person } : {}), ...(id ? { folder: id } : {}) })} />}
       </div>
     </>
   );
