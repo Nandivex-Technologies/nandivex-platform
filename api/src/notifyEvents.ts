@@ -7,6 +7,8 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'update_submitted', audience: 'managers', label: 'Report submitted', hint: 'Someone posts or changes a daily report.' },
   { type: 'update_blocked', audience: 'managers', label: 'Blocker reported', hint: 'A report mentions a blocker or risk.' },
   { type: 'task_submitted', audience: 'managers', label: 'Task proof handed in', hint: 'An employee submits proof for a task.' },
+  { type: 'shared_file_added', audience: 'managers', label: 'Shared file added', hint: 'Someone adds a file to Shared storage.' },
+  { type: 'shared_file_replaced', audience: 'managers', label: 'Shared file replaced', hint: 'Someone replaces a file in Shared storage.' },
   { type: 'contact_message', audience: 'managers', label: 'Website message', hint: 'Someone writes through the contact form.' },
   { type: 'waitlist_joined', audience: 'managers', label: 'Waiting list sign-up', hint: 'Someone joins a careers waiting list.' },
   { type: 'employee_added', audience: 'managers', label: 'Employee added', hint: 'A new person is added to the team.' },
