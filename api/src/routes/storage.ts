@@ -97,6 +97,14 @@ storageRouter.get('/browse', wrap(async (req, res) => {
     prisma.storageFolder.findMany({ where: { ...placeWhere(place), parentId }, orderBy: { name: 'asc' } }),
     prisma.storageFile.findMany({ where: { ...placeWhere(place), folderId: parentId }, orderBy: { name: 'asc' } }),
   ]);
+  // What is inside each folder, so its icon can show it: the newest image, else the newest file.
+  const inside = folders.length ? await prisma.storageFile.findMany({ where: { folderId: { in: folders.map((f) => f.id) } }, orderBy: { createdAt: 'desc' }, select: { id: true, name: true, contentType: true, size: true, folderId: true } }) : [];
+  const peek = new Map<string, (typeof inside)[number]>();
+  for (const f of inside) {
+    const have = peek.get(f.folderId!);
+    const image = /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(f.contentType);
+    if (!have || (image && !/^image\//.test(have.contentType))) peek.set(f.folderId!, f);
+  }
   const names = await personName([...folders.map((f) => f.createdById), ...files.map((f) => f.uploadedById), place.ownerId]);
   const node: StorageNode = { scope: place.scope, ownerId: place.ownerId };
   if (place.scope === 'PERSONAL' && place.ownerId !== me.id && !place.folder) await audit(me.id, place.ownerId!, 'view_storage');
@@ -112,7 +120,7 @@ storageRouter.get('/browse', wrap(async (req, res) => {
     path: await pathTo(place.folder),
     canAdd: canAdd(me, node),
     usage,
-    folders: folders.map((f) => ({ id: f.id, name: f.name, createdAt: f.createdAt.toISOString(), createdBy: f.createdById ? names.get(f.createdById) ?? null : null, canChange: canChange(me, f) })),
+    folders: folders.map((f) => ({ id: f.id, name: f.name, createdAt: f.createdAt.toISOString(), createdBy: f.createdById ? names.get(f.createdById) ?? null : null, canChange: canChange(me, f), peek: peek.has(f.id) ? { id: peek.get(f.id)!.id, name: peek.get(f.id)!.name, type: peek.get(f.id)!.contentType, size: peek.get(f.id)!.size } : null })),
     files: files.map((f) => ({ id: f.id, name: f.name, type: f.contentType, size: f.size, createdAt: f.createdAt.toISOString(), uploadedBy: f.uploadedById ? names.get(f.uploadedById) ?? null : null, canChange: canChange(me, nodeOf(f)) })),
   });
 }));
