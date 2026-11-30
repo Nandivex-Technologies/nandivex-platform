@@ -1,9 +1,9 @@
-import { StrictMode, Suspense, lazy } from 'react';
+import { StrictMode, Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { useEffect } from 'react';
-import { Navigate, Route, RouterProvider, Routes, createBrowserRouter, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, RouterProvider, Routes, createBrowserRouter, useLocation } from 'react-router-dom';
 import './index.css';
-import Login from './pages/Login.jsx';
+import PageLoading from './components/PageLoading.jsx';
+import PageTransition from './components/PageTransition.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import { RequireAuth, SessionProvider } from './lib/session.jsx';
 import { APP_ENABLED } from './lib/flags.js';
@@ -22,8 +22,10 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
-/* In the deployed site APP_ENABLED is false, the bundler drops these imports, and only the sign-in page is served. */
+const Login = lazy(() => import('./pages/Login.jsx'));
 
+/* Sign-in-only builds drop the following imports. */
+const WorkspaceLayout = APP_ENABLED ? lazy(() => import('./components/admin/WorkspaceLayout.jsx')) : null;
 const Employees = APP_ENABLED ? lazy(() => import('./pages/admin/Employees.jsx')) : null;
 const Careers = APP_ENABLED ? lazy(() => import('./pages/admin/Careers.jsx')) : null;
 const ContactMessages = APP_ENABLED ? lazy(() => import('./pages/admin/ContactMessages.jsx')) : null;
@@ -78,36 +80,42 @@ function App() {
     <SessionProvider>
       <TitleManager />
       <ToastProvider>
-      <Suspense fallback={null}>
-        <Routes>
-          <Route path="/" element={<Login />} />
-          {APP_ENABLED && (
-            <>
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/reset-password" element={<ResetPassword />} />
-              <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
-              <Route path="/home" element={<RequireAuth><Home /></RequireAuth>} />
-              <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
-              <Route path="/tasks" element={<RequireAuth><Tasks /></RequireAuth>} />
-              <Route path="/tasks/new" element={<RequireAuth manager><TaskNew /></RequireAuth>} />
-              <Route path="/tasks/for/:id" element={<RequireAuth manager><TaskPerson /></RequireAuth>} />
-              <Route path="/tasks/:id" element={<RequireAuth><TaskDetail /></RequireAuth>} />
-              <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
-              <Route path="/updates" element={<RequireAuth><Updates /></RequireAuth>} />
-              <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
-              <Route path="/storage" element={<RequireAuth><Storage /></RequireAuth>} />
-              <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
-              <Route path="/admin/careers" element={<RequireAuth manager><Careers /></RequireAuth>} />
-              <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
-              <Route path="/admin/careers/new" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
-              <Route path="/admin/careers/:id" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
-              <Route path="/admin/employees/new" element={<RequireAuth manager><AddEmployee /></RequireAuth>} />
-              <Route path="/admin/employees/:id" element={<RequireAuth manager><EmployeeProfile /></RequireAuth>} />
-            </>
-          )}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+        <Suspense fallback={<PageLoading />}>
+          <Routes>
+            <Route element={<PageTransition><Outlet /></PageTransition>}>
+              <Route path="/" element={<Login />} />
+              {APP_ENABLED && (
+                <>
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
+                  <Route path="/reset-password" element={<ResetPassword />} />
+                  <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
+                </>
+              )}
+            </Route>
+            {APP_ENABLED && (
+              <Route element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
+                <Route path="/home" element={<Home />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/tasks" element={<Tasks />} />
+                <Route path="/tasks/new" element={<RequireAuth manager><TaskNew /></RequireAuth>} />
+                <Route path="/tasks/for/:id" element={<RequireAuth manager><TaskPerson /></RequireAuth>} />
+                <Route path="/tasks/:id" element={<TaskDetail />} />
+                <Route path="/notifications" element={<Notifications />} />
+                <Route path="/updates" element={<Updates />} />
+                <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
+                <Route path="/storage" element={<Storage />} />
+                <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
+                <Route path="/admin/careers" element={<RequireAuth manager><Careers /></RequireAuth>} />
+                <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
+                <Route path="/admin/careers/new" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
+                <Route path="/admin/careers/:id" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
+                <Route path="/admin/employees/new" element={<RequireAuth manager><AddEmployee /></RequireAuth>} />
+                <Route path="/admin/employees/:id" element={<RequireAuth manager><EmployeeProfile /></RequireAuth>} />
+              </Route>
+            )}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </ToastProvider>
     </SessionProvider>
   );

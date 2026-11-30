@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { fetchItemFile, fetchLinkPreview } from '../../lib/tasksApi.js';
 import { ACCEPT, STATUS, fileProblem, fileType, fmtSize } from '../../lib/taskRules.js';
+import { useNearViewport } from '../../lib/useNearViewport.js';
 import Dialog from '../admin/Dialog.jsx';
 import AttachmentPreviewDialog from './AttachmentPreview.jsx';
 
@@ -28,7 +29,7 @@ function useSavedFile(taskId, itemId) {
     active.current = true;
     return () => { active.current = false; };
   }, []);
-  function load() {
+  const load = useCallback(() => {
     if (state.blob || pending.current) return;
     setState({ blob: null, error: '' });
     pending.current = fetchItemFile(taskId, itemId).then((blob) => {
@@ -38,23 +39,19 @@ function useSavedFile(taskId, itemId) {
     }).catch((err) => {
       if (active.current) setState({ blob: null, error: err.message || 'Could not load the file.' });
     }).finally(() => { pending.current = null; });
-  }
+  }, [state.blob, taskId, itemId]);
   return { ...state, load };
 }
 
 function FileView({ taskId, item }) {
   const { blob, error, load } = useSavedFile(taskId, item.id);
   const type = item.contentType;
-  const isPdf = type === 'application/pdf';
-  const hasThumbnail = isPdf || type.startsWith('image/');
   const [showPreview, setShowPreview] = useState(false);
   const closePreview = useCallback(() => setShowPreview(false), []);
 
-  useEffect(() => { if (hasThumbnail) load(); }, [hasThumbnail]); // eslint-disable-line react-hooks/exhaustive-deps
-
   return (
     <div className="space-y-2">
-      <FileTile file={blob} name={item.fileName} size={item.size} type={type} onClick={() => {
+      <FileTile file={blob} name={item.fileName} size={item.size} type={type} onVisible={load} onClick={() => {
         setShowPreview(true);
         load();
       }} />
@@ -73,12 +70,12 @@ function ImageThumbnail({ file, type, fallback }) {
     setFailed(false);
     return () => URL.revokeObjectURL(url);
   }, [file, type]);
-  return src && !failed ? <img src={src} alt="" onError={() => setFailed(true)} className="size-full object-contain" /> : fallback;
+  return src && !failed ? <img src={src} alt="" decoding="async" onError={() => setFailed(true)} className="size-full object-contain" /> : fallback;
 }
 
-function PreviewTile({ label, detail, icon, actionLabel, onClick, children }) {
+function PreviewTile({ tileRef, label, detail, icon, actionLabel, onClick, children }) {
   return (
-    <button type="button" onClick={onClick} aria-label={actionLabel} aria-haspopup="dialog"
+    <button ref={tileRef} type="button" onClick={onClick} aria-label={actionLabel} aria-haspopup="dialog"
       className="block w-full overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
       <span className="flex h-28 justify-center overflow-hidden bg-soft">{children}</span>
       <span className="flex items-center gap-2 border-t border-line px-2.5 py-2 text-xs text-muted">
@@ -89,14 +86,22 @@ function PreviewTile({ label, detail, icon, actionLabel, onClick, children }) {
   );
 }
 
-function FileTile({ file, name, size, type, onClick }) {
+function FileTile({ file, name, size, type, onClick, onVisible }) {
+  const isPdf = type === 'application/pdf';
+  const hasThumbnail = isPdf || type.startsWith('image/');
+  const [ref, ready] = useNearViewport(hasThumbnail);
+  const thumbnailFile = hasThumbnail && ready ? file : null;
+  useEffect(() => {
+    if (hasThumbnail && ready) onVisible?.();
+  }, [hasThumbnail, ready, onVisible]);
+
   const format = (name.includes('.') ? name.split('.').pop() : '').slice(0, 5).toUpperCase() || 'FILE';
   const formatLabel = <span className="self-center rounded-md bg-tint px-2.5 py-1 text-xs font-semibold text-accent-dark">{format}</span>;
   return (
-    <PreviewTile label={name} detail={fmtSize(size)} icon={<FileIcon />} actionLabel={`Preview ${name}`} onClick={onClick}>
-      {file && type === 'application/pdf'
-        ? <Suspense fallback={formatLabel}><PdfThumbnail key={name} file={file} name={name} /></Suspense>
-        : file && type.startsWith('image/') ? <ImageThumbnail file={file} type={type} fallback={formatLabel} /> : formatLabel}
+    <PreviewTile tileRef={ref} label={name} detail={fmtSize(size)} icon={<FileIcon />} actionLabel={`Preview ${name}`} onClick={onClick}>
+      {thumbnailFile && isPdf
+        ? <Suspense fallback={formatLabel}><PdfThumbnail key={name} file={thumbnailFile} name={name} /></Suspense>
+        : thumbnailFile ? <ImageThumbnail file={thumbnailFile} type={type} fallback={formatLabel} /> : formatLabel}
     </PreviewTile>
   );
 }
@@ -139,29 +144,31 @@ function LinkPreview({ url, description }) {
   const host = parsed?.host || 'Link';
   const path = parsed?.pathname;
   const canOpen = parsed?.protocol === 'https:' || parsed?.protocol === 'http:';
+  const [ref, ready] = useNearViewport(canOpen);
+  const loadMetadata = canOpen && (ready || open);
   const preview = metadata?.url === url ? metadata.preview : null;
   const title = preview?.title || host;
   const image = preview?.image && failedImage !== preview.image ? preview.image : '';
   const cover = image && preview.imageKind === 'cover';
 
   useEffect(() => {
-    if (!canOpen) return;
+    if (!loadMetadata) return;
     let active = true;
     fetchLinkPreview(url).then((result) => {
       if (active) setMetadata({ url, preview: result });
     }).catch(() => {});
     return () => { active = false; };
-  }, [url, canOpen]);
+  }, [url, loadMetadata]);
 
   const handleImageError = () => setFailedImage(image);
   return (
     <>
-      <PreviewTile label={cover ? title : host} icon={<LinkIcon />} actionLabel={`Preview link to ${host}`} onClick={() => setOpen(true)}>
+      <PreviewTile tileRef={ref} label={cover ? title : host} icon={<LinkIcon />} actionLabel={`Preview link to ${host}`} onClick={() => setOpen(true)}>
         {cover ? (
-          <img src={image} alt="" onError={handleImageError} className="size-full object-cover" />
+          <img src={image} alt="" decoding="async" onError={handleImageError} className="size-full object-cover" />
         ) : (
           <span className="flex w-full min-w-0 flex-col justify-center gap-1.5 px-3">
-            {image && <img src={image} alt="" onError={handleImageError} className="size-7 rounded-md object-contain" />}
+            {image && <img src={image} alt="" decoding="async" onError={handleImageError} className="size-7 rounded-md object-contain" />}
             <span className="truncate text-sm font-semibold text-accent-dark">{title}</span>
             {preview?.description
               ? <span className="truncate text-xs text-muted">{preview.description}</span>

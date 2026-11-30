@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useSearchParams } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import AttachmentPreviewDialog from '../components/tasks/AttachmentPreview.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { isManager, useSession } from '../lib/session.jsx';
+import { useNearViewport } from '../lib/useNearViewport.js';
 import {
   MAX_UPLOAD_BYTES, browseStorage, createFolder, deleteFile, deleteFolder, fetchStorageFile, formatBytes,
   listMyUploads, listStoragePeople, renameFile, renameFolder, replaceStorageFile, uploadStorageFile,
@@ -92,16 +93,24 @@ function FileArt({ name }) {
 
 /** A small preview picture for an image file; falls back to the file icon while loading or if it fails. */
 function Thumb({ item }) {
+  const canPreview = item.size <= 8 * 1024 * 1024;
+  const [ref, ready] = useNearViewport(canPreview);
   const [url, setUrl] = useState('');
   useEffect(() => {
+    if (!canPreview || !ready) return;
     let live = true;
     let made = '';
-    if (item.size > 8 * 1024 * 1024) return undefined;
+    setUrl('');
     fetchStorageFile(item.id).then((blob) => { if (live && blob) { made = URL.createObjectURL(blob); setUrl(made); } }).catch(() => {});
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
-  }, [item.id, item.size]);
-  if (!url) return <FileArt name={item.name} />;
-  return <img src={url} alt="" className="h-full w-full rounded-md object-cover shadow-sm" />;
+  }, [item.id, item.size, canPreview, ready]);
+  return (
+    <span ref={ref} className="block h-full w-full">
+      {canPreview && url
+        ? <img src={url} alt="" decoding="async" onError={() => setUrl('')} className="h-full w-full rounded-md object-cover shadow-sm" />
+        : <FileArt name={item.name} />}
+    </span>
+  );
 }
 
 function ItemCard({ item, onOpen, onRename, onDelete }) {
@@ -174,7 +183,7 @@ function Browser({ scope, userId, folderId, onFolder }) {
   ] : [], [data]);
 
   if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
-  if (!data) return <p className="p-8 text-center text-sm text-muted">Loading…</p>;
+  if (!data) return <LoadingSkeleton variant="files" count={6} />;
 
   const rootLabel = data.scope === 'shared' ? 'Shared' : data.owner && userId ? `${data.owner.name}'s storage` : 'My storage';
   const pct = data.usage ? Math.min(100, Math.round((data.usage.bytes / data.usage.quota) * 100)) : 0;
@@ -280,7 +289,7 @@ function MyUploads() {
   }
 
   if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
-  if (!files) return <p className="p-8 text-center text-sm text-muted">Loading…</p>;
+  if (!files) return <LoadingSkeleton variant="files" count={6} />;
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">Files you uploaded. Use Replace to swap in a newer version. Only one copy is kept.</p>
@@ -324,7 +333,7 @@ function PersonCard({ person: p, onPick }) {
   return (
     <button type="button" onClick={() => onPick(p.id)} className="group w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lift">
       <span className="flex items-center gap-3.5">
-        <Avatar user={p} path={`/employees/${p.id}/photo`} className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display font-bold text-white ring-4 ring-tint" />
+        <Avatar user={p} path={`/employees/${p.id}/photo`} defer className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display font-bold text-white ring-4 ring-tint" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-base font-bold">{p.name}</span>
           <span className="mt-0.5 inline-block max-w-full truncate rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-semibold text-accent-dark">{p.role}</span>
@@ -349,7 +358,7 @@ function People({ onPick }) {
   const [query, setQuery] = useState('');
   useEffect(() => { listStoragePeople().then(setPeople).catch((err) => setError(err.message)); }, []);
   if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
-  if (!people) return <p className="p-8 text-center text-sm text-muted">Loading…</p>;
+  if (!people) return <LoadingSkeleton variant="cards" />;
   const q = query.trim().toLowerCase();
   const shown = people.filter((p) => !q || p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q));
   return (
@@ -377,7 +386,7 @@ export default function Storage() {
   const tabs = [['mine', 'My storage', 'Mine'], ['shared', 'Shared', 'Shared'], ['uploads', 'My uploads', 'Uploads'], ...(manager ? [['people', 'Employees', 'People']] : [])];
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl">Storage</h1>
@@ -395,6 +404,6 @@ export default function Storage() {
           : <Browser key={`${tab}:${person}`} scope={tab === 'shared' ? 'shared' : 'personal'} userId={person} folderId={folder}
               onFolder={(id) => go({ ...(tab === 'mine' ? {} : { tab }), ...(person ? { user: person } : {}), ...(id ? { folder: id } : {}) })} />}
       </div>
-    </AdminLayout>
+    </>
   );
 }

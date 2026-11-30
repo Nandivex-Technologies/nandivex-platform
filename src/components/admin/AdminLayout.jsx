@@ -5,9 +5,7 @@ import NotificationBell from '../NotificationBell.jsx';
 import { homeFor, isManager, useSession } from '../../lib/session.jsx';
 import './shell.css';
 
-/* Fixed sidebar that collapses to icons, a slim top bar with the toggle and breadcrumbs, and the
-   account chip with its menu at the bottom of the sidebar. Every page renders its own AdminLayout,
-   so the collapsed choice is kept in localStorage and read again on each mount. */
+/* The workspace keeps the sidebar, top bar, and account menu mounted as pages change. */
 
 const SIDEBAR_KEY = 'nandivex.sidebar';
 

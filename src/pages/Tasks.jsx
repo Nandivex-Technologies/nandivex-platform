@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { ApprovalMeter, StatsTiles, TaskRows, taskStats, useNavToast } from '../components/tasks/PersonTasks.jsx';
 import { isAdminRole } from '../data/roles.js';
@@ -22,7 +22,7 @@ function PersonCard({ person, tasks, you }) {
   return (
     <Link to={`/tasks/for/${person.id}`} className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-card transition hover:border-accent/60 hover:bg-tint/30">
       <div className="flex items-center gap-3.5">
-        <Avatar user={person} path={`/employees/${person.id}/photo`} className={avatarClass} />
+        <Avatar user={person} path={`/employees/${person.id}/photo`} defer className={avatarClass} />
         <div className="min-w-0">
           <p className="truncate font-semibold">{person.name}{you && <span className="ml-1.5 text-xs font-semibold text-accent">(You)</span>}</p>
           <p className="truncate text-xs text-muted">{person.email}</p>
@@ -86,7 +86,7 @@ function PeopleView() {
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
-      {!people && !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+      {!people && !error && <LoadingSkeleton variant="cards" />}
 
       {people && (
         <>
@@ -144,7 +144,7 @@ function MyTasks() {
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
-      {!tasks && !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+      {!tasks && !error && <LoadingSkeleton />}
 
       {tasks && (
         <section className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8">
@@ -204,5 +204,5 @@ function ManagerTasks() {
 export default function Tasks() {
   const { user } = useSession();
   useNavToast();
-  return <AdminLayout>{isManager(user) ? <ManagerTasks /> : <MyTasks />}</AdminLayout>;
+  return isManager(user) ? <ManagerTasks /> : <MyTasks />;
 }

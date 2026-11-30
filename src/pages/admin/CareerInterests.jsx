@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { deleteCareerInterest, getCareerInterests } from '../../lib/careersApi.js';
@@ -44,7 +45,7 @@ export default function CareerInterests() {
         <p className="mt-0.5 text-[13px] text-muted">People who asked to hear when a role or internship opens. Write to them when you open one.</p>
       </div>
       {error && <p role="alert" className="px-6 py-4 text-[13px] text-red-600 sm:px-8">{error}</p>}
-      {!list && !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+      {!list && !error && <LoadingSkeleton />}
       {list && list.length === 0 && (
         <div className="p-10 text-center">
           <p className="font-display text-lg font-bold">No one yet</p>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useParams } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { StatsTiles, TaskRows, taskStats, useNavToast } from '../components/tasks/PersonTasks.jsx';
 import { isAdminRole } from '../data/roles.js';
@@ -39,10 +39,10 @@ export default function TaskPerson() {
   const shown = filter === 'all' ? tasks || [] : (tasks || []).filter((t) => statusOf(t) === filter);
 
   return (
-    <AdminLayout>
+    <>
       <div className="space-y-6">
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
-        {!person && !error && <p className="p-8 text-center text-sm text-muted">Loading…</p>}
+        {!person && !error && <LoadingSkeleton variant="detail" count={2} />}
 
         {person && tasks && (
           <>
@@ -84,6 +84,6 @@ export default function TaskPerson() {
           </>
         )}
       </div>
-    </AdminLayout>
+    </>
   );
 }

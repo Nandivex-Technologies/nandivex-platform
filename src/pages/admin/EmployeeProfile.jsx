@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import AdminLayout from '../../components/admin/AdminLayout.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import Avatar from '../../components/Avatar.jsx';
+import EmployeeIdField from '../../components/EmployeeIdField.jsx';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
 import { getEmployeeProfile, removeEmployee, resetPassword, revealSecret, updateEmployee } from '../../lib/employeesApi.js';
 import { TasksCard } from '../../components/tasks/PersonTasks.jsx';
@@ -122,7 +123,8 @@ function AccountCard({ id, p, onSaved }) {
           <RoleSelect id="acc-role" value={v.role} onChange={set('role')} invalid={!!errors.role} />
           {errors.role && <p className="mt-1.5 text-[13px] text-red-500">{errors.role}</p>}
         </div>
-        <div className="flex items-center gap-4 sm:justify-end sm:self-end">
+        <EmployeeIdField value={p.employeeId} />
+        <div className="flex items-center gap-4 sm:col-span-2 sm:justify-end">
           {dirty && !busy && (
             <button type="button" onClick={() => { setV({ name: p.fullName, email: p.email, role: p.role }); setErrors({}); }} className="text-[13px] font-semibold leading-none text-muted transition hover:text-accent">Discard</button>
           )}
@@ -146,11 +148,15 @@ export default function EmployeeProfile() {
   const toast = useToast();
 
   useEffect(() => {
+    let active = true;
     setP(null);
     setError('');
-    getEmployeeProfile(id).then(setP).catch((err) => setError(err.message));
+    getEmployeeProfile(id)
+      .then((profile) => { if (active) setP({ ...profile, employeeId: profile.employeeId ?? id }); })
+      .catch((err) => { if (active) setError(err.message); });
     setTasks(null);
     listTasks().then((all) => setTasks(all.filter((t) => t.assignee.id === id))).catch(() => setTasks([]));
+    return () => { active = false; };
   }, [id]);
 
   const closeRemove = useCallback(() => setRemoving(false), []);
@@ -183,8 +189,9 @@ export default function EmployeeProfile() {
   const permanent = p ? addressText(p.permanentAddress) : '';
 
   return (
-    <AdminLayout>
+    <>
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
+      {!p && !error && <LoadingSkeleton variant="detail" count={2} />}
 
       {p && (
         <div className="space-y-6">
@@ -195,7 +202,7 @@ export default function EmployeeProfile() {
             />
             <div className="min-w-0">
               <h1 className="truncate text-2xl sm:text-3xl">{p.fullName}</h1>
-              <p className="mt-1 truncate text-sm text-muted">{p.email}</p>
+              <p className="mt-1 select-all font-mono text-sm text-muted [overflow-wrap:anywhere]">{p.employeeId}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark">{p.role}</span>
                 <span className="text-xs text-muted">Member since {fmtDate(p.createdAt)}</span>
@@ -263,6 +270,6 @@ export default function EmployeeProfile() {
         </Dialog>
       )}
 
-    </AdminLayout>
+    </>
   );
 }

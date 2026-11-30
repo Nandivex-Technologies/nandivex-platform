@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
 import Dialog from '../admin/Dialog.jsx';
+import { Skeleton } from '../LoadingSkeleton.jsx';
+
+function PreviewSkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading preview…</span>
+      <div aria-hidden="true" className="animate-pulse motion-reduce:animate-none"><Skeleton className="h-[min(40dvh,24rem)] w-full" /></div>
+    </div>
+  );
+}
 
 const supportsTextPreview = (type) => type === 'text/plain' || type === 'text/csv' || type === 'application/zip' ||
   type.startsWith('application/vnd.openxmlformats-officedocument.');
@@ -37,7 +47,7 @@ function AttachmentPreview({ file, name, type }) {
   }, [file, type]);
 
   const unavailable = <p className="text-sm text-muted">Preview is unavailable for this file.</p>;
-  if (preview?.file !== file) return <p role="status" className="text-[13px] text-muted">Preparing preview…</p>;
+  if (preview?.file !== file) return <PreviewSkeleton />;
   if (failed === preview) return unavailable;
   if (preview.text) {
     const label = type === 'application/zip' ? 'Archive contents' : 'Content preview';
@@ -52,7 +62,7 @@ function AttachmentPreview({ file, name, type }) {
   const { url } = preview;
   if (!url) return unavailable;
   const onError = () => setFailed(preview);
-  if (type.startsWith('image/')) return <img src={url} alt={name} onError={onError} className="mx-auto max-h-[65dvh] rounded-xl border border-line object-contain" />;
+  if (type.startsWith('image/')) return <img src={url} alt={name} decoding="async" onError={onError} className="mx-auto max-h-[65dvh] rounded-xl border border-line object-contain" />;
   if (type.startsWith('audio/')) return <audio src={url} aria-label={name} onError={onError} controls preload="metadata" className="w-full" />;
   if (type.startsWith('video/')) return <video src={url} aria-label={name} onError={onError} controls preload="metadata" className="max-h-[65dvh] w-full rounded-xl bg-night" />;
   return navigator.pdfViewerEnabled === false ? unavailable : (
@@ -84,7 +94,7 @@ export default function AttachmentPreviewDialog({ file, name, type, description,
       )}
       {file ? <AttachmentPreview file={file} name={name} type={type} /> : error
         ? <p role="alert" className="text-sm text-red-600">{error}</p>
-        : <p role="status" className="text-sm text-muted">Loading preview…</p>}
+        : <PreviewSkeleton />}
     </Dialog>
   );
 }

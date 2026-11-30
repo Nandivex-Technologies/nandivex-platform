@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useBlocker } from 'react-router-dom';
-import AdminLayout from '../components/admin/AdminLayout.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Checkbox from '../components/Checkbox.jsx';
 import DatePicker from '../components/DatePicker.jsx';
+import EmployeeIdField from '../components/EmployeeIdField.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import ProfileProgress, { checklist } from '../components/ProfileProgress.jsx';
 import Select from '../components/Select.jsx';
 import { COUNTRIES, INDIAN_STATES, lookupPincode } from '../lib/places.js';
@@ -302,9 +303,10 @@ export default function Profile() {
   }
 
   const memberSince = meta ? new Date(meta.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const employeeId = saved?.employeeId ?? user?.id;
 
   return (
-    <AdminLayout>
+    <>
       {/* Save, Discard and the saved note live in the top bar, so they are always in reach on a long page. */}
       {form && actionsSlot && createPortal(
         <>
@@ -315,6 +317,7 @@ export default function Profile() {
       )}
 
       {loadError && <p role="alert" className="mt-6 rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{loadError}</p>}
+      {(!form || !meta) && !loadError && <LoadingSkeleton variant="form" count={4} />}
 
       {form && meta && (
         <div className="space-y-6">
@@ -326,7 +329,7 @@ export default function Profile() {
             <Avatar user={user} className="grid h-24 w-24 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display text-3xl font-bold text-white" />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-xl">{user?.name}</h2>
-              <p className="mt-1 truncate text-sm text-muted">{meta.email}</p>
+              <p className="mt-1 select-all font-mono text-sm text-muted [overflow-wrap:anywhere]">{employeeId}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark">{meta.role}</span>
                 <span className="text-xs text-muted">Member since {memberSince}</span>
@@ -352,6 +355,7 @@ export default function Profile() {
             <Card title="Personal" error={errors['card.personal']}>
               <Field id="pf-name" label="Full name"><input id="pf-name" readOnly value={user?.name || ''} className="field bg-soft/60" /></Field>
               <Field id="pf-email" label="Email"><input id="pf-email" readOnly value={meta.email} className="field bg-soft/60" /></Field>
+              <EmployeeIdField value={employeeId} />
               <Field id="pf-dob" label="Date of birth" error={errors.dateOfBirth}>
                 <DatePicker id="pf-dob" showToday={false} value={form.dateOfBirth} max={todayYmd()} placeholder="Select date" invalid={!!errors.dateOfBirth} onChange={setValue('dateOfBirth')} />
               </Field>
@@ -420,6 +424,6 @@ export default function Profile() {
           </div>
         </Dialog>
       )}
-    </AdminLayout>
+    </>
   );
 }
