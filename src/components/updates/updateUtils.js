@@ -22,12 +22,11 @@ export const STATUS = {
 };
 export const STATUS_OPTIONS = Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }));
 
-/** The date range of a report filter, ending today. Weeks start on Monday. */
+/** The date range of a report filter, ending today. */
 export function rangeOf(key) {
   const today = new Date();
   const to = ymd(today);
   if (key === 'today') return { from: to, to };
-  if (key === 'week') return { from: shift(-((today.getDay() + 6) % 7), today), to };
   if (key === '30d') return { from: shift(-29), to };
   return { from: shift(-6), to };
 }

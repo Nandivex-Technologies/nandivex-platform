@@ -30,3 +30,4 @@
 [2026-11-30 09:48:16 IST] [Claude] Resolved merge conflicts with main on PR 65, CI green, merged PR 65.
 [2026-11-30 09:51:44 IST] [Claude] Show NVX employee ID in the admin employee list and search via shared formatEmployeeId helper.
 [2026-11-30 09:56:48 IST] [Claude] Notify managers when a file is added to or replaced in Shared storage (new shared_file_added/replaced events, bell icon).
+[2026-11-30 09:58:53 IST] [Claude] Removed the 'This week' period option from the Updates page; default is now Last 7 days.
