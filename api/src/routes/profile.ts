@@ -26,7 +26,7 @@ function addressFrom(json: unknown): Address {
 /** What the web app gets. The full PAN and account number are never sent back, only the last four characters. */
 export function profileDto(user: User, p: Profile | null) {
   return {
-    employeeId: user.id,
+    employeeId: `NVX-${String(user.employeeNo).padStart(4, '0')}`,
     fullName: user.name,
     email: user.email,
     role: user.role,

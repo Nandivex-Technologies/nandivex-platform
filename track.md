@@ -24,3 +24,6 @@
 [2026-11-29 21:49:19 IST] [Claude] Turned the report submission window off by default and renamed Missed to No report in the Reports summary.
 [2026-11-29 21:52:08 IST] [Claude] PR #61 merged and deployed: submission window off by default, No report wording.
 [2026-11-29 22:00:06 IST] [Claude] Added manager-only notification settings (per-event on/off for admins and employees) with NotificationSettings table, notify() filtering, and Settings page section.
+[2026-11-29 22:03:11 IST] [Claude] Merged PR #62 (notification settings) to main.
+[2026-11-29 22:13:03 IST] [Claude] Merged PR #63 (task filter tabs modernized, mobile wrapping fixed) to main.
+[2026-11-30 09:41:41 IST] [Claude] Replaced UUID employee ID with sequential NVX-0001 style ID (employeeNo column + migration, profile API, Profile/EmployeeProfile fallbacks).

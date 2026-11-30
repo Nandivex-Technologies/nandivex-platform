@@ -152,7 +152,7 @@ export default function EmployeeProfile() {
     setP(null);
     setError('');
     getEmployeeProfile(id)
-      .then((profile) => { if (active) setP({ ...profile, employeeId: profile.employeeId ?? id }); })
+      .then((profile) => { if (active) setP({ ...profile, employeeId: profile.employeeId ?? '' }); })
       .catch((err) => { if (active) setError(err.message); });
     setTasks(null);
     listTasks().then((all) => setTasks(all.filter((t) => t.assignee.id === id))).catch(() => setTasks([]));
