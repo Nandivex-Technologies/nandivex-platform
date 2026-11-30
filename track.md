@@ -33,3 +33,5 @@
 [2026-11-30 09:58:53 IST] [Claude] Removed the 'This week' period option from the Updates page; default is now Last 7 days.
 [2026-11-30 10:04:02 IST] [Claude] Added a real progress bar to multi-file storage uploads (XHR upload progress, overall percent across files).
 [2026-11-30 10:06:26 IST] [Claude] Storage folder icons now show a peek of the newest image/file inside (like Windows); browse API returns folder peek.
+[2026-11-30 10:08:37 IST] [Claude] Storage tabs reordered: Shared first and default, My storage second.
+[2026-11-30 10:11:04 IST] [Claude] Made storage folder peek more visible: higher paper, file-type label and lines for non-image files.
