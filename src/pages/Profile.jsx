@@ -303,7 +303,7 @@ export default function Profile() {
   }
 
   const memberSince = meta ? new Date(meta.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const employeeId = saved?.employeeId ?? user?.id;
+  const employeeId = saved?.employeeId ?? '';
 
   return (
     <>

@@ -24,6 +24,8 @@ model Role {
 
 model User {
   id                 String               @id @default(uuid())
+  // Friendly number behind the Employee ID (NVX-0001).
+  employeeNo         Int                  @unique @default(autoincrement())
   pushSubscriptions  PushSubscription[]
   name               String
   // Stored lower-case. Everyone has their own address.
