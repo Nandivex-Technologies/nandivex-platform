@@ -27,9 +27,13 @@ export function setSession(res: Response, userId: string) {
 
 export const clearSession = (res: Response) => res.clearCookie(COOKIE, { path: '/' });
 
+/** Friendly employee ID shown in the app, e.g. NVX-0001. */
+export const formatEmployeeId = (u: Pick<User, 'employeeNo'>) => `NVX-${String(u.employeeNo).padStart(4, '0')}`;
+
 /** Public shape of a user. Never includes the password hash. */
 export const toDto = (u: User) => ({
   id: u.id,
+  employeeId: formatEmployeeId(u),
   name: u.name,
   email: u.email,
   role: u.role,

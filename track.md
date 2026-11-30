@@ -27,3 +27,5 @@
 [2026-11-29 22:03:11 IST] [Claude] Merged PR #62 (notification settings) to main.
 [2026-11-29 22:13:03 IST] [Claude] Merged PR #63 (task filter tabs modernized, mobile wrapping fixed) to main.
 [2026-11-30 09:41:41 IST] [Claude] Replaced UUID employee ID with sequential NVX-0001 style ID (employeeNo column + migration, profile API, Profile/EmployeeProfile fallbacks).
+[2026-11-30 09:48:16 IST] [Claude] Resolved merge conflicts with main on PR 65, CI green, merged PR 65.
+[2026-11-30 09:51:44 IST] [Claude] Show NVX employee ID in the admin employee list and search via shared formatEmployeeId helper.
