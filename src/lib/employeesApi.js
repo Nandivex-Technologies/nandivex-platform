@@ -25,10 +25,10 @@ export async function listLogins(id) {
   return logins;
 }
 
-/** Everyone's latest sign-ins (up to 200), newest first: [{ id, success, ip, userAgent, at, user }]. */
-export async function listAllLogins() {
-  const { logins } = await api('/employees/logins?limit=200');
-  return logins;
+/** Every employee with sign-in totals: [{ id, name, email, role, lastLoginAt, signIns, failed, lastFailedAt }]. */
+export async function listLoginSummary() {
+  const { employees } = await api('/employees/logins/summary');
+  return employees;
 }
 
 /** Every role used so far, for the role dropdown. */

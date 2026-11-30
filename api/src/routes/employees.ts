@@ -31,6 +31,25 @@ employeesRouter.get('/logins', async (req, res) => {
   res.json({ logins: events.map((e) => ({ ...loginDto(e), user: byId.get(e.userId) ?? null })) });
 });
 
+// Every employee with their sign-in totals, most recently signed in first. People who never signed in come last.
+employeesRouter.get('/logins/summary', async (_req, res) => {
+  const [users, groups] = await Promise.all([
+    prisma.user.findMany({ select: { id: true, name: true, email: true, role: true, lastLoginAt: true } }),
+    prisma.loginEvent.groupBy({ by: ['userId', 'success'], _count: { _all: true }, _max: { createdAt: true } }),
+  ]);
+  const stats = new Map<string, { signIns: number; failed: number; lastFailedAt: string | null }>();
+  for (const g of groups) {
+    const s = stats.get(g.userId) ?? { signIns: 0, failed: 0, lastFailedAt: null };
+    if (g.success) s.signIns = g._count._all;
+    else { s.failed = g._count._all; s.lastFailedAt = g._max.createdAt?.toISOString() ?? null; }
+    stats.set(g.userId, s);
+  }
+  const employees = users
+    .map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, lastLoginAt: u.lastLoginAt?.toISOString() ?? null, ...(stats.get(u.id) ?? { signIns: 0, failed: 0, lastFailedAt: null }) }))
+    .sort((a, b) => (b.lastLoginAt ?? '').localeCompare(a.lastLoginAt ?? '') || a.name.localeCompare(b.name));
+  res.json({ employees });
+});
+
 // One person's sign-in history, newest first.
 employeesRouter.get('/:id/logins', async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);

@@ -37,3 +37,5 @@
 [2026-11-30 10:11:04 IST] [Claude] Made storage folder peek more visible: higher paper, file-type label and lines for non-image files.
 [2026-11-30 12:49:01 IST] [Claude] Added login history: LoginEvent table + migration, records success/failed sign-ins (IP, device) in /auth/login, manager APIs GET /employees/logins and /employees/:id/logins, and a Login history card on the admin employee profile.
 [2026-11-30 13:02:48 IST] [Claude] Added separate Login history page (/admin/logins) with sidebar link, filters and search; shared login helpers moved to src/lib/loginUtils.js.
+[2026-11-30 13:12:44 IST] [Claude] Opened PR #71 for login history; CI passed and it was squash-merged to main.
+[2026-11-30 13:16:36 IST] [Claude] Login history page now grouped by employee: per-person last sign-in, sign-in and failed counts, expandable list of each person's sign-ins; added GET /employees/logins/summary.
