@@ -16,7 +16,7 @@ const UpdateForm = lazy(() => import('../components/updates/UpdateForm.jsx'));
    team report, who has not posted, and review each update. */
 
 const avatar = 'grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display text-[11px] font-bold text-white';
-const RANGES = [['today', 'Today'], ['week', 'This week', 'Week'], ['7d', 'Last 7 days', '7 days'], ['30d', 'Last 30 days', '30 days']];
+const RANGES = [['today', 'Today'], ['7d', 'Last 7 days', '7 days'], ['30d', 'Last 30 days', '30 days']];
 const FILTERS = [['all', 'All'], ['blocked', 'Blocked'], ['pending', 'Not reviewed']];
 
 const PlusIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
@@ -185,7 +185,7 @@ export default function Updates() {
   const manager = isManager(user);
   const [tabPick, setTab] = useState(manager ? 'team' : 'mine');
   const [view, setView] = useState('updates');
-  const [range, setRange] = useState('week');
+  const [range, setRange] = useState('7d');
   const [person, setPerson] = useState('');
   const [filter, setFilter] = useState('all');
   const [team, setTeam] = useState(null);
