@@ -17,7 +17,11 @@ const TASK = <><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="M8.5
 const NOTE = <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 9h8M8 13h8M8 17h4" /></>;
 const MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6 8.5-6" /></>;
 
+const FILE = <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></>;
+
 export const ICONS = {
+  shared_file_added: FILE,
+  shared_file_replaced: FILE,
   employee_added: <>{PERSON}<path d="M18 8v6M15 11h6" /></>,
   first_signin: <>{PERSON}<path d="M15 16l2 2 4-4" /></>,
   employee_removed: <>{PERSON}<path d="M15 11h6" /></>,

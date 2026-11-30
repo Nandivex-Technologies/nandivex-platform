@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireAuth } from '../auth';
 import { deleteBlobs, getBlob, newKey, putBlob } from '../blobStore';
 import { prisma } from '../db';
+import { notifyManagers } from '../notify';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { isManagerRole } from '../roles';
 import { PERSONAL_QUOTA_BYTES, SHARED_QUOTA_BYTES, canAdd, canChange, canView } from '../storageAccess';
@@ -258,6 +259,7 @@ storageRouter.put('/files', rawFile, wrap(async (req, res) => {
   await putBlob(key, body, type);
   try {
     const file = await prisma.storageFile.create({ data: { name: finalName, contentType: type, size: body.length, storageKey: key, scope: place.scope, ownerId: place.ownerId, folderId, uploadedById: me.id } });
+    if (place.scope === 'SHARED') await notifyManagers({ type: 'shared_file_added', title: `${me.name} added a file to Shared storage`, body: file.name, link: `/storage?tab=shared${folderId ? `&folder=${folderId}` : ''}` }, me.id);
     res.status(201).json({ file: { id: file.id, name: file.name, type: file.contentType, size: file.size, createdAt: file.createdAt.toISOString(), uploadedBy: me.name, canChange: true } });
   } catch (err) {
     await deleteBlobs([key]).catch(() => undefined);
@@ -322,6 +324,7 @@ storageRouter.put('/files/:id/content', rawFile, wrap(async (req, res) => {
   await putBlob(key, body, type);
   try {
     const saved = await prisma.storageFile.update({ where: { id: file.id }, data: { storageKey: key, contentType: type, size: body.length } });
+    if (saved.scope === 'SHARED') await notifyManagers({ type: 'shared_file_replaced', title: `${me.name} replaced a file in Shared storage`, body: saved.name, link: `/storage?tab=shared${saved.folderId ? `&folder=${saved.folderId}` : ''}` }, me.id);
     await deleteBlobs([file.storageKey]).catch((err) => console.error('Could not remove old version', err));
     res.json({ file: { id: saved.id, name: saved.name, size: saved.size, updatedAt: saved.updatedAt.toISOString() } });
   } catch (err) {
