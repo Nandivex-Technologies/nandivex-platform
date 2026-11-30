@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import type { Profile, User } from '@prisma/client';
 import { z } from 'zod';
-import { requireAuth, toDto } from '../auth';
+import { formatEmployeeId, requireAuth, toDto } from '../auth';
 import { encryptField, last4 } from '../crypto';
 import { prisma } from '../db';
 
@@ -26,7 +26,7 @@ function addressFrom(json: unknown): Address {
 /** What the web app gets. The full PAN and account number are never sent back, only the last four characters. */
 export function profileDto(user: User, p: Profile | null) {
   return {
-    employeeId: `NVX-${String(user.employeeNo).padStart(4, '0')}`,
+    employeeId: formatEmployeeId(user),
     fullName: user.name,
     email: user.email,
     role: user.role,

@@ -78,7 +78,7 @@ export default function Employees() {
     const q = query.trim().toLowerCase();
     return (people || []).filter((p) =>
       (roleFilter === 'all' || p.role === roleFilter) &&
-      (!q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)))
+      (!q || p.name.toLowerCase().includes(q) || (p.employeeId ?? '').toLowerCase().includes(q)))
       // Founder and Co-Founder first, then everyone else A to Z by name.
       .sort((a, b) => Number(isLeadership(b.role)) - Number(isLeadership(a.role)) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [people, query, roleFilter]);
@@ -129,7 +129,7 @@ export default function Employees() {
                 </div>
                 <span className="min-w-0 text-sm text-muted">
                   <span className="mr-2 font-medium lg:hidden">Employee ID</span>
-                  <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{p.id}</span>
+                  <span className="font-mono text-[13px] [overflow-wrap:anywhere]">{p.employeeId}</span>
                 </span>
                 <div className="flex flex-wrap items-center gap-2 lg:contents">
                   <span><RoleBadge role={p.role} /></span>
