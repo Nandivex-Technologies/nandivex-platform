@@ -18,6 +18,26 @@ employeesRouter.get('/', async (_req, res) => {
   res.json({ employees: users.map(toDto) });
 });
 
+const loginDto = (e: { id: string; success: boolean; ip: string | null; userAgent: string | null; createdAt: Date }) => ({
+  id: e.id, success: e.success, ip: e.ip, userAgent: e.userAgent, at: e.createdAt.toISOString(),
+});
+
+// Everyone's recent sign-ins, newest first. Optional ?limit= (max 200).
+employeesRouter.get('/logins', async (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
+  const events = await prisma.loginEvent.findMany({ orderBy: { createdAt: 'desc' }, take: limit });
+  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(events.map((e) => e.userId))] } }, select: { id: true, name: true, email: true, role: true } });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  res.json({ logins: events.map((e) => ({ ...loginDto(e), user: byId.get(e.userId) ?? null })) });
+});
+
+// One person's sign-in history, newest first.
+employeesRouter.get('/:id/logins', async (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+  const events = await prisma.loginEvent.findMany({ where: { userId: req.params.id }, orderBy: { createdAt: 'desc' }, take: limit });
+  res.json({ logins: events.map(loginDto) });
+});
+
 const createBody = z.object({
   name: z.string().trim().min(2, 'Enter the full name.').max(100),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),

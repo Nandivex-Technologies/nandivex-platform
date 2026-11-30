@@ -19,6 +19,18 @@ export function removeEmployee(id) {
   return api(`/employees/${id}`, { method: 'DELETE' });
 }
 
+/** One person's sign-in history, newest first: [{ id, success, ip, userAgent, at }]. */
+export async function listLogins(id) {
+  const { logins } = await api(`/employees/${id}/logins`);
+  return logins;
+}
+
+/** Everyone's latest sign-ins (up to 200), newest first: [{ id, success, ip, userAgent, at, user }]. */
+export async function listAllLogins() {
+  const { logins } = await api('/employees/logins?limit=200');
+  return logins;
+}
+
 /** Every role used so far, for the role dropdown. */
 export async function listRoles() {
   const { roles } = await api('/roles');
