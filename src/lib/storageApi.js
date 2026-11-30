@@ -29,11 +29,11 @@ export async function createFolder({ name, scope, parentId }) {
 export const renameFolder = (id, name) => api(`/storage/folders/${id}`, { method: 'PATCH', body: { name } });
 export const deleteFolder = (id) => api(`/storage/folders/${id}`, { method: 'DELETE' });
 
-export async function uploadStorageFile(file, { scope, folderId }) {
+export async function uploadStorageFile(file, { scope, folderId, onProgress }) {
   const query = new URLSearchParams({ name: file.name });
   if (folderId) query.set('folderId', folderId);
   else query.set('scope', scope);
-  const { file: saved } = await apiUpload(`/storage/files?${query}`, new Blob([file], { type: file.type }));
+  const { file: saved } = await apiUpload(`/storage/files?${query}`, new Blob([file], { type: file.type }), onProgress);
   return saved;
 }
 

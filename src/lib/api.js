@@ -40,8 +40,9 @@ export async function apiBlob(path, { cache } = {}) {
   return res.blob();
 }
 
-/** Sends a file as the raw request body (the profile picture). */
-export async function apiUpload(path, blob) {
+/** Sends a file as the raw request body (profile picture, storage). onProgress, when given, gets 0 to 1 while it uploads. */
+export async function apiUpload(path, blob, onProgress) {
+  if (onProgress) return xhrUpload(path, blob, onProgress);
   let res;
   try {
     res = await fetch(`${BASE}${path}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': blob.type }, body: blob });
@@ -51,4 +52,21 @@ export async function apiUpload(path, blob) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data.error || 'Could not upload the picture.', res.status);
   return data;
+}
+
+function xhrUpload(path, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', `${BASE}${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Content-Type', blob.type);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onerror = () => reject(new ApiError('Cannot reach the server. Check your connection and try again.', 0));
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* no body */ }
+      if (xhr.status >= 200 && xhr.status < 300) { onProgress(1); resolve(data); } else reject(new ApiError(data.error || 'Could not upload the file.', xhr.status));
+    };
+    xhr.send(blob);
+  });
 }

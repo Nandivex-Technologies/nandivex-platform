@@ -71,14 +71,34 @@ function ConfirmDelete({ item, onConfirm, onClose }) {
 
 /* Like a file explorer: a big icon with the name under it. Folders look like folders, images show a preview,
    other files show a page with its type. The rename and delete buttons sit inside the tile. */
-const FolderArt = () => (
-  <svg viewBox="0 0 96 80" className="h-full w-full" aria-hidden="true">
+const FolderBack = () => (
+  <svg viewBox="0 0 96 80" className="absolute inset-0 h-full w-full" aria-hidden="true">
     <path d="M6 14a6 6 0 0 1 6-6h22l8 9h42a6 6 0 0 1 6 6v8H6z" className="fill-accent-dark" />
-    <rect x="30" y="20" width="36" height="32" rx="2" className="fill-tint" transform="rotate(-4 48 36)" />
-    <path d="M6 28a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v40a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" className="fill-accent" />
-    <path d="M6 28a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v6H6z" fill="#fff" fillOpacity="0.22" />
+    <path d="M6 24a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v44a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" className="fill-accent-dark" />
   </svg>
 );
+const FolderFront = () => (
+  <svg viewBox="0 0 96 80" className="absolute inset-0 h-full w-full" aria-hidden="true">
+    <path d="M6 34a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" className="fill-accent" />
+    <path d="M6 34a6 6 0 0 1 6-6h72a6 6 0 0 1 6 6v5H6z" fill="#fff" fillOpacity="0.22" />
+  </svg>
+);
+
+/* A folder that shows what is inside: the newest image (or file) peeks out of the top, like Windows. Empty folders show nothing. */
+function FolderArt({ peek }) {
+  const isImage = !!peek && /^image\/(png|jpe?g|gif|webp|avif|bmp)/.test(peek.type || '');
+  return (
+    <span className="relative block h-full w-full">
+      <FolderBack />
+      {peek && (
+        <span className="absolute left-[24%] top-[14%] block h-[46%] w-[52%] -rotate-3 overflow-hidden rounded-[3px] bg-white shadow-sm ring-1 ring-black/10">
+          {isImage ? <Thumb item={peek} /> : <span className="grid h-full w-full place-items-center p-0.5"><FileArt name={peek.name} /></span>}
+        </span>
+      )}
+      <FolderFront />
+    </span>
+  );
+}
 
 function FileArt({ name }) {
   const ext = name.includes('.') ? name.split('.').pop().slice(0, 4).toUpperCase() : '';
@@ -119,7 +139,7 @@ function ItemCard({ item, onOpen, onRename, onDelete }) {
   return (
     <div className="group relative rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40 focus-within:border-accent/40 focus-within:bg-tint/40">
       <button type="button" onClick={onOpen} title={item.name} className="flex w-full flex-col items-center gap-2 text-center focus:outline-none">
-        <span className="block h-24 w-24 sm:h-28 sm:w-28">{item.isFolder ? <FolderArt /> : isImage ? <Thumb item={item} /> : <FileArt name={item.name} />}</span>
+        <span className="block h-24 w-24 sm:h-28 sm:w-28">{item.isFolder ? <FolderArt peek={item.peek} /> : isImage ? <Thumb item={item} /> : <FileArt name={item.name} />}</span>
         <span className="block w-full">
           <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug">{item.name}</span>
           {detail && <span className="mt-0.5 block truncate text-[11px] text-muted">{detail}</span>}
@@ -147,7 +167,7 @@ function Browser({ scope, userId, folderId, onFolder }) {
   const [error, setError] = useState('');
   const [dialog, setDialog] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [uploading, setUploading] = useState('');
+  const [uploading, setUploading] = useState(null); // { text, pct }
   const [dragging, setDragging] = useState(false);
   const input = useRef(null);
 
@@ -162,10 +182,12 @@ function Browser({ scope, userId, folderId, onFolder }) {
       const file = list[i];
       if (file.size > MAX_UPLOAD_BYTES) { toast.error(`${file.name} is over 25 MB.`); continue; }
       if (data?.files.some((f) => f.name.toLowerCase() === file.name.toLowerCase())) { toast.error(`${file.name} already exists in this folder.`); continue; }
-      setUploading(`Uploading ${i + 1} of ${list.length}: ${file.name}`);
-      try { await uploadStorageFile(file, { scope, folderId: data?.folder?.id }); } catch (err) { toast.error(`${file.name}: ${err.message}`); }
+      const text = `Uploading ${i + 1} of ${list.length}: ${file.name}`;
+      setUploading({ text, pct: Math.round((i / list.length) * 100) });
+      const onProgress = (f) => setUploading({ text, pct: Math.round(((i + f) / list.length) * 100) });
+      try { await uploadStorageFile(file, { scope, folderId: data?.folder?.id, onProgress }); } catch (err) { toast.error(`${file.name}: ${err.message}`); }
     }
-    setUploading('');
+    setUploading(null);
     load();
   }
 
@@ -224,7 +246,14 @@ function Browser({ scope, userId, folderId, onFolder }) {
           <p className={`mt-1 text-xs ${pct >= 90 ? 'font-semibold text-red-600' : pct >= 70 ? 'font-semibold text-amber-700' : 'text-muted'}`}>{formatBytes(data.usage.bytes)} of {formatBytes(data.usage.quota)} used</p>
         </div>
       )}
-      {uploading && <p role="status" className="text-[13px] font-semibold text-accent-dark">{uploading}</p>}
+      {uploading && (
+        <div role="status" className="space-y-1.5">
+          <p className="text-[13px] font-semibold text-accent-dark">{uploading.text}</p>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploading.pct} className="h-2 overflow-hidden rounded-full bg-soft">
+            <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${uploading.pct}%` }} />
+          </div>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className={`rounded-3xl border border-dashed p-12 text-center ${dragging ? 'border-accent bg-tint/40' : 'border-line bg-surface'}`}>
