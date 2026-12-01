@@ -76,3 +76,8 @@
 [2026-12-01 18:48:47 IST] [Claude] Revoke now keeps the plan end date; added Unrevoke (API route, admin card button) and rules block claiming a revoked code.
 [2026-12-01 18:52:26 IST] [Claude] Revoked code cards now show red; revoked cards show Removed for the phone.
 [2026-12-01 20:05:09 IST] [Claude] Committed Nandi activation codes and purchase API (price endpoint, orders, migrations) and opened a PR for deploy.
+[2026-12-01 20:07:57 IST] [Claude] Merged platform PR 73 and deployed the API to production; /public/nandi/price is live.
+[2026-12-01 20:10:25 IST] [Claude] Set Razorpay live keys and webhook secret in the production server .env and restarted the API; Nandi price endpoint now reports open.
+[2026-12-01 20:15:46 IST] [Claude] Set NANDI_FIREBASE_SERVICE_ACCOUNT in the production server .env and restarted the API so the Nandi codes page can connect.
+[2026-12-01 20:17:36 IST] [Claude] Deleted the 3 test activation codes (and the test phone device record) from the Nandi Firebase project.
+[2026-12-01 20:23:56 IST] [Claude] Added a single Payments page and GET /payments (paid vs not paid, with product column; Nandi first) to the platform; NandiRank left separate.

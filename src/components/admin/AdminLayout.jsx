@@ -66,6 +66,14 @@ function KeyIcon() {
     </svg>
   );
 }
+function WalletIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18M16 14.5h2" />
+    </svg>
+  );
+}
 function UserIcon({ size = 18 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}>
@@ -136,6 +144,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/admin/careers'), trail: [{ label: 'Website' }, { label: 'Careers' }] },
   { match: (p) => p.startsWith('/admin/logins'), trail: [{ label: 'People' }, { label: 'Login history' }] },
   { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Website' }, { label: 'Contact' }] },
+  { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Products' }, { label: 'Payments' }] },
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Products' }, { label: 'Nandi' }] },
   { match: (p) => p.startsWith('/admin'), trail: [{ label: 'Employees' }] },
   { match: (p) => p === '/tasks/new', trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Assign task' }] },
@@ -161,6 +170,7 @@ export default function AdminLayout({ children }) {
   const contactActive = pathname.startsWith('/admin/contact');
   const loginsActive = pathname.startsWith('/admin/logins');
   const nandiActive = pathname.startsWith('/admin/nandi');
+  const paymentsActive = pathname.startsWith('/admin/payments');
   const websiteActive = careersActive || contactActive || nandiActive;
 
   const manager = isManager(user);
@@ -189,7 +199,7 @@ export default function AdminLayout({ children }) {
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
-      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }] },
+      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
       { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];
