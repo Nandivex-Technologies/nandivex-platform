@@ -81,3 +81,5 @@
 [2026-12-01 20:15:46 IST] [Claude] Set NANDI_FIREBASE_SERVICE_ACCOUNT in the production server .env and restarted the API so the Nandi codes page can connect.
 [2026-12-01 20:17:36 IST] [Claude] Deleted the 3 test activation codes (and the test phone device record) from the Nandi Firebase project.
 [2026-12-01 20:23:56 IST] [Claude] Added a single Payments page and GET /payments (paid vs not paid, with product column; Nandi first) to the platform; NandiRank left separate.
+[2026-12-01 20:26:46 IST] [Claude] Merged platform PR 74 (Payments page and GET /payments) and deployed API and web to production.
+[2026-12-01 22:33:57 +05:30] [Claude] Fixed platform security alerts on branch fix/security-alerts: upgraded nodemailer, zod, firebase-admin, vite, react-router-dom; added global rate limit, Origin check, rawBody helper, unbiased password generator, CI permissions.

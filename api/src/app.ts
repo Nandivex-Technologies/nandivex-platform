@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { config } from './config';
 import { prisma } from './db';
@@ -24,12 +25,30 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(helmet());
+  // Broad per-IP ceiling on every route. Sensitive routes (login, password reset, forms) have tighter limits of their own.
+  app.use(rateLimit({
+    windowMs: 60_000,
+    limit: 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.path === '/health',
+    message: { error: 'Too many requests. Please wait a moment and try again.' },
+  }));
   // Public, read-only data for the marketing website (nandivex.com), open to any origin and without cookies.
   app.use('/public/careers', cors({ origin: '*', methods: ['GET', 'POST'] }), publicCareersRouter);
   app.use('/public/contact', cors({ origin: '*', methods: ['POST'] }), publicContactRouter);
   app.use('/public/nandi', cors({ origin: '*', methods: ['GET', 'POST'] }), publicNandiRouter);
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
-  app.use(cors({ origin: config.WEB_URL.replace(/\/$/, ''), credentials: true }));
+  const webOrigin = new URL(config.WEB_URL).origin;
+  app.use(cors({ origin: webOrigin, credentials: true }));
+  // Cookie-authenticated routes: a state-changing request from any other site is refused (CSRF defence in depth,
+  // on top of SameSite=Lax cookies and the CORS allow-list).
+  app.use((req, res, next) => {
+    const safe = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
+    const origin = req.headers.origin;
+    if (!safe && origin && origin !== webOrigin) return res.status(403).json({ error: 'Request blocked.' });
+    next();
+  });
   // A material edit can carry descriptions and legacy text for up to 20 items.
   app.patch('/tasks/:id', express.json({ limit: '300kb' }));
   app.use(express.json({ limit: '50kb' }));

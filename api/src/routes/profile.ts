@@ -3,6 +3,7 @@ import type { Profile, User } from '@prisma/client';
 import { z } from 'zod';
 import { formatEmployeeId, requireAuth, toDto } from '../auth';
 import { encryptField, last4 } from '../crypto';
+import { rawBody } from '../rawBody';
 import { prisma } from '../db';
 
 export const profileRouter = Router();
@@ -207,8 +208,8 @@ function imageType(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | nul
 }
 
 profileRouter.put('/photo', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: MAX_PHOTO_BYTES }), async (req, res) => {
-  const body = req.body as Buffer;
-  if (!Buffer.isBuffer(body) || body.length === 0) return res.status(400).json({ error: 'Choose a JPG, PNG or WebP picture.' });
+  const body = rawBody(req);
+  if (!body) return res.status(400).json({ error: 'Choose a JPG, PNG or WebP picture.' });
   // The first bytes must really be an image, whatever the header says.
   const type = imageType(body);
   if (!type) return res.status(400).json({ error: 'That file is not a JPG, PNG or WebP picture.' });

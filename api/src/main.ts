@@ -5,7 +5,7 @@ import { startTaskScheduler } from './taskScheduler';
 
 const stopTaskScheduler = startTaskScheduler();
 const server = createApp().listen(config.PORT, () => {
-  console.log(`NandiVex API listening on :${config.PORT} (${config.NODE_ENV})`);
+  console.log(`NandiVex API listening on :${config.PORT}`);
 });
 
 const shutdown = () => {
