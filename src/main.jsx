@@ -30,6 +30,7 @@ const Employees = APP_ENABLED ? lazy(() => import('./pages/admin/Employees.jsx')
 const Careers = APP_ENABLED ? lazy(() => import('./pages/admin/Careers.jsx')) : null;
 const LoginHistory = APP_ENABLED ? lazy(() => import('./pages/admin/LoginHistory.jsx')) : null;
 const ContactMessages = APP_ENABLED ? lazy(() => import('./pages/admin/ContactMessages.jsx')) : null;
+const Payments = APP_ENABLED ? lazy(() => import('./pages/admin/Payments.jsx')) : null;
 const NandiCodes = APP_ENABLED ? lazy(() => import('./pages/admin/NandiCodes.jsx')) : null;
 const CareerRole = APP_ENABLED ? lazy(() => import('./pages/admin/CareerRole.jsx')) : null;
 const AddEmployee = APP_ENABLED ? lazy(() => import('./pages/admin/AddEmployee.jsx')) : null;
@@ -65,6 +66,7 @@ const TITLES = [
   ['/admin/contact', 'Contact messages'],
   ['/admin/logins', 'Login history'],
   ['/admin/nandi', 'Nandi'],
+  ['/admin/payments', 'Payments'],
   ['/admin/employees', 'Employees'],
   ['/admin', 'Employees'],
 ];
@@ -110,6 +112,7 @@ function App() {
                 <Route path="/storage" element={<Storage />} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
                 <Route path="/admin/logins" element={<RequireAuth manager><LoginHistory /></RequireAuth>} />
+                <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><NandiCodes /></RequireAuth>} />
                 <Route path="/admin/careers"element={<RequireAuth manager><Careers /></RequireAuth>} />
                 <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />

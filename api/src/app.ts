@@ -9,6 +9,7 @@ import { careersRouter, publicCareersRouter } from './routes/careers';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
 import { nandiCodesRouter } from './routes/nandiCodes';
+import { paymentsRouter } from './routes/payments';
 import { publicNandiRouter, razorpayWebhookRouter } from './routes/nandiPurchase';
 import { notificationsRouter } from './routes/notifications';
 import { notificationSettingsRouter } from './routes/notificationSettings';
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/careers', careersRouter);
   app.use('/contact-messages', contactRouter);
   app.use('/nandi-codes', nandiCodesRouter);
+  app.use('/payments', paymentsRouter);
   app.use('/tasks', tasksRouter);
   app.use('/updates', updatesRouter);
   app.use('/storage', storageRouter);
