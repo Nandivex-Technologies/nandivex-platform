@@ -84,3 +84,5 @@
 [2026-12-01 20:26:46 IST] [Claude] Merged platform PR 74 (Payments page and GET /payments) and deployed API and web to production.
 [2026-12-01 22:33:57 +05:30] [Claude] Fixed platform security alerts on branch fix/security-alerts: upgraded nodemailer, zod, firebase-admin, vite, react-router-dom; added global rate limit, Origin check, rawBody helper, unbiased password generator, CI permissions.
 [2026-12-01 22:36:50 +05:30] [Claude] Removed port from API startup log to clear the last CodeQL clear-text-logging alert on PR 75.
+[2026-12-01 22:39:23 +05:30] [Claude] Merged PR 75 (platform security alert fixes) into main after CI passed.
+[2026-12-01 22:43:22 +05:30] [Claude] Fixed session invalidation on password change and hardened free-trial duplicate check on branch fix/session-and-trial.

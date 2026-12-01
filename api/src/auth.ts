@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { User } from '@prisma/client';
@@ -14,8 +15,11 @@ declare module 'express-serve-static-core' {
   }
 }
 
-export function setSession(res: Response, userId: string) {
-  const token = jwt.sign({ sub: userId }, config.JWT_SECRET, { expiresIn: `${SESSION_HOURS}h` });
+/** Changes whenever the password does, so every session signed before a password change stops working. */
+const passwordVersion = (u: Pick<User, 'passwordHash'>) => createHash('sha256').update(u.passwordHash).digest('hex').slice(0, 16);
+
+export function setSession(res: Response, user: Pick<User, 'id' | 'passwordHash'>) {
+  const token = jwt.sign({ sub: user.id, pwv: passwordVersion(user) }, config.JWT_SECRET, { expiresIn: `${SESSION_HOURS}h` });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -54,9 +58,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   const token = req.cookies?.[COOKIE];
   if (!token) return res.status(401).json({ error: 'Please sign in.' });
   try {
-    const payload = jwt.verify(token, config.JWT_SECRET) as { sub: string };
+    const payload = jwt.verify(token, config.JWT_SECRET) as { sub: string; pwv?: string };
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user) {
+    // A session signed before the last password change is no longer valid.
+    if (!user || payload.pwv !== passwordVersion(user)) {
       clearSession(res);
       return res.status(401).json({ error: 'Please sign in.' });
     }
