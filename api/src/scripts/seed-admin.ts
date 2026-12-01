@@ -25,7 +25,7 @@ async function main() {
       status: 'ACTIVE',
     },
   });
-  console.log(`seed-admin: created admin ${SEED_ADMIN_EMAIL}`);
+  console.log('seed-admin: created the admin user.');
 }
 
 main()

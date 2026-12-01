@@ -4,6 +4,7 @@ import type { Prisma, Task, TaskItem, TaskSubmission, User } from '@prisma/clien
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { requireAuth } from '../auth';
+import { rawBody } from '../rawBody';
 import { prisma } from '../db';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { getLinkPreview } from '../linkPreview';
@@ -300,8 +301,8 @@ tasksRouter.patch('/:id/items/:itemId', mutation(async (req, res) => {
 const rawFile = express.raw({ type: (req) => FILE_TYPES.has(uploadType(req)), limit: MAX_FILE_BYTES });
 
 function uploadData(req: Request, res: Response) {
-  const body = req.body;
-  if (!Buffer.isBuffer(body) || body.length === 0) {
+  const body = rawBody(req);
+  if (!body) {
     res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
     return null;
   }

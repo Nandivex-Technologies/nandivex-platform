@@ -5,15 +5,24 @@ import { createEmployee, listRoles } from '../../lib/employeesApi.js';
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Uniform random integer in [0, max) without modulo bias (rejection sampling). */
+function randomInt(max) {
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf);
+  while (buf[0] >= limit);
+  return buf[0] % max;
+}
+
 /** 14 characters from an unambiguous alphabet, with at least one lowercase, uppercase, digit and symbol. */
 function generatePassword() {
   const sets = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?'];
   const all = sets.join('');
-  const pick = (chars) => chars[crypto.getRandomValues(new Uint32Array(1))[0] % chars.length];
+  const pick = (chars) => chars[randomInt(chars.length)];
   const out = sets.map(pick);
   while (out.length < 14) out.push(pick(all));
   for (let i = out.length - 1; i > 0; i--) {
-    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    const j = randomInt(i + 1);
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out.join('');

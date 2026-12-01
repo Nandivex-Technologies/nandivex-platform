@@ -4,6 +4,7 @@ import type { StorageFile, StorageFolder } from '@prisma/client';
 import { z } from 'zod';
 import { requireAuth } from '../auth';
 import { deleteBlobs, getBlob, newKey, putBlob } from '../blobStore';
+import { rawBody } from '../rawBody';
 import { prisma } from '../db';
 import { notifyManagers } from '../notify';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
@@ -243,8 +244,8 @@ const rawFile = express.raw({ type: (req) => FILE_TYPES.has(uploadType(req)), li
 
 storageRouter.put('/files', rawFile, wrap(async (req, res) => {
   const me = req.user!;
-  const body = req.body;
-  if (!Buffer.isBuffer(body) || body.length === 0) return res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
+  const body = rawBody(req);
+  if (!body) return res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
   const name = nameSchema.safeParse(String(req.query.name ?? '').replace(/[\\/\r\n"]/g, '_'));
   if (!name.success) return res.status(400).json({ error: name.error.issues[0].message });
   const place = await resolvePlace(req, res, req.query);
@@ -314,8 +315,8 @@ storageRouter.get('/files/:id', wrap(async (req, res) => {
 /** Replace a file with a newer version: same name and place, new content. Whoever uploaded it (or may change it) can do this. */
 storageRouter.put('/files/:id/content', rawFile, wrap(async (req, res) => {
   const me = req.user!;
-  const body = req.body;
-  if (!Buffer.isBuffer(body) || body.length === 0) return res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
+  const body = rawBody(req);
+  if (!body) return res.status(400).json({ error: 'Choose a nonempty image, audio, video, PDF, text, Office document or zip file.' });
   const file = await prisma.storageFile.findUnique({ where: { id: String(req.params.id) } });
   const node = file && nodeOf(file);
   if (!file || !node || !canView(me, node)) return res.status(404).json(NOT_FOUND);
