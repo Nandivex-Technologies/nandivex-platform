@@ -41,7 +41,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
     where: { id: user.id },
     data: { status: 'ACTIVE', lastLoginAt: new Date(), lastActiveAt: new Date() },
   });
-  setSession(res, updated.id);
+  setSession(res, updated);
   if (user.status === 'INVITED') {
     await notifyManagers({ type: 'first_signin', title: `${user.name} signed in for the first time`, link: `/admin/employees/${user.id}` }, user.id);
   }
@@ -75,6 +75,8 @@ authRouter.post('/change-password', requireAuth, async (req, res) => {
     where: { id: me.id },
     data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false },
   });
+  // Every other session is now signed out; keep this one.
+  setSession(res, updated);
   await notify([me.id], { type: 'password_changed', title: 'Your password was changed', body: 'If this was not you, tell an admin right away.' });
   return res.json({ user: toDto(updated) });
 });

@@ -6,6 +6,7 @@ import { config } from '../config';
 import { prisma } from '../db';
 import { sendNandiCodeEmail } from '../mail';
 import { nandiDb } from '../nandiFirebase';
+import { emailKey, phoneKey } from '../trialKeys';
 import { CODE, createCode, setValidUntil, showCode } from '../nandiLicence';
 
 /* Buying the Nandi app on nandivex.com. One payment buys one paid period (validDays, set by managers along with the
@@ -159,12 +160,18 @@ publicNandiRouter.post('/verify', limiter, express.json({ limit: '10kb' }), asyn
 // buying later with the same code extends it, so the person keeps one code.
 
 const TRIAL_DAYS = 1;
+
 const trialBody = z.object({
   name: z.string().trim().min(2, 'Enter your name.').max(80, 'That name is too long.'),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(120),
-  phone: z.string().trim().min(6, 'Enter your mobile number.').max(30),
+  phone: z.string().trim().max(30)
+    .regex(/^[+\d\s()-]+$/, 'Enter a valid mobile number.')
+    .refine((p) => { const n = p.replace(/\D/g, '').length; return n >= 10 && n <= 15; }, 'Enter a valid mobile number.'),
   website: z.string().optional(), // honeypot
 });
+
+// Held while checking and reserving a trial, so two requests at the same moment cannot both pass.
+const TRIAL_LOCK = 827_441;
 
 publicNandiRouter.post('/trial', limiter, express.json({ limit: '10kb' }), async (req, res) => {
   const parsed = trialBody.safeParse(req.body);
@@ -175,19 +182,23 @@ publicNandiRouter.post('/trial', limiter, express.json({ limit: '10kb' }), async
   const firestore = nandiDb();
   if (!firestore) return res.status(503).json({ error: 'The free trial is not available right now. Please try again soon.' });
 
-  const digits = phone.replace(/\D/g, '');
-  const taken = await prisma.nandiOrder.findFirst({
-    where: { status: 'trial', OR: [{ email }, { phone: { endsWith: digits.slice(-10) } }] },
-    select: { id: true },
+  const mail = emailKey(email);
+  const number = phoneKey(phone);
+  // Check and reserve in one step: the reservation is the order row itself, filled in once the code exists.
+  const order = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TRIAL_LOCK})`;
+    const trials = await tx.nandiOrder.findMany({ where: { status: 'trial' }, select: { email: true, phone: true } });
+    if (trials.some((t) => emailKey(t.email) === mail || phoneKey(t.phone) === number)) return null;
+    return tx.nandiOrder.create({
+      data: { name, email, phone, razorpayOrderId: `trial_${randomUUID()}`, amountPaise: 0, validDays: TRIAL_DAYS, status: 'trial' },
+    });
   });
-  if (taken) return res.status(409).json({ error: 'A free trial was already used with this email or mobile number. You can buy Nandi to continue.' });
+  if (!order) return res.status(409).json({ error: 'A free trial was already used with this email or mobile number. You can buy Nandi to continue.' });
 
   try {
     const validUntil = new Date(Date.now() + TRIAL_DAYS * DAY);
     const code = await createCode(firestore, `Free trial: ${name} <${email}>`, validUntil, name, { email, phone });
-    await prisma.nandiOrder.create({
-      data: { name, email, phone, razorpayOrderId: `trial_${randomUUID()}`, amountPaise: 0, validDays: TRIAL_DAYS, status: 'trial', code, validUntil },
-    });
+    await prisma.nandiOrder.update({ where: { id: order.id }, data: { code, validUntil } });
     try {
       await sendNandiCodeEmail({ to: email, name, display: showCode(code), downloadUrl: config.NANDI_DOWNLOAD_URL, validUntil, trial: true });
     } catch (err) {
@@ -196,6 +207,7 @@ publicNandiRouter.post('/trial', limiter, express.json({ limit: '10kb' }), async
     res.status(201).json({ ok: true });
   } catch (err) {
     console.error('nandi trial failed', err);
+    await prisma.nandiOrder.deleteMany({ where: { id: order.id, code: null } }).catch(() => undefined); // free the reservation so they can retry
     res.status(500).json({ error: 'Could not start the trial. Please try again.' });
   }
 });
