@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Dialog from '../../components/admin/Dialog.jsx';
+import { useToast } from '../../components/Toast.jsx';
+import { createNandiCodes, getNandiCodes, getNandiSettings, removeNandiCode, revokeNandiCode, saveNandiSettings, unrevokeNandiCode } from '../../lib/nandiCodesApi.js';
+
+const icon = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+const TrashIcon = () => <svg {...icon}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
+const CopyIcon = () => <svg {...icon}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>;
+
+const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '-');
+
+const dateOf = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const timeOf = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+/** Date on one line, time under it; neither wraps. */
+const Stamp = ({ iso }) => (iso ? <><span className="block whitespace-nowrap">{dateOf(iso)}</span><span className="block whitespace-nowrap text-xs text-muted">{timeOf(iso)}</span></> : <span className="text-muted">-</span>);
+/** Row colour: green in use, yellow unused, red when the paid period has ended. */
+const tone = (c, left) => {
+  if (c.revokedAt) return { row: 'bg-red-500/15 border-red-500/40', badge: 'bg-red-500/15 text-red-700', label: 'Revoked' };
+  if (left !== null && left < 0) return { row: 'bg-red-500/10', badge: 'bg-red-500/15 text-red-700', label: 'Expired' };
+  if (c.used) return { row: 'bg-emerald-500/10', badge: 'bg-emerald-500/15 text-emerald-700', label: 'In use' };
+  return { row: 'bg-amber-400/15', badge: 'bg-amber-400/25 text-amber-800', label: 'Unused' };
+};
+const COUNTRIES = ['IN +91', 'US +1', 'CA +1', 'GB +44', 'AE +971', 'SA +966', 'SG +65', 'AU +61', 'DE +49', 'FR +33', 'NP +977', 'BD +880', 'LK +94', 'PK +92', 'MY +60', 'JP +81', 'CN +86', 'RU +7', 'ZA +27', 'NG +234', 'BR +55'];
+
+/** Country code dropdown: a styled list instead of the browser's own popup, like the website's forms. */
+function DialSelect({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const box = useRef(null);
+  useEffect(() => {
+    const onDown = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, []);
+  const choose = (o) => { onChange(o); setOpen(false); };
+  function onKey(e) {
+    if (e.key === 'Escape') { setOpen(false); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) { setActive(COUNTRIES.indexOf(value)); setOpen(true); return; }
+      setActive((i) => (e.key === 'ArrowDown' ? Math.min(i + 1, COUNTRIES.length - 1) : Math.max(i - 1, 0)));
+    } else if ((e.key === 'Enter' || e.key === ' ') && open) {
+      e.preventDefault();
+      choose(COUNTRIES[active]);
+    }
+  }
+  return (
+    <div ref={box} className="relative w-[7.5rem] shrink-0">
+      <button type="button" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-label="Country code" onClick={() => { setActive(COUNTRIES.indexOf(value)); setOpen((o) => !o); }} onKeyDown={onKey} className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-surface px-3 py-2.5 text-left text-sm ${open ? 'border-accent ring-4 ring-accent/15' : 'border-line'}`}>
+        <span className="truncate">{value}</span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-4 w-4 flex-none text-muted transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>
+      </button>
+      {open && (
+        <ul role="listbox" className="absolute left-0 z-30 mt-2 max-h-64 w-40 overflow-auto rounded-2xl border border-line bg-surface p-1.5 shadow-lg">
+          {COUNTRIES.map((o, i) => (
+            <li key={o} role="option" aria-selected={o === value} onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); choose(o); }} className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-sm ${i === active ? 'bg-accent/10' : ''} ${o === value ? 'font-semibold' : ''}`}>
+              {o}
+              {o === value && <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 flex-none text-accent" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8" /></svg>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+const daysLeft = (iso) => (iso ? Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000) : null);
+
+/** Activation codes for the Nandi voice assistant app. One code works on one phone. */
+export default function NandiCodes() {
+  const toast = useToast();
+  const [list, setList] = useState(null);
+  const [error, setError] = useState('');
+  const [section, setSection] = useState('users');
+  const [dial, setDial] = useState('IN +91');
+  const [person, setPerson] = useState({ name: '', email: '', phone: '', validDays: '' });
+  const setField = (key) => (e) => setPerson((p) => ({ ...p, [key]: e.target.value }));
+  const [fresh, setFresh] = useState([]);
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const [price, setPrice] = useState('');
+  const [days, setDays] = useState('');
+
+  const load = useCallback(() => getNandiCodes().then(setList).catch((err) => setError(err.message)), []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    getNandiSettings().then((s) => { setPrice(String(s.price)); setDays(String(s.validDays)); }).catch(() => {});
+  }, []);
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const s = await saveNandiSettings(Number(price), Number(days));
+      setPrice(String(s.price));
+      setDays(String(s.validDays));
+      toast.success('Saved. New purchases use this price.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const codes = list || [];
+  const shown = codes;
+  const sections = [['users', 'Users'], ['create', 'Create code'], ['settings', 'Settings']];
+
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Copied');
+    } catch {
+      toast.error('Could not copy. Select the code and copy it.');
+    }
+  }
+
+  async function create(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const made = await createNandiCodes(1, '', { ...person, phone: `${dial.split(' ')[1]} ${person.phone.trim()}`, validDays: Number(person.validDays), plan: 'free' });
+      setFresh(made);
+      setPerson({ name: '', email: '', phone: '', validDays: '' });
+      toast.success(made.length === 1 ? 'Code created' : `${made.length} codes created`);
+      await load();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmRemove() {
+    setBusy(true);
+    try {
+      if (removing.mode === 'delete') await removeNandiCode(removing.code);
+      else if (removing.mode === 'unrevoke') await unrevokeNandiCode(removing.code);
+      else await revokeNandiCode(removing.code);
+      toast.success(removing.mode === 'delete' ? 'Code deleted' : removing.mode === 'unrevoke' ? 'Code unrevoked' : 'Code revoked');
+      await load();
+      setRemoving(null);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const close = useCallback(() => setRemoving(null), []);
+
+  return (
+    <>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl">Nandi</h1>
+          <p className="mt-1 text-sm text-muted">The Nandi voice assistant app: who uses it, activation codes and the price. Each code works on one phone.</p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Nandi sections">
+          {sections.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)}
+              className={`rounded-full border px-5 py-2 text-sm font-semibold transition ${section === key ? 'border-accent bg-accent text-white shadow-lift' : 'border-line bg-surface text-muted hover:border-accent hover:text-accent'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
+
+        {!error && section === 'settings' && price !== '' && (
+          <section className="max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+            <header className="border-b border-line px-6 py-5 sm:px-8">
+              <h2 className="font-display text-lg font-bold">Pricing</h2>
+              <p className="mt-1 text-sm text-muted">What a customer pays on nandivex.com, and how long one payment keeps the app active.</p>
+            </header>
+            <form onSubmit={saveSettings}>
+              <div className="grid gap-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
+                <label className="block">
+                  <span className="text-[13px] font-semibold">Price</span>
+                  <div className="mt-1.5 flex items-center rounded-xl border border-line bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+                    <span className="pl-3.5 text-sm text-muted">₹</span>
+                    <input required type="number" min="1" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className="w-full bg-transparent px-2 py-2.5 text-sm outline-none" />
+                  </div>
+                  <span className="mt-1.5 block text-xs text-muted">Charged once per purchase or renewal.</span>
+                </label>
+                <label className="block">
+                  <span className="text-[13px] font-semibold">Access period</span>
+                  <div className="mt-1.5 flex items-center rounded-xl border border-line bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+                    <input required type="number" min="1" max="3650" value={days} onChange={(e) => setDays(e.target.value)} className="w-full bg-transparent px-3.5 py-2.5 text-sm outline-none" />
+                    <span className="pr-3.5 text-sm text-muted">days</span>
+                  </div>
+                  <span className="mt-1.5 block text-xs text-muted">Renewing with the same code adds these days again.</span>
+                </label>
+              </div>
+              <div className="mx-6 mb-6 rounded-xl bg-soft/60 px-4 py-3 text-sm sm:mx-8">
+                {Number(price) > 0 && Number(days) > 0
+                  ? <>Customers pay <b>₹{Number(price)}</b> for <b>{Number(days)} days</b> <span className="text-muted">(about ₹{(Number(price) / Number(days)).toFixed(2)} per day)</span>.</>
+                  : <span className="text-muted">Enter a price and a period to see the summary.</span>}
+              </div>
+              <footer className="flex flex-col-reverse items-start justify-between gap-3 border-t border-line bg-soft/30 px-6 py-4 sm:flex-row sm:items-center sm:px-8">
+                <p className="text-xs text-muted">Changes apply to the next purchase. Existing codes keep their current expiry.</p>
+                <button type="submit" disabled={busy} className="btn">{busy ? 'Saving…' : 'Save changes'}</button>
+              </footer>
+            </form>
+          </section>
+        )}
+
+        {!error && section === 'create' && (
+          <section className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8">
+            <h2 className="font-display text-lg font-bold">Make a free access code</h2>
+            <form onSubmit={create} className="mt-4 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <label className="block text-[13px] font-semibold">
+                Name <span className="text-red-600"> *</span>
+                <input required type="text" maxLength={60} placeholder="Person or school" value={person.name} onChange={setField('name')} autoComplete="off" className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
+              </label>
+              <label className="block text-[13px] font-semibold">
+                Email <span className="text-red-600"> *</span>
+                <input required type="email" maxLength={120} placeholder="name@example.com" value={person.email} onChange={setField('email')} autoComplete="off" className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
+              </label>
+              <label className="block text-[13px] font-semibold">
+                Phone <span className="text-red-600"> *</span>
+                <div className="mt-1 flex gap-2">
+                  <DialSelect value={dial} onChange={setDial} />
+                  <input required type="tel" inputMode="numeric" pattern="[0-9]{6,14}" maxLength={14} placeholder="Phone number" value={person.phone} onChange={(e) => setPerson((p) => ({ ...p, phone: e.target.value.replace(/\D/g, '') }))} autoComplete="off" className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
+                </div>
+              </label>
+              <label className="block text-[13px] font-semibold">
+                Valid for (days) <span className="text-red-600"> *</span>
+                <input required type="number" min="1" max="3650" placeholder="e.g. 30" value={person.validDays} onChange={setField('validDays')} autoComplete="off" className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
+              </label>
+              </div>
+              <button type="submit" disabled={busy} className="btn">{busy ? 'Working…' : 'Create'}</button>
+            </form>
+            {fresh.length > 0 && (
+              <ul className="mt-5 space-y-2 rounded-xl bg-soft/60 p-4" aria-label="New codes">
+                {fresh.map((c) => (
+                  <li key={c.code} className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-base font-semibold tracking-wide">{c.display}</span>
+                    <button type="button" onClick={() => copy(c.display)} className="btn-line !py-1.5 text-[13px]"><CopyIcon /> Copy</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {!list && !error && section === 'users' && <LoadingSkeleton />}
+
+        {list && section === 'users' && (
+          <section className={shown.length === 0 ? "overflow-hidden rounded-2xl border border-line bg-surface shadow-card" : ""}>
+            {shown.length === 0 ? (
+              <div className="p-10 text-center">
+                <p className="font-display text-lg font-bold">No codes yet</p>
+                <p className="mt-1 text-sm text-muted">Open Create code and send the code to the person.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {shown.map((c) => {
+                  const left = daysLeft(c.validUntil);
+                  const t = tone(c, left);
+                  const status = c.revokedAt ? 'Revoked' : t.label;
+                  const Field = ({ label, children }) => (
+                    <div className="flex items-start justify-between gap-4 py-2.5">
+                      <p className="shrink-0 text-[13px] text-muted">{label}</p>
+                      <div className="min-w-0 text-right text-[13px] font-semibold">{children}</div>
+                    </div>
+                  );
+                  return (
+                    <article key={c.code} className={`flex flex-col rounded-2xl border border-line p-5 ${t.row}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="break-words font-display text-base font-bold">{c.name || <span className="font-normal text-muted">No name</span>}</h3>
+                          {c.email ? <a href={`mailto:${c.email}`} className="block break-all text-[13px] text-accent hover:underline">{c.email}</a> : <span className="text-[13px] text-muted">No email</span>}
+                          <p className="mt-0.5 whitespace-nowrap text-[13px]">{c.phone || <span className="text-muted">No mobile</span>}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${c.revokedAt ? 'bg-red-500/15 text-red-700' : t.badge}`}>{status}</span>
+                      </div>
+                      <button type="button" onClick={() => copy(c.display)} title="Click to copy" className="mt-4 w-full rounded-xl bg-surface/70 px-3 py-2 text-center font-mono text-sm font-semibold tracking-wide shadow-[inset_0_0_0_1px_rgb(var(--c-line))] transition hover:bg-surface">{c.display}</button>
+                      <div className="mt-3 divide-y divide-line/70 border-t border-line/70">
+                        <Field label="Time left">
+                          {left === null ? <span className="text-muted">No expiry</span> : left < 0 ? <span className="font-semibold text-red-600">Expired</span> : <span className={left <= 3 ? 'font-semibold text-amber-600' : ''}>{left} {left === 1 ? 'day' : 'days'}</span>}
+                          {c.validUntil && <p className="text-xs font-normal text-muted">until {dateOf(c.validUntil)}, {timeOf(c.validUntil)}</p>}
+                        </Field>
+                        <Field label="Payment">
+                          {c.payments > 0 ? `₹${c.paid}` : <span className="font-semibold text-emerald-700">{c.trial ? 'Free trial' : 'Free access'}</span>}
+                          {c.payments > 1 && <p className="text-xs font-normal text-muted">{c.payments} payments</p>}
+                        </Field>
+                        <Field label="Phone using it">{c.revokedAt ? <span className="font-normal text-muted">Removed</span> : c.used ? (c.model || 'Phone') : <span className="font-normal text-muted">Not activated yet</span>}</Field>
+                        <Field label="Created on"><Stamp iso={c.purchasedAt} /></Field>
+                        <Field label="Last opened">{c.used && c.lastSeen ? <Stamp iso={c.lastSeen} /> : <span className="font-normal text-muted">Never</span>}</Field>
+                      </div>
+                      <div className="mt-2 flex justify-end border-t border-line/70 pt-3">
+                        <button type="button" onClick={() => setRemoving({ ...c, mode: 'delete' })} disabled={busy} className="mr-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-muted transition hover:bg-red-500/10 hover:text-red-600 disabled:opacity-40">
+                          <TrashIcon /> Delete
+                        </button>
+                        {c.revokedAt ? (
+                          <button type="button" onClick={() => setRemoving({ ...c, mode: 'unrevoke' })} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-emerald-700 transition hover:bg-emerald-500/10 disabled:opacity-40">
+                            Unrevoke
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => setRemoving({ ...c, mode: 'revoke' })} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10 disabled:opacity-40">
+                            <TrashIcon /> Revoke
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      {removing && (
+        <Dialog
+          title={removing.mode === 'delete' ? 'Delete this code?' : removing.mode === 'unrevoke' ? 'Unrevoke this code?' : 'Revoke this code?'}
+          description={removing.mode === 'unrevoke'
+            ? `${removing.display} works again. The plan is not changed, it still ends on ${dateOf(removing.validUntil)}. The person enters the same code on their phone again.`
+            : removing.mode === 'delete'
+            ? `${removing.display} and ${removing.name || 'the person'}'s details are removed from this list for good${removing.used ? ', and the phone using it stops working' : ''}. This cannot be undone. To only end access, use Revoke instead.`
+            : removing.used
+            ? `${removing.display} is in use on ${removing.model || 'a phone'}. Access ends and that phone stops working within minutes. The person's details stay in this list.`
+            : `${removing.display} stops working. The person's details stay in this list.`}
+          onClose={close}
+        >
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={close} className="btn-line">Cancel</button>
+            <button type="button" onClick={confirmRemove} disabled={busy} className={`btn text-white ${removing.mode === 'unrevoke' ? 'border-emerald-600 bg-emerald-600 hover:bg-emerald-700' : 'border-red-600 bg-red-600 hover:bg-red-700'}`}>{busy ? 'Working…' : removing.mode === 'delete' ? 'Delete forever' : removing.mode === 'unrevoke' ? 'Unrevoke' : 'Revoke'}</button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}

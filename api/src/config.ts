@@ -24,6 +24,16 @@ const schema = z.object({
   S3_BUCKET: z.string().optional(),
   AWS_REGION: z.string().default('ap-south-1'),
   STORAGE_DIR: z.string().default('./storage-data'),
+  // Service account JSON (or base64 of it) of the Firebase project nandi-assistant. Lets managers manage Nandi app
+  // activation codes. Without it the Nandi codes page says the app is not connected.
+  NANDI_FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
+  // Selling the Nandi app on nandivex.com (one-time Razorpay payments; price and days are set on the platform).
+  // Without the key pair the Buy button says it is not open yet.
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  // Where buyers download the app. Sent in the code email.
+  NANDI_DOWNLOAD_URL: z.string().url().default('https://nandivex.com/nandi'),
   // Optional first admin, created only while there are no users yet.
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().email().optional(),

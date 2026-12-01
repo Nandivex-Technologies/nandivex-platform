@@ -1,16 +1,16 @@
 /* Admin shell: fixed sidebar (collapses to icons), top bar, account chip in the sidebar. */
 .shell { --sb: 260px; --bar: 64px; min-height: 100vh; background: rgb(var(--c-soft)); }
-.shell-sidebar { display: flex; flex-direction: column; background: rgb(var(--c-surface)); border-right: 1px solid rgb(var(--c-line)); padding: 16px 12px; }
-.shell-head { padding: 4px 10px 18px; margin-bottom: 14px; border-bottom: 1px solid rgb(var(--c-line)); overflow: hidden; }
-.shell-brand { display: flex; align-items: center; height: 36px; }
-.shell-logo { height: 34px; width: auto; max-width: none; }
+.shell-sidebar { display: flex; flex-direction: column; background: rgb(var(--c-surface)); border-right: 1px solid rgb(var(--c-line)); padding: 12px 10px; }
+.shell-head { flex: none; padding: 2px 10px 12px; margin-bottom: 8px; border-bottom: 1px solid rgb(var(--c-line)); overflow: hidden; }
+.shell-brand { display: flex; align-items: center; height: 32px; }
+.shell-logo { height: 30px; width: auto; max-width: none; }
 .shell-icon { display: none; height: 34px; width: 34px; border-radius: 10px; }
-.shell-nav { display: flex; flex-direction: column; gap: 1px; }
-.shell-label { padding: 2px 12px 6px; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--c-muted) / .75); white-space: nowrap; overflow: hidden; max-height: 40px; }
-.shell-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; font-size: .9rem; font-weight: 500; color: rgb(var(--c-ink) / .82); transition: background-color .15s ease, color .15s ease; }
+.shell-nav { display: flex; flex-direction: column; gap: 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.shell-label { padding: 2px 12px 4px; font-size: .66rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--c-muted) / .75); white-space: nowrap; overflow: hidden; max-height: 40px; }
+.shell-item { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; font-size: .84rem; font-weight: 500; color: rgb(var(--c-ink) / .82); transition: background-color .15s ease, color .15s ease; }
 .shell-item:hover { background: rgb(var(--c-soft)); color: rgb(var(--c-ink)); }
 .shell-item.active { background: rgb(var(--c-tint)); color: rgb(var(--c-accent-dark)); font-weight: 600; }
-.shell-label-gap { margin-top: 14px; }
+.shell-label-gap { margin-top: 8px; }
 .shell-group { width: 100%; text-align: left; cursor: pointer; }
 .shell-group.has-active { color: rgb(var(--c-ink)); font-weight: 600; }
 .shell-gcaret { margin-left: auto; display: grid; place-items: center; color: rgb(var(--c-muted)); transition: transform .2s ease; }
@@ -23,11 +23,11 @@
 .shell-item svg { color: rgb(var(--c-muted)); }
 .shell-item.active svg { color: rgb(var(--c-accent-dark)); }
 
-.shell-foot { position: relative; margin-top: auto; display: grid; gap: 1px; padding-top: 10px; border-top: 1px solid rgb(var(--c-line)); }
+.shell-foot { position: relative; flex: none; margin-top: auto; display: grid; gap: 1px; padding-top: 10px; border-top: 1px solid rgb(var(--c-line)); }
 .shell-chip { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid rgb(var(--c-line)); border-radius: 12px; background: rgb(var(--c-soft)); font: inherit; text-align: left; color: inherit; cursor: pointer; transition: background-color .12s ease, border-color .12s ease; }
 .shell-chip:hover, .shell-chip[aria-expanded='true'] { background: rgb(var(--c-surface)); border-color: rgb(var(--c-accent) / .45); }
 .shell-chip:focus-visible, .shell-toggle:focus-visible, .shell-menu-item:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
-.shell-avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: rgb(var(--c-accent)); color: #fff; font-family: "Plus Jakarta Sans", Inter, sans-serif; font-weight: 700; font-size: .95rem; }
+.shell-avatar { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: rgb(var(--c-accent)); color: #fff; font-family: "Plus Jakarta Sans", Inter, sans-serif; font-weight: 700; font-size: .95rem; }
 .shell-avatar-lg { width: 44px; height: 44px; font-size: 1.1rem; }
 img.shell-avatar { display: block; background: rgb(var(--c-tint)); }
 a.shell-menu-item { text-decoration: none; }
@@ -38,7 +38,7 @@ a.shell-menu-item:hover { background: rgb(var(--c-soft)); color: rgb(var(--c-ink
 .shell-meta small { font-size: .74rem; color: rgb(var(--c-muted)); }
 .shell-caret { display: grid; margin-left: auto; color: rgb(var(--c-muted)); transform: rotate(-90deg); transition: transform .15s ease; }
 .shell-caret.open { transform: rotate(90deg); }
-.shell-copy { display: block; padding: 8px 12px 0; font-size: .74rem; color: rgb(var(--c-muted) / .75); white-space: nowrap; overflow: hidden; }
+.shell-copy { display: block; padding: 6px 12px 0; font-size: .7rem; color: rgb(var(--c-muted) / .75); white-space: nowrap; overflow: hidden; }
 
 .shell-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 60; display: grid; gap: 2px; padding: 8px; background: rgb(var(--c-surface)); border: 1px solid rgb(var(--c-line)); border-radius: 16px; box-shadow: 0 12px 32px -8px rgba(27, 20, 38, .18), 0 2px 6px rgba(27, 20, 38, .06); transform-origin: bottom left; animation: shell-pop .14s ease both; }
 @keyframes shell-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }

@@ -197,3 +197,64 @@ export async function sendResetLinkEmail(m: ResetLinkEmail): Promise<void> {
 
   await send(m.to, subject, text, html);
 }
+
+interface NandiCodeEmail {
+  to: string;
+  name: string;
+  display: string;
+  downloadUrl: string;
+  validUntil: Date | null;
+  renewed?: boolean;
+  trial?: boolean;
+}
+
+/** Sends the Nandi activation code after a payment (a new code, or the same code renewed). */
+export async function sendNandiCodeEmail(m: NandiCodeEmail): Promise<void> {
+  const firstName = firstNameOf(m.name);
+  const until = m.validUntil ? m.validUntil.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
+  const subject = m.trial ? 'Your Nandi free trial code' : m.renewed ? 'Your Nandi access is renewed' : 'Your Nandi activation code';
+  const lead = m.trial
+    ? 'Welcome to Nandi. Install the app, open it and type the activation code below once to start your 1-day free trial. The code works on one phone.'
+    : m.renewed
+    ? 'Thank you. Your Nandi access has been extended. Your activation code stays the same, so there is nothing to do on your phone.'
+    : 'Thank you for buying Nandi. Install the app, open it and type the activation code below once. The code works on one phone.';
+  const note = m.trial
+    ? `Your trial lasts 1 day from now. To keep using Nandi afterwards, buy it on nandivex.com and enter this same code to extend it. Questions? Write to ${HELP_EMAIL}.`
+    : `This is a one-time payment, it does not renew by itself. To keep using Nandi after the paid-until date, buy again on nandivex.com and enter this code to renew it. Questions? Write to ${HELP_EMAIL}.`;
+
+  const text = [
+    `Hello ${firstName},`,
+    '',
+    lead,
+    '',
+    `ACTIVATION CODE: ${m.display}`,
+    ...(until ? [`${m.trial ? 'Trial ends' : 'Paid until'}: ${until}`] : []),
+    `Download the app: ${m.downloadUrl}`,
+    '',
+    note,
+    '',
+    'Regards,',
+    COMPANY,
+    '',
+    '--',
+    'This is an automated message.',
+  ].join('\n');
+
+  const card = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f5fd;border:1px solid #e6def2;border-radius:12px">
+      <tr><td style="padding:16px 18px 4px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#7a3ce0">Your activation code</td></tr>
+      <tr><td style="padding:6px 18px ${until ? '4px' : '18px'};font-family:Consolas,'Courier New',monospace;font-size:22px;font-weight:700;letter-spacing:.04em;color:#1b1426">${esc(m.display)}</td></tr>
+      ${until ? `<tr><td style="padding:0 18px 18px;font-size:13px;color:#655c75">${m.trial ? 'Trial ends' : 'Paid until'} ${esc(until)}</td></tr>` : ''}
+    </table>`;
+
+  const html = renderShell({
+    subject,
+    preheader: `Your Nandi activation code is ${m.display}.`,
+    heading: 'Your Nandi activation code',
+    introHtml: intro(firstName, esc(lead)),
+    cardHtml: card,
+    button: { label: 'Download Nandi', url: m.downloadUrl },
+    noteHtml: esc(note),
+  });
+
+  await send(m.to, subject, text, html);
+}
