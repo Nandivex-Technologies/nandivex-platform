@@ -83,3 +83,4 @@
 [2026-12-01 20:23:56 IST] [Claude] Added a single Payments page and GET /payments (paid vs not paid, with product column; Nandi first) to the platform; NandiRank left separate.
 [2026-12-01 20:26:46 IST] [Claude] Merged platform PR 74 (Payments page and GET /payments) and deployed API and web to production.
 [2026-12-01 22:33:57 +05:30] [Claude] Fixed platform security alerts on branch fix/security-alerts: upgraded nodemailer, zod, firebase-admin, vite, react-router-dom; added global rate limit, Origin check, rawBody helper, unbiased password generator, CI permissions.
+[2026-12-01 22:36:50 +05:30] [Claude] Removed port from API startup log to clear the last CodeQL clear-text-logging alert on PR 75.
