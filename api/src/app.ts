@@ -8,6 +8,8 @@ import { authRouter } from './routes/auth';
 import { careersRouter, publicCareersRouter } from './routes/careers';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
+import { nandiCodesRouter } from './routes/nandiCodes';
+import { publicNandiRouter, razorpayWebhookRouter } from './routes/nandiPurchase';
 import { notificationsRouter } from './routes/notifications';
 import { notificationSettingsRouter } from './routes/notificationSettings';
 import { profileRouter } from './routes/profile';
@@ -24,6 +26,8 @@ export function createApp() {
   // Public, read-only data for the marketing website (nandivex.com), open to any origin and without cookies.
   app.use('/public/careers', cors({ origin: '*', methods: ['GET', 'POST'] }), publicCareersRouter);
   app.use('/public/contact', cors({ origin: '*', methods: ['POST'] }), publicContactRouter);
+  app.use('/public/nandi', cors({ origin: '*', methods: ['GET', 'POST'] }), publicNandiRouter);
+  app.use('/webhooks/razorpay', razorpayWebhookRouter);
   app.use(cors({ origin: config.WEB_URL.replace(/\/$/, ''), credentials: true }));
   // A material edit can carry descriptions and legacy text for up to 20 items.
   app.patch('/tasks/:id', express.json({ limit: '300kb' }));
@@ -47,6 +51,7 @@ export function createApp() {
   app.use('/roles', rolesRouter);
   app.use('/careers', careersRouter);
   app.use('/contact-messages', contactRouter);
+  app.use('/nandi-codes', nandiCodesRouter);
   app.use('/tasks', tasksRouter);
   app.use('/updates', updatesRouter);
   app.use('/storage', storageRouter);

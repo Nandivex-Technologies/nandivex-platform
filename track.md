@@ -39,3 +39,40 @@
 [2026-11-30 13:02:48 IST] [Claude] Added separate Login history page (/admin/logins) with sidebar link, filters and search; shared login helpers moved to src/lib/loginUtils.js.
 [2026-11-30 13:12:44 IST] [Claude] Opened PR #71 for login history; CI passed and it was squash-merged to main.
 [2026-11-30 13:16:36 IST] [Claude] Login history page now grouped by employee: per-person last sign-in, sign-in and failed counts, expandable list of each person's sign-ins; added GET /employees/logins/summary.
+[2026-11-30 13:34:25 IST] [Claude] Opened PR #72 (employee-wise Login history page); CI passed and it was squash-merged to main.
+[2026-11-30 19:05:38 IST] [Claude] Added Nandi app codes page (/admin/nandi) and manager-only API /nandi-codes backed by Firebase Admin (NANDI_FIREBASE_SERVICE_ACCOUNT); on branch feature/nandi-activation-codes, not committed.
+[2026-11-30 19:38:42 IST] [Claude] Added Nandi purchase backend: public checkout endpoint, signed Razorpay webhook, NandiSubscription table, auto activation code with email, shared licence helper, sidebar compact fix.
+[2026-11-30 20:14:33 IST] [Claude] Replaced Razorpay subscription with one-time orders (verify endpoint + order.paid webhook), runtime price/validity settings on the Nandi codes page, same-code renewal, and updated buy form and email copy.
+[2026-11-30 21:30:51 IST] [Claude] createCode accepts a buyer name and the website purchase flow stores it on the code document.
+[2026-11-30 21:33:38 IST] [Claude] Renamed the sidebar item to Nandi and split its page into Users, Create code and Settings tabs.
+[2026-11-30 21:34:45 IST] [Claude] Replaced the Nandi Users list with a proper table (name, email, code, status, phone, days left, paid, activated, last seen); API now joins purchase orders to codes.
+[2026-11-30 21:35:37 IST] [Claude] Made the Nandi users table fit without horizontal scroll (fixed layout, stacked user and activity fields).
+[2026-11-30 21:36:59 IST] [Claude] Nandi users table: click the code to copy, rows tinted green (in use), yellow (unused), red (expired).
+[2026-11-30 21:37:18 IST] [Claude] Removed the status pill under the code in the Nandi users table.
+[2026-11-30 21:38:20 IST] [Claude] Nandi users table: replaced Activity with Purchased and Last active columns.
+[2026-11-30 21:38:43 IST] [Claude] Removed the All/In use/Unused filter pills from the Nandi users table.
+[2026-11-30 21:40:16 IST] [Claude] Create code form now takes name, email, phone, validity days and note; manual codes carry the same fields as purchased ones.
+[2026-11-30 21:40:46 IST] [Claude] Create code form now makes one code at a time (removed How many).
+[2026-11-30 21:41:22 IST] [Claude] Nandi users table shows Free in Paid for codes made on the portal.
+[2026-11-30 21:48:42 IST] [Claude] Nandi codes table: dates now show as '30 Nov 2026' with time (9:18 PM) on its own line, no mid-date wrapping; until-date kept on one line.
+[2026-11-30 21:49:24 IST] [Claude] Nandi codes table: widened Days left column and split the until-date into date and time lines so it no longer overflows into Paid.
+[2026-11-30 21:50:45 IST] [Claude] Create code form: all fields required with red asterisk, Note field removed, phone now has country code selector (default +91) with digits-only input.
+[2026-11-30 21:51:36 IST] [Claude] Create code form: phone country code now uses a styled dropdown matching the website contact form (21 countries, check mark, keyboard support) instead of the native select.
+[2026-11-30 21:52:12 IST] [Claude] Nandi Settings tab redesigned: Pricing card with header, prefixed price and suffixed days inputs, live summary line and footer Save bar.
+[2026-11-30 21:54:52 IST] [Claude] Added free 1-day Nandi trial: POST /public/nandi/trial (one per email/phone, no payment, emails code) and trial email wording in mail.ts.
+[2026-11-30 21:56:17 IST] [Claude] Restarted nandivex-api container and tested POST /public/nandi/trial (created 1-day code, duplicate email/phone rejected, bad input rejected); test data removed.
+[2026-11-30 21:57:41 IST] [Claude] Nandi users table: separate Name, Email, Mobile columns (note removed), phone column renamed Device, Paid shows 'Trial' for free-trial codes (API returns trial flag).
+[2026-11-30 21:58:49 IST] [Claude] Create code form: added Type selector (Trial, Free, Paid) with Paid fields (amount, payment reference); trial defaults to 1 day; API stores plan/paidAmount/paymentRef and the table shows Trial, Free or the paid amount.
+[2026-11-30 22:00:51 IST] [Claude] Restarted crashed nandivex-api container; nandi codes list now catches Firebase connection errors instead of crashing the API.
+[2026-12-01 18:09:14 IST] [Claude] Created three local test codes (trial 1 day, free 30 days, paid 30 days Rs 199) in the Nandi Firestore for testing.
+[2026-12-01 18:11:47 IST] [Claude] Shrunk Nandi codes Users table text, paddings and column widths so code, mobile, email and dates fit without wrapping.
+[2026-12-01 18:12:56 IST] [Claude] Replaced code delete with revoke (keeps buyer record, ends access and unregisters phone) in Nandi codes API and UI.
+[2026-12-01 18:13:46 IST] [Claude] Replaced the Nandi Users table with a grid of separate cards, one per code.
+[2026-12-01 18:14:34 IST] [Claude] Added permanent Delete (with confirm) next to Revoke on Nandi code cards, plus DELETE API route.
+[2026-12-01 18:18:58 IST] [Claude] Create code form is now free-access only (Trial/Paid types removed); dropped the unfinished offer-code work.
+[2026-12-01 18:22:36 IST] [Claude] Reworked Nandi code card details into clear label/value rows with plainer labels.
+[2026-12-01 18:28:28 IST] [Claude] Nandi codes generated with 12 characters (NANDI-XXXX-XXXX-XXXX), old 8-character codes still accepted.
+[2026-12-01 18:30:23 IST] [Claude] Replaced the three local test codes with new 12-character ones (paid, free, trial).
+[2026-12-01 18:48:47 IST] [Claude] Revoke now keeps the plan end date; added Unrevoke (API route, admin card button) and rules block claiming a revoked code.
+[2026-12-01 18:52:26 IST] [Claude] Revoked code cards now show red; revoked cards show Removed for the phone.
+[2026-12-01 20:05:09 IST] [Claude] Committed Nandi activation codes and purchase API (price endpoint, orders, migrations) and opened a PR for deploy.

@@ -444,6 +444,36 @@ model StorageFile {
   @@index([uploadedById])
 }
 
+/// One payment for the Nandi voice assistant app on nandivex.com (a Razorpay order, paid once). A new buyer gets an
+/// activation code; a buyer who typed an existing code (renewCode) gets that code's paid-until date moved forward.
+/// validUntil is the end of the paid period; the Firestore code carries the same date.
+model NandiOrder {
+  id              String    @id @default(uuid())
+  name            String
+  email           String
+  phone           String?
+  razorpayOrderId String    @unique
+  amountPaise     Int
+  validDays       Int
+  renewCode       String?
+  status          String    @default("created") // created, paid
+  paymentId       String?
+  code            String?
+  validUntil      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([email])
+}
+
+/// The Nandi price and how long one payment lasts, editable by managers (one row, id 1).
+model NandiSettings {
+  id         Int      @id @default(1)
+  pricePaise Int      @default(19900)
+  validDays  Int      @default(30)
+  updatedAt  DateTime @updatedAt
+}
+
 /// Which notification types are switched off for the whole workspace (one row, id 1). Empty = everything on.
 model NotificationSettings {
   id        Int      @id @default(1)
