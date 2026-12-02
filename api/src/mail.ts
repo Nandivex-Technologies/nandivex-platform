@@ -1,19 +1,23 @@
 import nodemailer from 'nodemailer';
-import { config } from './config';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { config, primaryWebUrl } from './config';
 
-const transport = nodemailer.createTransport({
-  host: config.SMTP_HOST,
-  port: config.SMTP_PORT,
-  secure: config.SMTP_SECURE === 'true',
-  auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASS } : undefined,
-});
+const transport =
+  config.MAIL_TRANSPORT === 'ses'
+    ? nodemailer.createTransport({ SES: { sesClient: new SESv2Client({ region: config.AWS_REGION }), SendEmailCommand } })
+    : nodemailer.createTransport({
+        host: config.SMTP_HOST,
+        port: config.SMTP_PORT,
+        secure: config.SMTP_SECURE === 'true',
+        auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASS } : undefined,
+      });
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const COMPANY = 'NandiVex Technologies';
-const HELP_EMAIL = 'contact@nandivex.com';
-const webBase = () => config.WEB_URL.replace(/\/$/, '');
+const HELP_EMAIL = config.MAIL_REPLY_TO;
+const webBase = () => primaryWebUrl;
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 interface Shell {
@@ -73,10 +77,10 @@ function renderShell(s: Shell): string {
 const intro = (firstName: string, paragraph: string) =>
   `<p style="margin:0 0 6px;font-size:15px;line-height:1.65">Hello ${esc(firstName)},</p><p style="margin:0;font-size:15px;line-height:1.65;color:#3d3450">${paragraph}</p>`;
 
-async function send(to: string, subject: string, text: string, html: string): Promise<void> {
+async function send(to: string, subject: string, text: string, html: string, from: string = config.MAIL_FROM): Promise<void> {
   await transport.sendMail({
-    from: config.MAIL_FROM,
-    replyTo: HELP_EMAIL,
+    from,
+    replyTo: config.MAIL_REPLY_TO,
     to,
     subject,
     text,
@@ -256,5 +260,5 @@ export async function sendNandiCodeEmail(m: NandiCodeEmail): Promise<void> {
     noteHtml: esc(note),
   });
 
-  await send(m.to, subject, text, html);
+  await send(m.to, subject, text, html, config.MAIL_FROM_BILLING);
 }

@@ -7,14 +7,26 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   // 32-byte key as 64 hex characters. Encrypts PAN and bank account numbers. Generate with: openssl rand -hex 32
   DATA_ENCRYPTION_KEY: z.string().regex(/^[0-9a-f]{64}$/i, 'DATA_ENCRYPTION_KEY must be 64 hex characters'),
-  // Where the web app lives. Used for CORS and for the sign-in link inside emails.
-  WEB_URL: z.string().url().default('http://localhost:5180'),
+  // Where the web app lives. Used for CORS and for the sign-in link inside emails. Several origins can be listed,
+  // separated by commas (during a domain move); the first one is used in email links.
+  WEB_URL: z
+    .string()
+    .min(1)
+    .default('http://localhost:5180')
+    .refine((v) => v.split(',').every((u) => URL.canParse(u.trim())), 'WEB_URL must be one or more URLs separated by commas'),
+  // smtp: SMTP_* below (Resend or any SMTP server). ses: Amazon SES through the server's AWS role (no password needed).
+  MAIL_TRANSPORT: z.enum(['smtp', 'ses']).default('smtp'),
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().default(1025),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_SECURE: z.enum(['true', 'false']).default('false'),
-  MAIL_FROM: z.string().default('NandiVex <support@nandivex.com>'),
+  // Sign-in and password-reset emails.
+  MAIL_FROM: z.string().default('NandiVex <accounts@nandivex.com>'),
+  // Receipts and access codes for the Nandi app.
+  MAIL_FROM_BILLING: z.string().default('Nandi <billing@nandivex.com>'),
+  // Where replies go.
+  MAIL_REPLY_TO: z.string().default('support@nandivex.com'),
   // Web Push (phone / desktop alerts). Generate once with: npx web-push generate-vapid-keys. Without them push is simply off.
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -41,4 +53,8 @@ const schema = z.object({
 });
 
 export const config = schema.parse(process.env);
+/** Every origin that may use the web app (CORS and CSRF check). */
+export const webOrigins = config.WEB_URL.split(',').map((u) => new URL(u.trim()).origin);
+/** The main web address, used in links inside emails. */
+export const primaryWebUrl = config.WEB_URL.split(',')[0].trim().replace(/\/$/, '');
 export const isProd = config.NODE_ENV === 'production';
