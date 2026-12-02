@@ -89,3 +89,6 @@
 [2026-12-01 22:50:59 +05:30] [Claude] Added Nandivex-Technologies repo subjects to AWS role nandivex-api-github-deploy trust policy and re-ran the failed API deploy for PR 75 successfully.
 [2026-12-01 22:54:16 +05:30] [Claude] Merged PR 76 (session invalidation on password change, hardened free-trial check) into main; CI and deploy succeeded.
 [2026-12-02 13:13:06 IST] [Claude] Fixed 5 platform API issues: async errors crashing process (express-async-errors), Admin takeover of Founder/Co-Founder accounts, per-account login throttle, JWT HS256 pinned, Razorpay order timeout; tsc and tests pass, not committed.
+[2026-12-02 13:32:31 IST] [Claude] Silenced npm warnings in api (allowScripts approvals, node-domexception override); reran hung CI api job on PR #81.
+[2026-12-02 18:17:12 IST] [Claude] Merged PR #81 (API hardening and npm warning fixes) into main.
+[2026-12-02 18:24:59 IST] [Claude] Fixed CodeQL alerts in api: public CORS limited to nandivex.com origins (PUBLIC_ORIGINS), CSRF check also refuses cross-site requests without Origin; not committed.
