@@ -61,7 +61,7 @@ jobs:
       - name: Check the live API
         run: |
           for _ in 1 2 3 4 5; do
-            if curl -fsS https://api.nandivex.in/health; then echo; exit 0; fi
+            if curl -fsS https://app.nandivex.com/api/health; then echo; exit 0; fi
             sleep 3
           done
-          echo "api.nandivex.in/health did not answer"; exit 1
+          echo "app.nandivex.com/api/health did not answer"; exit 1
