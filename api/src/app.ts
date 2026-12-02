@@ -3,7 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { config, webOrigins } from './config';
+import { webOrigins } from './config';
 import { prisma } from './db';
 import { authRouter } from './routes/auth';
 import { careersRouter, publicCareersRouter } from './routes/careers';
