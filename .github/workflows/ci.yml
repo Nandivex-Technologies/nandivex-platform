@@ -28,11 +28,6 @@ jobs:
       - run: npm run build
         env:
           VITE_ENABLE_APP: 'true'
-          VITE_API_URL: https://api.nandivex.in
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'push'
-        with:
-          path: dist
 
   api:
     runs-on: ubuntu-latest
@@ -69,20 +64,6 @@ jobs:
           else
             echo "api=false" >> "$GITHUB_OUTPUT"
           fi
-
-  deploy-web:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [web, api]
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
 
   deploy-api:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.api == 'true'

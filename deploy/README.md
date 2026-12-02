@@ -13,7 +13,7 @@ AWS app server (`parakh-production-app`, shared with Parakh) and is deployed by 
    the commit, builds the image, applies database migrations (`prisma migrate deploy`), restarts the container, and
    waits for `http://127.0.0.1:4010/health`. If the build, a migration or the health check fails it puts
    `nandivex-api:prev` back and exits with an error, so the job goes red and the old version keeps serving.
-5. The job prints the server output and finally checks `https://api.nandivex.in/health`.
+5. The job prints the server output and finally checks `https://app.nandivex.com/api/health`.
 
 If the server is already at or past the commit, the document says "Already deployed" and does nothing.
 Only API changes deploy the API.
@@ -46,3 +46,7 @@ aws ssm update-document-default-version --name nandivex-api-deploy --document-ve
 ## Rolling back by hand
 
 On the server (`/opt/nandivex`): `docker tag nandivex-api:prev nandivex-api:local && docker compose up -d`.
+
+## Publishing the web app
+
+The frontend is static files that Caddy serves from `/opt/web/platform` on the app server (`app.nandivex.com`). There is no automatic job for it yet: build with `VITE_ENABLE_APP=true npm run build` (leave `VITE_API_URL` unset; on Git Bash set `MSYS_NO_PATHCONV=1` if you ever pass a `/path` value), upload `dist` as a tarball to the files bucket, and extract it to `/opt/web/platform` with SSM Run Command.
