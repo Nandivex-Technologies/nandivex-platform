@@ -86,3 +86,6 @@
 [2026-12-01 22:36:50 +05:30] [Claude] Removed port from API startup log to clear the last CodeQL clear-text-logging alert on PR 75.
 [2026-12-01 22:39:23 +05:30] [Claude] Merged PR 75 (platform security alert fixes) into main after CI passed.
 [2026-12-01 22:43:22 +05:30] [Claude] Fixed session invalidation on password change and hardened free-trial duplicate check on branch fix/session-and-trial.
+[2026-12-01 22:50:59 +05:30] [Claude] Added Nandivex-Technologies repo subjects to AWS role nandivex-api-github-deploy trust policy and re-ran the failed API deploy for PR 75 successfully.
+[2026-12-01 22:54:16 +05:30] [Claude] Merged PR 76 (session invalidation on password change, hardened free-trial check) into main; CI and deploy succeeded.
+[2026-12-02 13:13:06 IST] [Claude] Fixed 5 platform API issues: async errors crashing process (express-async-errors), Admin takeover of Founder/Co-Founder accounts, per-account login throttle, JWT HS256 pinned, Razorpay order timeout; tsc and tests pass, not committed.
