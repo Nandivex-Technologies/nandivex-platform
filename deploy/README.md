@@ -49,4 +49,4 @@ On the server (`/opt/nandivex`): `docker tag nandivex-api:prev nandivex-api:loca
 
 ## Publishing the web app
 
-The frontend is static files that Caddy serves from `/opt/web/platform` on the app server (`app.nandivex.com`). There is no automatic job for it yet: build with `VITE_ENABLE_APP=true npm run build` (leave `VITE_API_URL` unset; on Git Bash set `MSYS_NO_PATHCONV=1` if you ever pass a `/path` value), upload `dist` as a tarball to the files bucket, and extract it to `/opt/web/platform` with SSM Run Command.
+The frontend is static files that Caddy serves from `/opt/web/platform` on the app server (`app.nandivex.com`). The `deploy-web` job in CI builds on every merge to main, uploads `platform.tgz` to the files bucket and runs the fixed SSM document `nandivex-web-publish` (role `nandivex-web-github-deploy`).
