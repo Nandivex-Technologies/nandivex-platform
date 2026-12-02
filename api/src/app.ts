@@ -3,7 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { config } from './config';
+import { config, webOrigins } from './config';
 import { prisma } from './db';
 import { authRouter } from './routes/auth';
 import { careersRouter, publicCareersRouter } from './routes/careers';
@@ -39,14 +39,13 @@ export function createApp() {
   app.use('/public/contact', cors({ origin: '*', methods: ['POST'] }), publicContactRouter);
   app.use('/public/nandi', cors({ origin: '*', methods: ['GET', 'POST'] }), publicNandiRouter);
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
-  const webOrigin = new URL(config.WEB_URL).origin;
-  app.use(cors({ origin: webOrigin, credentials: true }));
+  app.use(cors({ origin: webOrigins, credentials: true }));
   // Cookie-authenticated routes: a state-changing request from any other site is refused (CSRF defence in depth,
   // on top of SameSite=Lax cookies and the CORS allow-list).
   app.use((req, res, next) => {
     const safe = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
     const origin = req.headers.origin;
-    if (!safe && origin && origin !== webOrigin) return res.status(403).json({ error: 'Request blocked.' });
+    if (!safe && origin && !webOrigins.includes(origin)) return res.status(403).json({ error: 'Request blocked.' });
     next();
   });
   // A material edit can carry descriptions and legacy text for up to 20 items.
