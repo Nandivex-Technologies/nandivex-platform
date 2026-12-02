@@ -18,9 +18,21 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many sign-in attempts. Try again in a few minutes.' },
 });
 
+// Per account, on top of the per-address limit above: many addresses guessing one password still get stopped.
+// Only failed attempts count, so a real person signing in correctly is never locked out by it.
+const accountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `acct:${String(req.body?.email ?? '').trim().toLowerCase().slice(0, 120)}`,
+  message: { error: 'Too many sign-in attempts for this account. Try again in a few minutes.' },
+});
+
 const loginBody = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(128) });
 
-authRouter.post('/login', loginLimiter, async (req, res) => {
+authRouter.post('/login', loginLimiter, accountLimiter, async (req, res) => {
   const parsed = loginBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Enter your email and password.' });
   const { email, password } = parsed.data;

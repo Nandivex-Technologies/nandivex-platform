@@ -8,10 +8,15 @@ import { notify, notifyManagers } from '../notify';
 import { deleteBlobs } from '../blobStore';
 import { generatePassword, hashPassword, passwordSchema } from '../password';
 import { profileDto } from './profile';
-import { MANAGER_ROLE_NAMES, canonicalRole, isManagerRole, roleKey, roleNameSchema } from '../roles';
+import { MANAGER_ROLE_NAMES, canonicalRole, isManagerRole, isTopRole, roleKey, roleNameSchema } from '../roles';
 
 export const employeesRouter = Router();
 employeesRouter.use(requireAuth, requireManager);
+
+/** An Admin must not be able to take over a Founder or Co-Founder (reset their password, change their email, remove them)
+ *  or hand out those roles. Only Founders and Co-Founders manage each other. */
+const topOnly = { error: 'Only a Founder or Co-Founder can do this.' };
+const mayTouch = (actor: { role: string }, ...roles: string[]) => isTopRole(actor.role) || !roles.some(isTopRole);
 
 employeesRouter.get('/', async (_req, res) => {
   const users = await prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
@@ -70,6 +75,7 @@ employeesRouter.post('/', async (req, res) => {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the details and try again.' });
   }
   const { name, email, role, password } = parsed.data;
+  if (!mayTouch(req.user!, role)) return res.status(403).json(topOnly);
 
   if (await prisma.user.findUnique({ where: { email } })) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -96,6 +102,7 @@ employeesRouter.post('/', async (req, res) => {
 employeesRouter.post('/:id/reset-password', async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
+  if (!mayTouch(req.user!, user.role)) return res.status(403).json(topOnly);
   // Resetting your own password would sign you out with a password only the email knows.
   if (user.id === req.user!.id) return res.status(400).json({ error: 'You cannot reset your own password here.' });
 
@@ -122,6 +129,7 @@ employeesRouter.delete('/:id', async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
   if (user.id === req.user!.id) return res.status(400).json({ error: 'You cannot remove your own account.' });
+  if (!mayTouch(req.user!, user.role)) return res.status(403).json(topOnly);
 
   if (isManagerRole(user.role)) {
     const managers = await prisma.user.count({
@@ -197,6 +205,7 @@ employeesRouter.patch('/:id', async (req, res) => {
   const { name, email, role } = parsed.data;
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
+  if (!mayTouch(req.user!, user.role, role)) return res.status(403).json(topOnly);
 
   if (email !== user.email) {
     const taken = await prisma.user.findUnique({ where: { email } });

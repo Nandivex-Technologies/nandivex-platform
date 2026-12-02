@@ -115,6 +115,7 @@ publicNandiRouter.post('/checkout', limiter, express.json({ limit: '10kb' }), as
   const s = await nandiSettings();
   const r = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
+    signal: AbortSignal.timeout(10_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Basic ${Buffer.from(`${config.RAZORPAY_KEY_ID}:${config.RAZORPAY_KEY_SECRET}`).toString('base64')}`,

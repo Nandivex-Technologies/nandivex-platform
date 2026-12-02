@@ -20,6 +20,7 @@
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "express": "^4.21.2",
+    "express-async-errors": "^3.1.1",
     "express-rate-limit": "^7.5.0",
     "firebase-admin": "^14.5.1",
     "helmet": "^8.3.0",
@@ -41,5 +42,16 @@
     "prisma": "^6.19.3",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3"
+  },
+  "allowScripts": {
+    "@firebase/util@1.15.3": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.19.3": true,
+    "protobufjs@7.6.6": true
+  },
+  "overrides": {
+    "node-domexception": "npm:@nolyfill/domexception@^1.0.28"
   }
 }
