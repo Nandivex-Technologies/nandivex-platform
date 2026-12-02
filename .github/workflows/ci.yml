@@ -29,6 +29,45 @@ jobs:
         env:
           VITE_ENABLE_APP: 'true'
 
+  deploy-web:
+    # The web app is static files that Caddy serves from /opt/web/platform on the app server.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [web, api]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          VITE_ENABLE_APP: 'true'
+      - run: tar -czf platform.tgz --exclude=CNAME -C dist .
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::143920986615:role/nandivex-web-github-deploy
+          aws-region: ap-south-1
+      - name: Publish on the server
+        run: |
+          set -euo pipefail
+          aws s3 cp platform.tgz s3://parakh-production-files-143920986615/web-deploy/platform.tgz --only-show-errors
+          CID=$(aws ssm send-command             --instance-ids i-0406c8cd427888ac6             --document-name nandivex-web-publish             --parameters name=platform             --comment "publish platform web $GITHUB_SHA"             --query Command.CommandId --output text)
+          STATUS=Pending
+          for _ in $(seq 1 60); do
+            sleep 5
+            STATUS=$(aws ssm get-command-invocation --command-id "$CID" --instance-id i-0406c8cd427888ac6               --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in Pending|InProgress|Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$CID" --instance-id i-0406c8cd427888ac6             --query '[StandardOutputContent,StandardErrorContent]' --output text || true
+          [ "$STATUS" = "Success" ]
+      - name: Check the live app
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors -o /dev/null https://app.nandivex.com/
+
   api:
     runs-on: ubuntu-latest
     defaults:
