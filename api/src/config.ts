@@ -14,6 +14,11 @@ const schema = z.object({
     .min(1)
     .default('http://localhost:5180')
     .refine((v) => v.split(',').every((u) => URL.canParse(u.trim())), 'WEB_URL must be one or more URLs separated by commas'),
+  // Sites allowed to call the public website endpoints (careers, contact, Nandi purchase) from a browser.
+  PUBLIC_ORIGINS: z
+    .string()
+    .default('https://nandivex.com,https://www.nandivex.com')
+    .refine((v) => v.split(',').every((u) => URL.canParse(u.trim())), 'PUBLIC_ORIGINS must be one or more URLs separated by commas'),
   // smtp: SMTP_* below (Resend or any SMTP server). ses: Amazon SES through the server's AWS role (no password needed).
   MAIL_TRANSPORT: z.enum(['smtp', 'ses']).default('smtp'),
   SMTP_HOST: z.string().default('localhost'),
@@ -55,6 +60,8 @@ const schema = z.object({
 export const config = schema.parse(process.env);
 /** Every origin that may use the web app (CORS and CSRF check). */
 export const webOrigins = config.WEB_URL.split(',').map((u) => new URL(u.trim()).origin);
+/** Origins of the marketing website. In development the web app's own origins are allowed too. */
+export const publicOrigins = [...new Set([...config.PUBLIC_ORIGINS.split(',').map((u) => new URL(u.trim()).origin), ...(config.NODE_ENV === 'production' ? [] : webOrigins)])];
 /** The main web address, used in links inside emails. */
 export const primaryWebUrl = config.WEB_URL.split(',')[0].trim().replace(/\/$/, '');
 export const isProd = config.NODE_ENV === 'production';

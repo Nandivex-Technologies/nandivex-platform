@@ -4,7 +4,7 @@ import cors from 'cors';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
-import { webOrigins } from './config';
+import { publicOrigins, webOrigins } from './config';
 import { prisma } from './db';
 import { authRouter } from './routes/auth';
 import { careersRouter, publicCareersRouter } from './routes/careers';
@@ -35,10 +35,10 @@ export function createApp() {
     skip: (req) => req.path === '/health',
     message: { error: 'Too many requests. Please wait a moment and try again.' },
   }));
-  // Public, read-only data for the marketing website (nandivex.com), open to any origin and without cookies.
-  app.use('/public/careers', cors({ origin: '*', methods: ['GET', 'POST'] }), publicCareersRouter);
-  app.use('/public/contact', cors({ origin: '*', methods: ['POST'] }), publicContactRouter);
-  app.use('/public/nandi', cors({ origin: '*', methods: ['GET', 'POST'] }), publicNandiRouter);
+  // Public endpoints for the marketing website (nandivex.com): no cookies, and only the website's origins may call them.
+  app.use('/public/careers', cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicCareersRouter);
+  app.use('/public/contact', cors({ origin: publicOrigins, methods: ['POST'] }), publicContactRouter);
+  app.use('/public/nandi', cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicNandiRouter);
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
   app.use(cors({ origin: webOrigins, credentials: true }));
   // Cookie-authenticated routes: a state-changing request from any other site is refused (CSRF defence in depth,
@@ -47,6 +47,9 @@ export function createApp() {
     const safe = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
     const origin = req.headers.origin;
     if (!safe && origin && !webOrigins.includes(origin)) return res.status(403).json({ error: 'Request blocked.' });
+    // No Origin header: browsers still say where the request came from. Anything not from our own site is refused.
+    const site = req.headers['sec-fetch-site'];
+    if (!safe && !origin && (site === 'cross-site' || site === 'same-site')) return res.status(403).json({ error: 'Request blocked.' });
     next();
   });
   // A material edit can carry descriptions and legacy text for up to 20 items.
