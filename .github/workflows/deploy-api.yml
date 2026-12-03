@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      INSTANCE_ID: i-0406c8cd427888ac6
+      INSTANCE_ID: i-08943765b4c1fc7b2
     steps:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
