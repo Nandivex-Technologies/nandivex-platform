@@ -7,7 +7,7 @@ import { prisma } from '../db';
 import { sendNandiCodeEmail } from '../mail';
 import { nandiDb } from '../nandiFirebase';
 import { emailKey, phoneKey } from '../trialKeys';
-import { CODE, createCode, setValidUntil, showCode } from '../nandiLicence';
+import { CODE, createCode, markRenewed, showCode } from '../nandiLicence';
 
 /* Buying the Nandi app on nandivex.com. One payment buys one paid period (validDays, set by managers along with the
    price). The website posts the buyer's details here, then opens Razorpay checkout for an order of that price. When the
@@ -57,8 +57,9 @@ async function fulfil(razorpayOrderId: string, paymentId: string): Promise<boole
     }
     const validUntil = new Date(base + row.validDays * DAY);
     const renewed = Boolean(code);
-    if (code) await setValidUntil(firestore, code, validUntil);
-    else code = await createCode(firestore, `Website: ${row.name} <${row.email}>`, validUntil, row.name);
+    const contact = { email: row.email, phone: row.phone ?? undefined };
+    if (code) await markRenewed(firestore, code, validUntil, contact);
+    else code = await createCode(firestore, `Website: ${row.name} <${row.email}>`, validUntil, row.name, contact, { plan: 'paid' });
     await prisma.nandiOrder.update({ where: { id: row.id }, data: { code, validUntil } });
     try {
       await sendNandiCodeEmail({ to: row.email, name: row.name, display: showCode(code), downloadUrl: config.NANDI_DOWNLOAD_URL, validUntil, renewed });
@@ -198,7 +199,7 @@ publicNandiRouter.post('/trial', limiter, express.json({ limit: '10kb' }), async
 
   try {
     const validUntil = new Date(Date.now() + TRIAL_DAYS * DAY);
-    const code = await createCode(firestore, `Free trial: ${name} <${email}>`, validUntil, name, { email, phone });
+    const code = await createCode(firestore, `Free trial: ${name} <${email}>`, validUntil, name, { email, phone }, { plan: 'trial' });
     await prisma.nandiOrder.update({ where: { id: order.id }, data: { code, validUntil } });
     try {
       await sendNandiCodeEmail({ to: email, name, display: showCode(code), downloadUrl: config.NANDI_DOWNLOAD_URL, validUntil, trial: true });

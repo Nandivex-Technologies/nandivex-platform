@@ -38,5 +38,15 @@ export async function createCode(firestore: Firestore, note: string, validUntil?
   }
 }
 
-export const setValidUntil = (firestore: Firestore, code: string, validUntil: Date) =>
-  firestore.collection('codes').doc(code).update({ validUntil: Timestamp.fromDate(validUntil) });
+/** A paid renewal: the new end date, and the plan marked as paid. Contact details are filled in only where the code has
+    none, so the app's profile page can show them. */
+export async function markRenewed(firestore: Firestore, code: string, validUntil: Date, contact: { email?: string; phone?: string }) {
+  const ref = firestore.collection('codes').doc(code);
+  const current = (await ref.get()).data();
+  await ref.update({
+    validUntil: Timestamp.fromDate(validUntil),
+    plan: 'paid',
+    ...(!current?.email && contact.email ? { email: contact.email.slice(0, 120) } : {}),
+    ...(!current?.phone && contact.phone ? { phone: contact.phone.slice(0, 30) } : {}),
+  });
+}
