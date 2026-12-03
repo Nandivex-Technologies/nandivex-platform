@@ -120,10 +120,11 @@ export default function NandiCodes() {
     e.preventDefault();
     setBusy(true);
     try {
-      const made = await createNandiCodes(1, '', { ...person, phone: `${dial.split(' ')[1]} ${person.phone.trim()}`, validDays: Number(person.validDays), plan: 'free' });
+      const { codes: made, emailSent } = await createNandiCodes(1, '', { ...person, phone: `${dial.split(' ')[1]} ${person.phone.trim()}`, validDays: Number(person.validDays), plan: 'free' });
       setFresh(made);
       setPerson({ name: '', email: '', phone: '', validDays: '' });
-      toast.success(made.length === 1 ? 'Code created' : `${made.length} codes created`);
+      if (emailSent === false) toast.error(`Code created, but the email to ${person.email} could not be sent. Copy the code and send it yourself.`);
+      else toast.success(emailSent ? `Code created and emailed to ${person.email}` : 'Code created');
       await load();
     } catch (err) {
       toast.error(err.message);

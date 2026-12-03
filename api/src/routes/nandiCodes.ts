@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { requireAuth, requireManager } from '../auth';
+import { config } from '../config';
 import { prisma } from '../db';
+import { sendNandiCodeEmail } from '../mail';
 import { nandiDb } from '../nandiFirebase';
 import { CODE, createCode, showCode as show } from '../nandiLicence';
 import { nandiSettings } from './nandiPurchase';
@@ -126,7 +128,18 @@ nandiCodesRouter.post('/', async (req, res) => {
   const made: string[] = [];
   while (made.length < count) made.push(await createCode(firestore, note, validUntil, name, { email, phone }, { plan, paidAmount: plan === 'paid' ? amount : undefined, paymentRef: plan === 'paid' ? paymentRef : undefined }));
   await audit(req.user!.id, made[0], `nandi_code_create:${made.length}`);
-  res.status(201).json({ codes: made.map((code) => ({ code, display: show(code) })) });
+  // The codes already exist at this point, so a mail failure is reported to the manager instead of failing the request.
+  let emailSent: boolean | null = null; // null: no email address was given
+  if (email) {
+    try {
+      for (const code of made) await sendNandiCodeEmail({ to: email, name: name || 'there', display: show(code), downloadUrl: config.NANDI_DOWNLOAD_URL, validUntil, free: plan !== 'paid' });
+      emailSent = true;
+    } catch (err) {
+      console.error('nandi code email failed', err);
+      emailSent = false;
+    }
+  }
+  res.status(201).json({ codes: made.map((code) => ({ code, display: show(code) })), emailSent });
 });
 
 nandiCodesRouter.delete('/:code', async (req, res) => {
