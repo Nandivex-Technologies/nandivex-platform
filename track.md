@@ -101,3 +101,7 @@
 [2026-12-02 21:03:28 IST] [Claude] Polished the sidebar styling: active accent bar, tighter radius, refined labels and spacing.
 [2026-12-02 22:35:28 IST] [Claude] Removed the Login history page, sidebar item, route and global login API endpoints (per-employee sign-in card kept).
 [2026-12-02 22:36:11 IST] [Claude] Removed Careers (roles, waiting list, public API, sidebar, notifications) from the platform; Contact messages stay (DB tables left in place).
+[2026-12-03 15:18:13 IST] [Claude] Opened PR #83 (remove Reports, Login history and Careers; sidebar polish); auto-merge not enabled yet.
+[2026-12-03 15:21:43 IST] [Claude] PR #83 (Reports, Login history and Careers removal, sidebar polish) merged into main; CI deploy of web and API succeeded, live health ok.
+[2026-12-03 17:58:30 IST] [Claude] PR #84 (email Nandi codes created by a manager) merged into main; CI and deploy of web and API succeeded, app.nandivex.com returns 200.
+[2026-12-03 20:23:38 +05:30] [Claude] Website Nandi purchases, renewals and trials now save plan and contact details on the activation code for the app profile; type check and 10 tests pass, not deployed.
