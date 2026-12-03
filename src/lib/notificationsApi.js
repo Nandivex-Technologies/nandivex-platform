@@ -12,3 +12,12 @@ export function markRead(id) {
 export function markAllRead() {
   return api('/notifications/read-all', { method: 'POST' });
 }
+
+/** Which notifications are on or off for managers and employees (managers only). */
+export function getNotificationSettings() {
+  return api('/notification-settings');
+}
+
+export function saveNotificationSettings(muted) {
+  return api('/notification-settings', { method: 'PUT', body: { muted } });
+}

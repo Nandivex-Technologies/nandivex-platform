@@ -7,7 +7,6 @@ import helmet from 'helmet';
 import { publicOrigins, webOrigins } from './config';
 import { prisma } from './db';
 import { authRouter } from './routes/auth';
-import { careersRouter, publicCareersRouter } from './routes/careers';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
 import { nandiCodesRouter } from './routes/nandiCodes';
@@ -19,7 +18,6 @@ import { profileRouter } from './routes/profile';
 import { rolesRouter } from './routes/roles';
 import { storageRouter } from './routes/storage';
 import { tasksRouter } from './routes/tasks';
-import { updatesRouter } from './routes/updates';
 
 export function createApp() {
   const app = express();
@@ -36,7 +34,6 @@ export function createApp() {
     message: { error: 'Too many requests. Please wait a moment and try again.' },
   }));
   // Public endpoints for the marketing website (nandivex.com): no cookies, and only the website's origins may call them.
-  app.use('/public/careers', cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicCareersRouter);
   app.use('/public/contact', cors({ origin: publicOrigins, methods: ['POST'] }), publicContactRouter);
   app.use('/public/nandi', cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicNandiRouter);
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
@@ -72,12 +69,10 @@ export function createApp() {
   app.use('/notifications', notificationsRouter);
   app.use('/notification-settings', notificationSettingsRouter);
   app.use('/roles', rolesRouter);
-  app.use('/careers', careersRouter);
   app.use('/contact-messages', contactRouter);
   app.use('/nandi-codes', nandiCodesRouter);
   app.use('/payments', paymentsRouter);
   app.use('/tasks', tasksRouter);
-  app.use('/updates', updatesRouter);
   app.use('/storage', storageRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));

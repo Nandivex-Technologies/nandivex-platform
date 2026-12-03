@@ -25,12 +25,6 @@ export async function listLogins(id) {
   return logins;
 }
 
-/** Every employee with sign-in totals: [{ id, name, email, role, lastLoginAt, signIns, failed, lastFailedAt }]. */
-export async function listLoginSummary() {
-  const { employees } = await api('/employees/logins/summary');
-  return employees;
-}
-
 /** Every role used so far, for the role dropdown. */
 export async function listRoles() {
   const { roles } = await api('/roles');

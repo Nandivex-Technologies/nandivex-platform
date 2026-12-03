@@ -24,22 +24,6 @@ function PeopleIcon() {
     </svg>
   );
 }
-function ClockIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
-    </svg>
-  );
-}
-function BriefcaseIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
-      <rect x="3" y="7" width="18" height="13" rx="2" />
-      <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" />
-    </svg>
-  );
-}
 function SettingsIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -98,14 +82,6 @@ function TasksIcon() {
     </svg>
   );
 }
-function UpdatesIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
-      <rect x="4" y="4" width="16" height="16" rx="3" />
-      <path d="M8 9h8M8 13h8M8 17h4" />
-    </svg>
-  );
-}
 function StorageIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -139,10 +115,6 @@ function LogoutIcon() {
 const CRUMBS = [
   { match: (p) => p.startsWith('/admin/employees/new'), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Add employee' }] },
   { match: (p) => /^\/admin\/employees\/[^/]+/.test(p), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Details' }] },
-  { match: (p) => p === '/admin/careers/new', trail: [{ label: 'Website' }, { label: 'Careers', to: '/admin/careers' }, { label: 'Add role' }] },
-  { match: (p) => /^\/admin\/careers\/[^/]+/.test(p), trail: [{ label: 'Website' }, { label: 'Careers', to: '/admin/careers' }, { label: 'Edit role' }] },
-  { match: (p) => p.startsWith('/admin/careers'), trail: [{ label: 'Website' }, { label: 'Careers' }] },
-  { match: (p) => p.startsWith('/admin/logins'), trail: [{ label: 'People' }, { label: 'Login history' }] },
   { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Website' }, { label: 'Contact' }] },
   { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Products' }, { label: 'Payments' }] },
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Products' }, { label: 'Nandi' }] },
@@ -151,7 +123,6 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
   { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Task' }] },
   { match: (p) => p.startsWith('/tasks'), trail: [{ label: 'Tasks' }] },
-  { match: (p) => p.startsWith('/updates'), trail: [{ label: 'Reports' }] },
   { match: (p) => p.startsWith('/settings'), trail: [{ label: 'Settings' }] },
   { match: (p) => p.startsWith('/storage'), trail: [{ label: 'Storage' }] },
   { match: (p) => p.startsWith('/notifications'), trail: [{ label: 'Notifications' }] },
@@ -166,12 +137,10 @@ export default function AdminLayout({ children }) {
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const footRef = useRef(null);
-  const careersActive = pathname.startsWith('/admin/careers');
   const contactActive = pathname.startsWith('/admin/contact');
-  const loginsActive = pathname.startsWith('/admin/logins');
   const nandiActive = pathname.startsWith('/admin/nandi');
   const paymentsActive = pathname.startsWith('/admin/payments');
-  const websiteActive = careersActive || contactActive || nandiActive;
+  const websiteActive = contactActive || nandiActive;
 
   const manager = isManager(user);
   const sections = [
@@ -180,7 +149,6 @@ export default function AdminLayout({ children }) {
       items: [
         { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
         { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
-        { to: '/updates', label: 'Reports', icon: <UpdatesIcon />, active: pathname.startsWith('/updates') },
         { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
       ],
     },
@@ -188,14 +156,12 @@ export default function AdminLayout({ children }) {
       {
         label: 'People',
         items: [
-          { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive && !loginsActive },
-          { to: '/admin/logins', label: 'Login history', icon: <ClockIcon />, active: loginsActive },
+          { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive },
         ],
       },
       {
         label: 'Website',
         items: [
-          { to: '/admin/careers', label: 'Careers', icon: <BriefcaseIcon />, active: careersActive },
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
