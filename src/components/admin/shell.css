@@ -1,16 +1,19 @@
 /* Admin shell: fixed sidebar (collapses to icons), top bar, account chip in the sidebar. */
 .shell { --sb: 260px; --bar: 64px; min-height: 100vh; background: rgb(var(--c-soft)); }
-.shell-sidebar { display: flex; flex-direction: column; background: rgb(var(--c-surface)); border-right: 1px solid rgb(var(--c-line)); padding: 12px 10px; }
+.shell-sidebar { display: flex; flex-direction: column; background: rgb(var(--c-surface)); border-right: 1px solid rgb(var(--c-line)); padding: 14px 12px; }
 .shell-head { flex: none; padding: 2px 10px 12px; margin-bottom: 8px; border-bottom: 1px solid rgb(var(--c-line)); overflow: hidden; }
 .shell-brand { display: flex; align-items: center; height: 32px; }
 .shell-logo { height: 30px; width: auto; max-width: none; }
 .shell-icon { display: none; height: 34px; width: 34px; border-radius: 10px; }
 .shell-nav { display: flex; flex-direction: column; gap: 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
-.shell-label { padding: 2px 12px 4px; font-size: .66rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--c-muted) / .75); white-space: nowrap; overflow: hidden; max-height: 40px; }
-.shell-item { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 10px; font-size: .84rem; font-weight: 500; color: rgb(var(--c-ink) / .82); transition: background-color .15s ease, color .15s ease; }
+.shell-label { padding: 2px 14px 6px; font-size: .66rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgb(var(--c-muted) / .9); white-space: nowrap; overflow: hidden; max-height: 40px; }
+.shell-item { position: relative; display: flex; align-items: center; gap: 12px; min-height: 38px; padding: 7px 12px; margin-bottom: 2px; white-space: nowrap; border-radius: 8px; font-size: .86rem; font-weight: 500; letter-spacing: -.005em; color: rgb(var(--c-ink) / .78); transition: background-color .15s ease, color .15s ease; }
 .shell-item:hover { background: rgb(var(--c-soft)); color: rgb(var(--c-ink)); }
 .shell-item.active { background: rgb(var(--c-tint)); color: rgb(var(--c-accent-dark)); font-weight: 600; }
-.shell-label-gap { margin-top: 8px; }
+.shell-item.active::before { content: ''; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: rgb(var(--c-accent)); }
+.shell-item:hover svg { color: rgb(var(--c-ink) / .8); }
+.shell-item:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: -2px; }
+.shell-label-gap { margin-top: 20px; }
 .shell-group { width: 100%; text-align: left; cursor: pointer; }
 .shell-group.has-active { color: rgb(var(--c-ink)); font-weight: 600; }
 .shell-gcaret { margin-left: auto; display: grid; place-items: center; color: rgb(var(--c-muted)); transition: transform .2s ease; }

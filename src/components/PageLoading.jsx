@@ -9,8 +9,8 @@ export function PageContentLoading() {
   const path = standardPath(pathname);
   const variant = path === '/storage' ? 'files'
     : ['/home', '/tasks'].includes(path) ? 'cards'
-    : ['/profile', '/settings', '/tasks/new', '/admin/employees/new', '/admin/careers/new'].includes(path) ? 'form'
-    : /^\/(?:tasks|admin\/employees|admin\/careers)\/[^/]+/.test(path) ? 'detail'
+    : ['/profile', '/settings', '/tasks/new', '/admin/employees/new'].includes(path) ? 'form'
+    : /^\/(?:tasks|admin\/employees)\/[^/]+/.test(path) ? 'detail'
     : 'rows';
 
   return (

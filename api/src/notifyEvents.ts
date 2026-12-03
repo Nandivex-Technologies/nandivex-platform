@@ -4,18 +4,13 @@ export type Audience = 'managers' | 'employees';
 
 /** Every notification an admin may switch off. Password and security notices are not listed: they always go out. */
 export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; hint: string }[] = [
-  { type: 'update_submitted', audience: 'managers', label: 'Report submitted', hint: 'Someone posts or changes a daily report.' },
-  { type: 'update_blocked', audience: 'managers', label: 'Blocker reported', hint: 'A report mentions a blocker or risk.' },
   { type: 'task_submitted', audience: 'managers', label: 'Task proof handed in', hint: 'An employee submits proof for a task.' },
   { type: 'shared_file_added', audience: 'managers', label: 'Shared file added', hint: 'Someone adds a file to Shared storage.' },
   { type: 'shared_file_replaced', audience: 'managers', label: 'Shared file replaced', hint: 'Someone replaces a file in Shared storage.' },
   { type: 'contact_message', audience: 'managers', label: 'Website message', hint: 'Someone writes through the contact form.' },
-  { type: 'waitlist_joined', audience: 'managers', label: 'Waiting list sign-up', hint: 'Someone joins a careers waiting list.' },
   { type: 'employee_added', audience: 'managers', label: 'Employee added', hint: 'A new person is added to the team.' },
   { type: 'employee_removed', audience: 'managers', label: 'Employee removed', hint: 'A person is removed from the team.' },
   { type: 'first_signin', audience: 'managers', label: 'First sign-in', hint: 'A new employee signs in for the first time.' },
-  { type: 'update_reminder', audience: 'employees', label: 'Report reminder', hint: 'A manager reminds people who have not posted a report.' },
-  { type: 'update_reviewed', audience: 'employees', label: 'Report reviewed', hint: 'A manager reviews their report.' },
   { type: 'task_assigned', audience: 'employees', label: 'Task assigned', hint: 'A task is given to them.' },
   { type: 'task_approved', audience: 'employees', label: 'Task approved', hint: 'Their proof is accepted.' },
   { type: 'task_rejected', audience: 'employees', label: 'Task needs more proof', hint: 'Their proof is sent back.' },

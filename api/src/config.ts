@@ -14,7 +14,7 @@ const schema = z.object({
     .min(1)
     .default('http://localhost:5180')
     .refine((v) => v.split(',').every((u) => URL.canParse(u.trim())), 'WEB_URL must be one or more URLs separated by commas'),
-  // Sites allowed to call the public website endpoints (careers, contact, Nandi purchase) from a browser.
+  // Sites allowed to call the public website endpoints (contact, Nandi purchase) from a browser.
   PUBLIC_ORIGINS: z
     .string()
     .default('https://nandivex.com,https://www.nandivex.com')

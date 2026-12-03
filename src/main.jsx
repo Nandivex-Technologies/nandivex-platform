@@ -27,12 +27,9 @@ const Login = lazy(() => import('./pages/Login.jsx'));
 /* Sign-in-only builds drop the following imports. */
 const WorkspaceLayout = APP_ENABLED ? lazy(() => import('./components/admin/WorkspaceLayout.jsx')) : null;
 const Employees = APP_ENABLED ? lazy(() => import('./pages/admin/Employees.jsx')) : null;
-const Careers = APP_ENABLED ? lazy(() => import('./pages/admin/Careers.jsx')) : null;
-const LoginHistory = APP_ENABLED ? lazy(() => import('./pages/admin/LoginHistory.jsx')) : null;
 const ContactMessages = APP_ENABLED ? lazy(() => import('./pages/admin/ContactMessages.jsx')) : null;
 const Payments = APP_ENABLED ? lazy(() => import('./pages/admin/Payments.jsx')) : null;
 const NandiCodes = APP_ENABLED ? lazy(() => import('./pages/admin/NandiCodes.jsx')) : null;
-const CareerRole = APP_ENABLED ? lazy(() => import('./pages/admin/CareerRole.jsx')) : null;
 const AddEmployee = APP_ENABLED ? lazy(() => import('./pages/admin/AddEmployee.jsx')) : null;
 const ChangePassword = APP_ENABLED ? lazy(() => import('./pages/ChangePassword.jsx')) : null;
 const ForgotPassword = APP_ENABLED ? lazy(() => import('./pages/ForgotPassword.jsx')) : null;
@@ -44,7 +41,6 @@ const Tasks = APP_ENABLED ? lazy(() => import('./pages/Tasks.jsx')) : null;
 const TaskPerson = APP_ENABLED ? lazy(() => import('./pages/TaskPerson.jsx')) : null;
 const TaskNew = APP_ENABLED ? lazy(() => import('./pages/TaskNew.jsx')) : null;
 const Notifications = APP_ENABLED ? lazy(() => import('./pages/Notifications.jsx')) : null;
-const Updates = APP_ENABLED ? lazy(() => import('./pages/Updates.jsx')) : null;
 const Settings = APP_ENABLED ? lazy(() => import('./pages/Settings.jsx')) : null;
 const Storage = APP_ENABLED ? lazy(() => import('./pages/Storage.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
@@ -59,12 +55,9 @@ const TITLES = [
   ['/profile', 'Profile'],
   ['/tasks/new', 'New task'],
   ['/tasks', 'Tasks'],
-  ['/updates', 'Updates'],
   ['/storage', 'Storage'],
   ['/notifications', 'Notifications'],
-  ['/admin/careers', 'Careers'],
   ['/admin/contact', 'Contact messages'],
-  ['/admin/logins', 'Login history'],
   ['/admin/nandi', 'Nandi'],
   ['/admin/payments', 'Payments'],
   ['/admin/employees', 'Employees'],
@@ -107,17 +100,12 @@ function App() {
                 <Route path="/tasks/for/:id" element={<RequireAuth manager><TaskPerson /></RequireAuth>} />
                 <Route path="/tasks/:id" element={<TaskDetail />} />
                 <Route path="/notifications" element={<Notifications />} />
-                <Route path="/updates" element={<Updates />} />
                 <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
                 <Route path="/storage" element={<Storage />} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
-                <Route path="/admin/logins" element={<RequireAuth manager><LoginHistory /></RequireAuth>} />
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><NandiCodes /></RequireAuth>} />
-                <Route path="/admin/careers"element={<RequireAuth manager><Careers /></RequireAuth>} />
                 <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
-                <Route path="/admin/careers/new" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
-                <Route path="/admin/careers/:id" element={<RequireAuth manager><CareerRole /></RequireAuth>} />
                 <Route path="/admin/employees/new" element={<RequireAuth manager><AddEmployee /></RequireAuth>} />
                 <Route path="/admin/employees/:id" element={<RequireAuth manager><EmployeeProfile /></RequireAuth>} />
               </Route>

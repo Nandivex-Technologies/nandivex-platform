@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import Switch from './Switch.jsx';
 import { useToast } from './Toast.jsx';
-import Modal from './updates/Modal.jsx';
-import { saveNotificationSettings } from '../lib/updatesApi.js';
+import Modal from './Modal.jsx';
+import { saveNotificationSettings } from '../lib/notificationsApi.js';
 
 const GROUPS = [
   ['managers', 'Admin notifications', 'Sent to Founders, Co-Founders and Admins.'],
