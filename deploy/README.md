@@ -1,7 +1,7 @@
 # Deploying the API
 
-The web app deploys by itself to GitHub Pages (`.github/workflows/deploy.yml`). The API runs in Docker on the
-AWS app server (`parakh-production-app`, shared with Parakh) and is deployed by `.github/workflows/deploy-api.yml`.
+The web app deploys through the `deploy-web` job in CI (see below). The API runs in Docker on the
+AWS app server (`nandivex-app`, a t4g.small shared only with the company website) and is deployed by `.github/workflows/deploy-api.yml`.
 
 ## What happens on a merge
 
