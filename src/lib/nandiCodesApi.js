@@ -10,10 +10,9 @@ export async function getNandiCodes() {
 export const getNandiSettings = () => api('/nandi-codes/settings');
 export const saveNandiSettings = (price, validDays) => api('/nandi-codes/settings', { method: 'PUT', body: { price, validDays } });
 
-/** Makes [count] new codes. Returns [{ code, display }]. */
-export async function createNandiCodes(count, note, extra = {}) {
-  const { codes } = await api('/nandi-codes', { method: 'POST', body: { count, note, ...extra } });
-  return codes;
+/** Makes [count] new codes and emails them if an address is given. Returns { codes: [{ code, display }], emailSent }. */
+export function createNandiCodes(count, note, extra = {}) {
+  return api('/nandi-codes', { method: 'POST', body: { count, note, ...extra } });
 }
 
 /** Permanently deletes a code and the person's record. A phone that used it is unregistered. */
