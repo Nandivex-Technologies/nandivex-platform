@@ -122,7 +122,7 @@ export default function Employees() {
               <span>Name</span><span>Employee ID</span><span>Role</span><span>Last active</span>
             </li>
             {shown.map((p) => (
-              <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] lg:items-center lg:gap-4">
+              <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid grid-cols-1 cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] lg:items-center lg:gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-sm font-bold text-accent-dark">{initials(p.name)}</span>
                   <span className="min-w-0"><Link to={`/admin/employees/${p.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold group-hover:text-accent">{p.name}</Link><span className="block text-xs text-muted">Added {fmtDate(p.createdAt)}</span></span>

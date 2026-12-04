@@ -31,7 +31,7 @@ function Card({ title, error, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-card">
       <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">{title}</h2>
-      <div className="grid gap-5 p-6 sm:grid-cols-2 sm:p-8">
+      <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2 sm:p-8">
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600 sm:col-span-2">{error}</p>}
         {children}
       </div>

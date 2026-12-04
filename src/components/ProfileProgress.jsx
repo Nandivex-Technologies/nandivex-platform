@@ -35,7 +35,7 @@ export default function ProfileProgress({ items }) {
       <div className="mt-5 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Profile completed">
         <div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${percent}%` }} />
       </div>
-      <ul className="mt-5 grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <ul className="mt-5 grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2 lg:grid-cols-4">
         {items.map((i) => (
           <li key={i.label} className={`flex items-center gap-2 ${i.done ? 'text-ink' : 'text-muted'}`}>
             <Tick done={i.done} />

@@ -4,10 +4,10 @@ export function Skeleton({ className = '' }) {
 
 const layouts = {
   rows: 'grid gap-2',
-  cards: 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3',
+  cards: 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3',
   files: 'grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6',
   detail: 'grid grid-cols-1 gap-4',
-  form: 'grid gap-4 sm:grid-cols-2',
+  form: 'grid grid-cols-1 gap-4 sm:grid-cols-2',
 };
 
 export default function LoadingSkeleton({ variant = 'rows', count = 3, label = 'Loading…', className = '' }) {
