@@ -35,7 +35,7 @@ const createBody = z.object({
   count: z.coerce.number().int().min(1, 'Make at least 1 code.').max(50, 'Make at most 50 codes at a time.').default(1),
   note: z.string().trim().max(60, 'Keep the note under 60 characters.').optional().default(''),
   name: z.string().trim().max(60, 'Keep the name under 60 characters.').optional().default(''),
-  email: z.union([z.literal(''), z.string().trim().email('That email does not look right.').max(120)]).optional().default(''),
+  email: z.union([z.literal(''), z.string().trim().toLowerCase().email('That email does not look right.').max(120)]).optional().default(''),
   phone: z.string().trim().max(30, 'Keep the phone number under 30 characters.').optional().default(''),
   validDays: optional(z.coerce.number().int().min(1, 'Days must be at least 1.').max(3650, 'Days is too long.')),
 });

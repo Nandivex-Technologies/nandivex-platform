@@ -4,8 +4,10 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from '../config';
 import { prisma } from '../db';
+import { heldCode, heldCodes } from '../heldCodes';
 import { sendProductCodeEmail } from '../mail';
 import { latestApkUrl } from '../apkDownload';
+import { purchaseBlock, trialBlock } from '../planRules';
 import { livePrice } from '../pricing';
 import { productDb } from '../productFirebase';
 import { createCode, markRenewed, normaliseCode, showCode } from '../productLicence';
@@ -138,14 +140,25 @@ export function publicProductRouter(product: Product) {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
     const { name, email, phone, renewCode, website } = parsed.data;
     if (website) return res.status(400).json({ error: 'Could not start the payment.' });
-    if (!paymentsConfigured() || !product.updatesUrl) return res.status(503).json({ error: notOpen });
+    const firestore = productDb(product);
+    if (!paymentsConfigured() || !product.updatesUrl || !firestore) return res.status(503).json({ error: notOpen });
 
     let renew: string | null = null;
-    if (renewCode) {
-      renew = normaliseCode(renewCode, product.prefix);
-      const firestore = productDb(product);
-      if (!renew || !firestore) return res.status(400).json({ error: 'That activation code is not valid.' });
-      if (!(await firestore.collection('codes').doc(renew).get()).exists) return res.status(400).json({ error: 'That activation code was not found.' });
+    // Checked before any money moves: no second paid plan while one is running, whether found by email or by the code.
+    try {
+      const held = await heldCodes(product, firestore, email);
+      if (renewCode) {
+        renew = normaliseCode(renewCode, product.prefix);
+        if (!renew) return res.status(400).json({ error: 'That activation code is not valid.' });
+        const current = (await firestore.collection('codes').doc(renew).get()).data();
+        if (!current) return res.status(400).json({ error: 'That activation code was not found.' });
+        held.push(heldCode(current));
+      }
+      const blocked = purchaseBlock(product.name, held);
+      if (blocked) return res.status(409).json({ error: blocked });
+    } catch (err) {
+      console.error(`${product.key} plan check failed`, err);
+      return res.status(502).json({ error: 'Could not start the payment. Please try again.' });
     }
 
     const s = await productSettings(product);
@@ -201,6 +214,14 @@ export function publicProductRouter(product: Product) {
     if (website) return res.status(400).json({ error: 'Could not start the trial.' });
     const firestore = productDb(product);
     if (!firestore || !product.updatesUrl) return res.status(503).json({ error: 'The free trial is not available right now. Please try again soon.' });
+
+    try {
+      const blocked = trialBlock(product.name, await heldCodes(product, firestore, email));
+      if (blocked) return res.status(409).json({ error: blocked });
+    } catch (err) {
+      console.error(`${product.key} plan check failed`, err);
+      return res.status(502).json({ error: 'Could not start the trial. Please try again.' });
+    }
 
     const mail = emailKey(email);
     const number = phoneKey(phone);
