@@ -93,7 +93,7 @@ export default function ContactMessages() {
                         <button type="button" onClick={() => setOpenId(open ? null : m.id)} aria-expanded={open} className="min-w-0 flex-1 text-left">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className={m.status === 'new' ? 'font-extrabold' : 'font-semibold'}>{m.name}</span>
-                            <span className="text-[13px] text-muted">{m.email}</span>
+                            <span className="min-w-0 break-all text-[13px] text-muted">{m.email}</span>
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                             {m.topic && <span className="rounded-full bg-tint px-2.5 py-0.5 font-semibold text-accent-dark">{m.topic}</span>}
@@ -105,8 +105,8 @@ export default function ContactMessages() {
                       {open && (
                         <div className="mt-3 space-y-3 rounded-xl bg-soft/60 p-4 text-sm">
                           <p className="whitespace-pre-wrap break-words leading-relaxed">{m.message}</p>
-                          <dl className="grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
-                            <div><dt className="inline font-semibold">Email: </dt><dd className="inline"><a href={`mailto:${m.email}`} className="text-accent hover:underline">{m.email}</a></dd></div>
+                          <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
+                            <div><dt className="inline font-semibold">Email: </dt><dd className="inline break-all"><a href={`mailto:${m.email}`} className="text-accent hover:underline">{m.email}</a></dd></div>
                             {m.phone && <div><dt className="inline font-semibold">Phone: </dt><dd className="inline"><a href={`tel:${m.phone}`} className="text-accent hover:underline">{m.phone}</a></dd></div>}
                             {m.company && <div><dt className="inline font-semibold">Company: </dt><dd className="inline">{m.company}</dd></div>}
                             {m.budget && <div><dt className="inline font-semibold">Budget: </dt><dd className="inline">{m.budget}</dd></div>}

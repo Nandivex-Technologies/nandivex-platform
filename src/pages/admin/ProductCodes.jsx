@@ -189,7 +189,7 @@ export default function ProductCodes({ product, name }) {
               <p className="mt-1 text-sm text-muted">What a customer pays on nandivex.com, and how long one payment keeps the app active.</p>
             </header>
             <form onSubmit={saveSettings}>
-              <div className="grid gap-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
+              <div className="grid grid-cols-1 gap-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
                 <label className="block">
                   <span className="text-[13px] font-semibold">Regular price</span>
                   <div className="mt-1.5 flex items-center rounded-xl border border-line bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
@@ -242,7 +242,7 @@ export default function ProductCodes({ product, name }) {
           <section className="rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-8">
             <h2 className="font-display text-lg font-bold">Make a free access code</h2>
             <form onSubmit={create} className="mt-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="block text-[13px] font-semibold">
                 Name <span className="text-red-600"> *</span>
                 <input required type="text" maxLength={60} placeholder="Person or school" value={person.name} onChange={setField('name')} autoComplete="off" className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
@@ -288,7 +288,7 @@ export default function ProductCodes({ product, name }) {
                 <p className="mt-1 text-sm text-muted">Open Create code and send the code to the person.</p>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {shown.map((c) => {
                   const left = daysLeft(c.validUntil);
                   const t = tone(c, left);

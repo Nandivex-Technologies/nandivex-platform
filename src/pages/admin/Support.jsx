@@ -113,7 +113,7 @@ export default function Support() {
                           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                             <span className="rounded-full bg-tint px-2.5 py-0.5 font-semibold text-accent-dark">{r.productName}</span>
                             <span className="rounded-full border border-line px-2.5 py-0.5 font-semibold text-muted">{STATUS_LABEL[r.status]}</span>
-                            <span className="text-muted">{r.email}</span>
+                            <span className="min-w-0 break-all text-muted">{r.email}</span>
                             <span className="text-muted">{when(r.createdAt)}</span>
                           </span>
                           {!open && <span className="mt-1.5 block truncate text-sm text-muted">{r.details}</span>}
@@ -121,7 +121,7 @@ export default function Support() {
                         {open && (
                           <div className="mt-3 space-y-3 rounded-xl bg-soft/60 p-4 text-sm">
                             <p className="whitespace-pre-wrap break-words leading-relaxed">{r.details}</p>
-                            <dl className="grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
+                            <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">
                               <div><dt className="inline font-semibold">Email: </dt><dd className="inline break-all"><a href={`mailto:${r.email}`} className="text-accent hover:underline">{r.email}</a></dd></div>
                               {facts.map(([label, value]) => <div key={label}><dt className="inline font-semibold">{label}: </dt><dd className="inline break-words">{value}</dd></div>)}
                             </dl>

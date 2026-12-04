@@ -36,7 +36,7 @@ export default function Payments() {
 
       {payments && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-line bg-surface p-5 shadow-card"><p className="text-xs text-muted">Paid</p><p className="mt-1 font-display text-2xl font-bold text-emerald-700">{paidList.length}</p><p className="text-xs text-muted">₹{total.toLocaleString('en-IN')} received</p></div>
             <div className="rounded-2xl border border-line bg-surface p-5 shadow-card"><p className="text-xs text-muted">Not paid</p><p className="mt-1 font-display text-2xl font-bold text-amber-700">{unpaidList.length}</p><p className="text-xs text-muted">Opened the checkout, did not finish</p></div>
             <div className="rounded-2xl border border-line bg-surface p-5 shadow-card"><p className="text-xs text-muted">All attempts</p><p className="mt-1 font-display text-2xl font-bold">{inProduct.length}</p></div>

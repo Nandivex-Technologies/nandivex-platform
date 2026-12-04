@@ -122,7 +122,7 @@ export default function AddEmployee() {
   return (
     <>
       <form onSubmit={submit} noValidate className="rounded-2xl border border-line bg-surface shadow-card">
-        <div className="grid gap-5 p-6 sm:grid-cols-2 sm:p-8">
+        <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2 sm:p-8">
           <div>
             <label htmlFor="emp-name" className="mb-1.5 block text-sm font-semibold">Full name<Req /></label>
             <input id="emp-name" value={values.name} onChange={set('name')} autoComplete="off" placeholder="Full name" aria-invalid={!!errors.name} aria-describedby={errors.name ? 'emp-name-err' : undefined} className={cls('name')} />

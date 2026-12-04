@@ -114,7 +114,7 @@ export default function TaskNew() {
           <AssigneePicker people={people ? everyone : null} currentUserId={user?.id} value={v.assigneeIds}
             onChange={set('assigneeIds')} error={errors.assigneeIds} disabled={busy} />
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Field id="t-due" label="Due date" hint="Optional.">
               <DatePicker id="t-due" value={v.dueDate} onChange={set('dueDate')} min={today()} max="2100-12-31" placeholder="No due date" />
             </Field>

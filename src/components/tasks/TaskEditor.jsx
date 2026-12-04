@@ -69,7 +69,7 @@ export default function TaskEditor({ task, onSave, onDiscard }) {
         <p className="mt-1 text-sm text-muted">{task.scheduledAt ? 'Save to update when this task is sent to the assignee.' : 'The assignee will see your changes after you save.'}</p>
       </header>
       <fieldset disabled={busy || stale} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div>
             <label htmlFor="e-title" className="mb-1.5 block text-sm font-semibold">Title</label>
             <input id="e-title" value={details.title} onChange={(event) => set('title', event.target.value)} maxLength={120} className="field" />

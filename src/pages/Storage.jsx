@@ -400,7 +400,7 @@ function People({ onPick }) {
   return (
     <div className="space-y-4">
       <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or role" aria-label="Search people" className="field sm:max-w-sm" />
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((p) => (
           <li key={p.id}>
             <PersonCard person={p} onPick={onPick} />

@@ -18,7 +18,7 @@ export default function AssignmentTiming({ value, onChange, error, disabled }) {
         ))}
       </div>
       {value.scheduled && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor={`${id}-date`} className="mb-1.5 block text-sm font-semibold">Assignment date</label>
             <DatePicker id={`${id}-date`} value={value.date} min={today} referenceDate={today} max="2100-12-31"

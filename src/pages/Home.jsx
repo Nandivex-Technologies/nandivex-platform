@@ -50,7 +50,7 @@ function StorageUsage({ userId }) {
         <Link to="/storage" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-accent hover:text-accent">Open storage</Link>
       </div>
       {error ? <p role="alert" className="p-6 text-[13px] text-red-600">{error}</p> : !data ? <LoadingSkeleton variant="cards" count={3} className="p-6 sm:p-8" /> : (
-        <div className="grid gap-3 p-6 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
           <UsageBar label="Organization shared" used={data.shared.bytes} total={data.shared.quota} />
           <UsageBar label="My personal space" used={mine?.bytes ?? 0} total={data.quota} />
           <UsageBar label="All employees' personal space" used={everyone} total={data.people.length * data.quota} />
@@ -77,7 +77,7 @@ function MyStorage() {
         <Link to="/storage" className="btn-line !py-2 text-[13px]">Open storage</Link>
       </div>
       {usage ? (
-        <div className="grid gap-3 p-6 sm:grid-cols-2 sm:p-8">
+        <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2 sm:p-8">
           <UsageBar label="Organization shared" used={usage.shared.bytes} total={usage.shared.quota} />
           <UsageBar label="My personal space" used={usage.personal.bytes} total={usage.personal.quota} />
         </div>

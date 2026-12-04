@@ -100,7 +100,7 @@ function PeopleView() {
               <p className="mt-1 text-sm text-muted">{people.length === 0 ? 'Add an employee first, then give them tasks.' : 'Try a different name or role.'}</p>
             </div>
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {shown.map((p) => <li key={p.id}><PersonCard person={p} tasks={byPerson.get(p.id) || []} you={p.id === user?.id} /></li>)}
             </ul>
           )}

@@ -201,7 +201,7 @@ export default function TaskDetail() {
             <h1 className="min-w-0 break-words text-2xl">{task.title}</h1>
             <StatusBadge status={task.status} />
           </div>
-          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             <Meta label="For">{manager ? <Link to={`/tasks/for/${task.assignee.id}`} className="font-semibold text-accent hover:text-accent-dark">{task.assignee.name}</Link> : task.assignee.name}<span className="text-muted">, {task.assignee.role}</span></Meta>
             {task.createdBy && <Meta label="Assigned by">{task.createdBy.name}</Meta>}
             <Meta label="Due">{task.dueDate ? <span className={late ? 'font-semibold text-red-600' : ''}>{fmtDate(task.dueDate)}{late ? ' (overdue)' : ''}</span> : <span className="text-muted">No due date</span>}</Meta>

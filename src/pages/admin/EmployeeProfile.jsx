@@ -19,7 +19,7 @@ function Card({ title, children }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-card">
       <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">{title}</h2>
-      <dl className="grid gap-x-6 gap-y-5 p-6 sm:grid-cols-2 sm:p-8">{children}</dl>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-5 p-6 sm:grid-cols-2 sm:p-8">{children}</dl>
     </section>
   );
 }
@@ -108,7 +108,7 @@ function AccountCard({ id, p, onSaved }) {
   return (
     <section className="rounded-2xl border border-line bg-surface shadow-card">
       <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">Account</h2>
-      <form onSubmit={save} noValidate className="grid gap-5 p-6 sm:grid-cols-2 sm:p-8">
+      <form onSubmit={save} noValidate className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2 sm:p-8">
         <div>
           <label htmlFor="acc-name" className="mb-1.5 block text-sm font-semibold">Full name</label>
           <input id="acc-name" value={v.name} onChange={(e) => set('name')(e.target.value)} autoComplete="off" aria-invalid={!!errors.name} className={input('name')} />
