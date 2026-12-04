@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import { prisma } from '../db';
 import { sendNandiCodeEmail } from '../mail';
+import { latestApkUrl } from '../nandiDownload';
 import { nandiDb } from '../nandiFirebase';
 import { emailKey, phoneKey } from '../trialKeys';
 import { CODE, createCode, markRenewed, showCode } from '../nandiLicence';
@@ -83,6 +84,17 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many attempts from this connection. Please try again later.' },
+});
+
+/** The Download button on nandivex.com/nandi: sends the browser to the newest APK. */
+publicNandiRouter.get('/download', async (_req, res) => {
+  try {
+    const url = await latestApkUrl();
+    res.set('Cache-Control', 'no-store').redirect(302, url);
+  } catch (err) {
+    console.error('nandi download failed', err);
+    res.status(502).type('text').send('The download is not available right now. Please try again in a few minutes.');
+  }
 });
 
 publicNandiRouter.get('/price', async (_req, res) => {
