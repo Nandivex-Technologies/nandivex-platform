@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { createNandiCodes, getNandiCodes, getNandiSettings, removeNandiCode, revokeNandiCode, saveNandiSettings, unrevokeNandiCode } from '../../lib/nandiCodesApi.js';
+import { productCodesApi } from '../../lib/productCodesApi.js';
 
 const icon = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const TrashIcon = () => <svg {...icon}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
@@ -66,9 +66,13 @@ function DialSelect({ value, onChange }) {
 }
 const daysLeft = (iso) => (iso ? Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000) : null);
 
-/** Activation codes for the Nandi voice assistant app. One code works on one phone. */
-export default function NandiCodes() {
+/** Today in India as YYYY-MM-DD, the earliest last day an offer can have. */
+const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+
+/** Activation codes, price and offers of one app sold with codes. One code works on one phone. */
+export default function ProductCodes({ product, name }) {
   const toast = useToast();
+  const codesApi = useMemo(() => productCodesApi(product), [product]);
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
   const [section, setSection] = useState('users');
@@ -81,20 +85,29 @@ export default function NandiCodes() {
 
   const [price, setPrice] = useState('');
   const [days, setDays] = useState('');
+  const [offerPrice, setOfferPrice] = useState('');
+  const [offerEnds, setOfferEnds] = useState('');
+  const [livePrice, setLivePrice] = useState(null);
 
-  const load = useCallback(() => getNandiCodes().then(setList).catch((err) => setError(err.message)), []);
+  const showSettings = useCallback((s) => {
+    setPrice(String(s.price));
+    setDays(String(s.validDays));
+    setOfferPrice(s.offerPrice == null ? '' : String(s.offerPrice));
+    setOfferEnds(s.offerEndsOn || '');
+    setLivePrice(s.livePrice);
+  }, []);
+
+  const load = useCallback(() => codesApi.list().then(setList).catch((err) => setError(err.message)), [codesApi]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    getNandiSettings().then((s) => { setPrice(String(s.price)); setDays(String(s.validDays)); }).catch(() => {});
-  }, []);
+    codesApi.settings().then(showSettings).catch(() => {});
+  }, [codesApi, showSettings]);
 
   async function saveSettings(e) {
     e.preventDefault();
     setBusy(true);
     try {
-      const s = await saveNandiSettings(Number(price), Number(days));
-      setPrice(String(s.price));
-      setDays(String(s.validDays));
+      showSettings(await codesApi.saveSettings({ price: Number(price), validDays: Number(days), offerPrice, offerEndsOn: offerEnds }));
       toast.success('Saved. New purchases use this price.');
     } catch (err) {
       toast.error(err.message);
@@ -120,7 +133,7 @@ export default function NandiCodes() {
     e.preventDefault();
     setBusy(true);
     try {
-      const { codes: made, emailSent } = await createNandiCodes(1, '', { ...person, phone: `${dial.split(' ')[1]} ${person.phone.trim()}`, validDays: Number(person.validDays), plan: 'free' });
+      const { codes: made, emailSent } = await codesApi.create(1, '', { ...person, phone: `${dial.split(' ')[1]} ${person.phone.trim()}`, validDays: Number(person.validDays), plan: 'free' });
       setFresh(made);
       setPerson({ name: '', email: '', phone: '', validDays: '' });
       if (emailSent === false) toast.error(`Code created, but the email to ${person.email} could not be sent. Copy the code and send it yourself.`);
@@ -136,9 +149,9 @@ export default function NandiCodes() {
   async function confirmRemove() {
     setBusy(true);
     try {
-      if (removing.mode === 'delete') await removeNandiCode(removing.code);
-      else if (removing.mode === 'unrevoke') await unrevokeNandiCode(removing.code);
-      else await revokeNandiCode(removing.code);
+      if (removing.mode === 'delete') await codesApi.remove(removing.code);
+      else if (removing.mode === 'unrevoke') await codesApi.unrevoke(removing.code);
+      else await codesApi.revoke(removing.code);
       toast.success(removing.mode === 'delete' ? 'Code deleted' : removing.mode === 'unrevoke' ? 'Code unrevoked' : 'Code revoked');
       await load();
       setRemoving(null);
@@ -154,11 +167,11 @@ export default function NandiCodes() {
     <>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl">Nandi</h1>
-          <p className="mt-1 text-sm text-muted">The Nandi voice assistant app: who uses it, activation codes and the price. Each code works on one phone.</p>
+          <h1 className="text-2xl">{name}</h1>
+          <p className="mt-1 text-sm text-muted">The {name} voice assistant app: who uses it, activation codes, the price and offers. Each code works on one phone.</p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Nandi sections">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={`${name} sections`}>
           {sections.map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)}
               className={`rounded-full border px-5 py-2 text-sm font-semibold transition ${section === key ? 'border-accent bg-accent text-white shadow-lift' : 'border-line bg-surface text-muted hover:border-accent hover:text-accent'}`}>
@@ -178,12 +191,12 @@ export default function NandiCodes() {
             <form onSubmit={saveSettings}>
               <div className="grid gap-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
                 <label className="block">
-                  <span className="text-[13px] font-semibold">Price</span>
+                  <span className="text-[13px] font-semibold">Regular price</span>
                   <div className="mt-1.5 flex items-center rounded-xl border border-line bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
                     <span className="pl-3.5 text-sm text-muted">₹</span>
                     <input required type="number" min="1" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className="w-full bg-transparent px-2 py-2.5 text-sm outline-none" />
                   </div>
-                  <span className="mt-1.5 block text-xs text-muted">Charged once per purchase or renewal.</span>
+                  <span className="mt-1.5 block text-xs text-muted">Charged once per purchase or renewal when no offer is running.</span>
                 </label>
                 <label className="block">
                   <span className="text-[13px] font-semibold">Access period</span>
@@ -193,10 +206,28 @@ export default function NandiCodes() {
                   </div>
                   <span className="mt-1.5 block text-xs text-muted">Renewing with the same code adds these days again.</span>
                 </label>
+                <label className="block">
+                  <span className="text-[13px] font-semibold">Offer price <span className="font-normal text-muted">(optional)</span></span>
+                  <div className="mt-1.5 flex items-center rounded-xl border border-line bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+                    <span className="pl-3.5 text-sm text-muted">₹</span>
+                    <input required={Boolean(offerEnds)} type="number" min="1" step="0.01" placeholder="No offer" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} className="w-full bg-transparent px-2 py-2.5 text-sm outline-none" />
+                  </div>
+                  <span className="mt-1.5 block text-xs text-muted">Lower than the regular price. Clear both offer boxes to end an offer.</span>
+                </label>
+                <label className="block">
+                  <span className="text-[13px] font-semibold">Offer valid till</span>
+                  <input required={Boolean(offerPrice)} type="date" min={offerPrice ? today() : undefined} value={offerEnds} onChange={(e) => setOfferEnds(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-accent focus:ring-4 focus:ring-accent/15" />
+                  <span className="mt-1.5 block text-xs text-muted">The last day of the offer. The regular price returns the next day.</span>
+                </label>
               </div>
               <div className="mx-6 mb-6 rounded-xl bg-soft/60 px-4 py-3 text-sm sm:mx-8">
                 {Number(price) > 0 && Number(days) > 0
-                  ? <>Customers pay <b>₹{Number(price)}</b> for <b>{Number(days)} days</b> <span className="text-muted">(about ₹{(Number(price) / Number(days)).toFixed(2)} per day)</span>.</>
+                  ? <>
+                      {Number(offerPrice) > 0 && offerEnds >= today()
+                        ? <>Till <b>{dateOf(`${offerEnds}T12:00:00+05:30`)}</b> customers pay <b>₹{Number(offerPrice)}</b> for <b>{Number(days)} days</b>, shown against <s>₹{Number(price)}</s>. After that, ₹{Number(price)}.</>
+                        : <>Customers pay <b>₹{Number(price)}</b> for <b>{Number(days)} days</b> <span className="text-muted">(about ₹{(Number(price) / Number(days)).toFixed(2)} per day)</span>.</>}
+                      {livePrice !== null && <span className="mt-1 block text-xs text-muted">Saved price right now: ₹{livePrice}</span>}
+                    </>
                   : <span className="text-muted">Enter a price and a period to see the summary.</span>}
               </div>
               <footer className="flex flex-col-reverse items-start justify-between gap-3 border-t border-line bg-soft/30 px-6 py-4 sm:flex-row sm:items-center sm:px-8">

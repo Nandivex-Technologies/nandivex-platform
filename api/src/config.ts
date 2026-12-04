@@ -44,13 +44,18 @@ const schema = z.object({
   // Service account JSON (or base64 of it) of the Firebase project nandi-assistant. Lets managers manage Nandi app
   // activation codes. Without it the Nandi codes page says the app is not connected.
   NANDI_FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
-  // Selling the Nandi app on nandivex.com (one-time Razorpay payments; price and days are set on the platform).
+  // The same for the Vasuki app (Firebase project vasuki-nandivex).
+  VASUKI_FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
+  // Selling the apps on nandivex.com (one-time Razorpay payments; price, offer and days are set on the platform).
   // Without the key pair the Buy button says it is not open yet.
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   // Where buyers download the app. Sent in the code email.
   NANDI_DOWNLOAD_URL: z.string().url().default('https://nandivex.com/nandi'),
+  VASUKI_DOWNLOAD_URL: z.string().url().default('https://nandivex.com/vasuki'),
+  // Where Vasuki releases are published (latest.json and apk/). Until it is set, Vasuki cannot be bought or tried.
+  VASUKI_UPDATES_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
   // Optional first admin, created only while there are no users yet.
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().email().optional(),

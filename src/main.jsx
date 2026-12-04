@@ -29,7 +29,7 @@ const WorkspaceLayout = APP_ENABLED ? lazy(() => import('./components/admin/Work
 const Employees = APP_ENABLED ? lazy(() => import('./pages/admin/Employees.jsx')) : null;
 const ContactMessages = APP_ENABLED ? lazy(() => import('./pages/admin/ContactMessages.jsx')) : null;
 const Payments = APP_ENABLED ? lazy(() => import('./pages/admin/Payments.jsx')) : null;
-const NandiCodes = APP_ENABLED ? lazy(() => import('./pages/admin/NandiCodes.jsx')) : null;
+const ProductCodes = APP_ENABLED ? lazy(() => import('./pages/admin/ProductCodes.jsx')) : null;
 const AddEmployee = APP_ENABLED ? lazy(() => import('./pages/admin/AddEmployee.jsx')) : null;
 const ChangePassword = APP_ENABLED ? lazy(() => import('./pages/ChangePassword.jsx')) : null;
 const ForgotPassword = APP_ENABLED ? lazy(() => import('./pages/ForgotPassword.jsx')) : null;
@@ -59,6 +59,7 @@ const TITLES = [
   ['/notifications', 'Notifications'],
   ['/admin/contact', 'Contact messages'],
   ['/admin/nandi', 'Nandi'],
+  ['/admin/vasuki', 'Vasuki'],
   ['/admin/payments', 'Payments'],
   ['/admin/employees', 'Employees'],
   ['/admin', 'Employees'],
@@ -104,7 +105,8 @@ function App() {
                 <Route path="/storage" element={<Storage />} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
-                <Route path="/admin/nandi" element={<RequireAuth manager><NandiCodes /></RequireAuth>} />
+                <Route path="/admin/nandi" element={<RequireAuth manager><ProductCodes key="nandi" product="nandi" name="Nandi" /></RequireAuth>} />
+                <Route path="/admin/vasuki" element={<RequireAuth manager><ProductCodes key="vasuki" product="vasuki" name="Vasuki" /></RequireAuth>} />
                 <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
                 <Route path="/admin/employees/new" element={<RequireAuth manager><AddEmployee /></RequireAuth>} />
                 <Route path="/admin/employees/:id" element={<RequireAuth manager><EmployeeProfile /></RequireAuth>} />

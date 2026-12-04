@@ -9,9 +9,10 @@ import { prisma } from './db';
 import { authRouter } from './routes/auth';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
-import { nandiCodesRouter } from './routes/nandiCodes';
+import { productCodesRouter } from './routes/productCodes';
 import { paymentsRouter } from './routes/payments';
-import { publicNandiRouter, razorpayWebhookRouter } from './routes/nandiPurchase';
+import { publicProductRouter, razorpayWebhookRouter } from './routes/productPurchase';
+import { products } from './products';
 import { notificationsRouter } from './routes/notifications';
 import { notificationSettingsRouter } from './routes/notificationSettings';
 import { profileRouter } from './routes/profile';
@@ -35,7 +36,7 @@ export function createApp() {
   }));
   // Public endpoints for the marketing website (nandivex.com): no cookies, and only the website's origins may call them.
   app.use('/public/contact', cors({ origin: publicOrigins, methods: ['POST'] }), publicContactRouter);
-  app.use('/public/nandi', cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicNandiRouter);
+  for (const product of Object.values(products)) app.use(`/public/${product.key}`, cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicProductRouter(product));
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
   app.use(cors({ origin: webOrigins, credentials: true }));
   // Cookie-authenticated routes: a state-changing request from any other site is refused (CSRF defence in depth,
@@ -70,7 +71,7 @@ export function createApp() {
   app.use('/notification-settings', notificationSettingsRouter);
   app.use('/roles', rolesRouter);
   app.use('/contact-messages', contactRouter);
-  app.use('/nandi-codes', nandiCodesRouter);
+  for (const product of Object.values(products)) app.use(`/${product.key}-codes`, productCodesRouter(product));
   app.use('/payments', paymentsRouter);
   app.use('/tasks', tasksRouter);
   app.use('/storage', storageRouter);
