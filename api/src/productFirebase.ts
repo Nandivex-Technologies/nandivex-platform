@@ -4,7 +4,8 @@ import { config } from './config';
 import type { Product } from './products';
 
 /* Firestore of each app sold with activation codes (see products.ts). The platform API talks to it with a service
-   account, so codes are managed here, behind the platform's own manager sign-in. */
+   account, so codes are managed here, behind the platform's own manager sign-in. The account may belong to another
+   project (Vasuki reuses Nandi's) as long as it has Cloud Datastore User on the product's project. */
 
 const cached = new Map<string, Firestore>();
 
@@ -21,7 +22,7 @@ export function productDb(product: Product): Firestore | null {
   const raw = config[product.serviceAccountVar];
   if (!raw) return null;
   const name = product.firebaseProject;
-  const app: App = getApps().find((a) => a.name === name) ?? initializeApp({ credential: cert(readServiceAccount(raw) as never) }, name);
+  const app: App = getApps().find((a) => a.name === name) ?? initializeApp({ credential: cert(readServiceAccount(raw) as never), projectId: product.firebaseProject }, name);
   const firestore = getFirestore(app);
   cached.set(product.key, firestore);
   return firestore;

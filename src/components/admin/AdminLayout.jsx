@@ -42,14 +42,6 @@ function MailIcon() {
     </svg>
   );
 }
-function KeyIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
-      <circle cx="8" cy="15" r="4" />
-      <path d="M11 12l8-8M16 7l3 3" />
-    </svg>
-  );
-}
 function SupportIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -120,6 +112,11 @@ function LogoutIcon() {
   );
 }
 
+/** A product's own logo, in the place of a line icon. */
+function ProductIcon({ product }) {
+  return <img src={`/brand/${product}-icon.png`} alt="" width="20" height="20" className="h-5 w-5 shrink-0" />;
+}
+
 /** Breadcrumb trail per page. Items with `to` link back. */
 const CRUMBS = [
   { match: (p) => p.startsWith('/admin/employees/new'), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Add employee' }] },
@@ -179,7 +176,7 @@ export default function AdminLayout({ children }) {
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
-      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <KeyIcon />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
+      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <ProductIcon product="nandi" />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <ProductIcon product="vasuki" />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
       { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];

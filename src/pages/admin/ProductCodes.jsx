@@ -245,7 +245,7 @@ export default function ProductCodes({ product, name }) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="block text-[13px] font-semibold">
                 Name <span className="text-red-600"> *</span>
-                <input required type="text" maxLength={60} placeholder="Person or school" value={person.name} onChange={setField('name')} autoComplete="off" className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
+                <input required type="text" maxLength={60} placeholder="Enter full name" value={person.name} onChange={setField('name')} autoComplete="off" className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" />
               </label>
               <label className="block text-[13px] font-semibold">
                 Email <span className="text-red-600"> *</span>
