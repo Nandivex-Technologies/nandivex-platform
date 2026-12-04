@@ -50,6 +50,15 @@ function KeyIcon() {
     </svg>
   );
 }
+function SupportIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="3.5" />
+      <path d="m6 6 3.5 3.5M14.5 14.5 18 18M18 6l-3.5 3.5M9.5 14.5 6 18" />
+    </svg>
+  );
+}
 function WalletIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -116,6 +125,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/admin/employees/new'), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Add employee' }] },
   { match: (p) => /^\/admin\/employees\/[^/]+/.test(p), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Details' }] },
   { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Website' }, { label: 'Contact' }] },
+  { match: (p) => p.startsWith('/admin/support'), trail: [{ label: 'Products' }, { label: 'Support' }] },
   { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Products' }, { label: 'Payments' }] },
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Products' }, { label: 'Nandi' }] },
   { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Products' }, { label: 'Vasuki' }] },
@@ -142,7 +152,9 @@ export default function AdminLayout({ children }) {
   const nandiActive = pathname.startsWith('/admin/nandi');
   const vasukiActive = pathname.startsWith('/admin/vasuki');
   const paymentsActive = pathname.startsWith('/admin/payments');
-  const websiteActive = contactActive || nandiActive || vasukiActive;
+  const supportActive = pathname.startsWith('/admin/support');
+  // Pages under /admin that have a menu entry of their own, so Employees does not light up for them too.
+  const websiteActive = contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
 
   const manager = isManager(user);
   const sections = [
@@ -167,7 +179,7 @@ export default function AdminLayout({ children }) {
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
-      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <KeyIcon />, active: vasukiActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
+      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <KeyIcon />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
       { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];

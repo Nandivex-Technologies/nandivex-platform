@@ -444,6 +444,31 @@ model StorageFile {
   @@index([uploadedById])
 }
 
+enum BugStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+/// A bug report sent from the form inside one of the apps (Help & Support). Managers handle them under Support.
+model BugReport {
+  id             String    @id @default(uuid())
+  product        String // nandi, vasuki
+  title          String
+  details        String
+  email          String
+  name           String?
+  activationCode String?
+  appVersion     String?
+  device         String?
+  osVersion      String?
+  status         BugStatus @default(NEW)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([product, status, createdAt])
+}
+
 /// One payment for the Nandi voice assistant app on nandivex.com (a Razorpay order, paid once). A new buyer gets an
 /// activation code; a buyer who typed an existing code (renewCode) gets that code's paid-until date moved forward.
 /// validUntil is the end of the paid period; the Firestore code carries the same date.
