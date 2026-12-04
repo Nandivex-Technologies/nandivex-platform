@@ -116,3 +116,5 @@
 [2026-12-04 20:28:20 +05:30] [Claude] PR #88 (Vasuki activation codes) passed all checks, was squash-merged and deployed; live API health verified.
 [2026-12-04 20:45:31 +05:30] [Claude] Limited plans per email: one free plan only, and no free or paid plan while a paid one runs; opened PR from feature/plan-limits.
 [2026-12-04 21:35:04 +05:30] [Claude] Added a Products > Support section for bug reports sent from inside the apps (public endpoint, manager list with status and delete, notification, migration); opened PR from feature/product-bug-reports.
+[2026-12-05 00:30:44 +05:30] [Claude] Set the product Firebase projectId explicitly so Vasuki can reuse the Nandi service account (branch fix/vasuki-shared-service-account, not committed).
+[2026-12-05 00:40:53 +05:30] [Claude] Used the Nandi and Vasuki logos as their sidebar icons and changed the access-code name placeholder to 'Enter full name' (not committed).
