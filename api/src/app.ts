@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { publicOrigins, webOrigins } from './config';
 import { prisma } from './db';
 import { authRouter } from './routes/auth';
+import { bugReportsRouter, publicBugReportRouter } from './routes/bugReports';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
 import { productCodesRouter } from './routes/productCodes';
@@ -36,6 +37,8 @@ export function createApp() {
   }));
   // Public endpoints for the marketing website (nandivex.com): no cookies, and only the website's origins may call them.
   app.use('/public/contact', cors({ origin: publicOrigins, methods: ['POST'] }), publicContactRouter);
+  // Bug reports come from inside the apps, not from a browser, so no CORS origin is allowed.
+  for (const product of Object.values(products)) app.use(`/public/${product.key}/bug-reports`, publicBugReportRouter(product));
   for (const product of Object.values(products)) app.use(`/public/${product.key}`, cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicProductRouter(product));
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
   app.use(cors({ origin: webOrigins, credentials: true }));
@@ -71,6 +74,7 @@ export function createApp() {
   app.use('/notification-settings', notificationSettingsRouter);
   app.use('/roles', rolesRouter);
   app.use('/contact-messages', contactRouter);
+  app.use('/bug-reports', bugReportsRouter);
   for (const product of Object.values(products)) app.use(`/${product.key}-codes`, productCodesRouter(product));
   app.use('/payments', paymentsRouter);
   app.use('/tasks', tasksRouter);

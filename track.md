@@ -115,3 +115,4 @@
 [2026-12-04 20:22:50 +05:30] [Claude] Verified Vasuki activation-code changes (typecheck, 18 tests, web build) and opened a pull request to take them live.
 [2026-12-04 20:28:20 +05:30] [Claude] PR #88 (Vasuki activation codes) passed all checks, was squash-merged and deployed; live API health verified.
 [2026-12-04 20:45:31 +05:30] [Claude] Limited plans per email: one free plan only, and no free or paid plan while a paid one runs; opened PR from feature/plan-limits.
+[2026-12-04 21:35:04 +05:30] [Claude] Added a Products > Support section for bug reports sent from inside the apps (public endpoint, manager list with status and delete, notification, migration); opened PR from feature/product-bug-reports.

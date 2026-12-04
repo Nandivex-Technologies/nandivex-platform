@@ -28,6 +28,7 @@ const Login = lazy(() => import('./pages/Login.jsx'));
 const WorkspaceLayout = APP_ENABLED ? lazy(() => import('./components/admin/WorkspaceLayout.jsx')) : null;
 const Employees = APP_ENABLED ? lazy(() => import('./pages/admin/Employees.jsx')) : null;
 const ContactMessages = APP_ENABLED ? lazy(() => import('./pages/admin/ContactMessages.jsx')) : null;
+const Support = APP_ENABLED ? lazy(() => import('./pages/admin/Support.jsx')) : null;
 const Payments = APP_ENABLED ? lazy(() => import('./pages/admin/Payments.jsx')) : null;
 const ProductCodes = APP_ENABLED ? lazy(() => import('./pages/admin/ProductCodes.jsx')) : null;
 const AddEmployee = APP_ENABLED ? lazy(() => import('./pages/admin/AddEmployee.jsx')) : null;
@@ -60,6 +61,7 @@ const TITLES = [
   ['/admin/contact', 'Contact messages'],
   ['/admin/nandi', 'Nandi'],
   ['/admin/vasuki', 'Vasuki'],
+  ['/admin/support', 'Support'],
   ['/admin/payments', 'Payments'],
   ['/admin/employees', 'Employees'],
   ['/admin', 'Employees'],
@@ -107,6 +109,7 @@ function App() {
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><ProductCodes key="nandi" product="nandi" name="Nandi" /></RequireAuth>} />
                 <Route path="/admin/vasuki" element={<RequireAuth manager><ProductCodes key="vasuki" product="vasuki" name="Vasuki" /></RequireAuth>} />
+                <Route path="/admin/support" element={<RequireAuth manager><Support /></RequireAuth>} />
                 <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
                 <Route path="/admin/employees/new" element={<RequireAuth manager><AddEmployee /></RequireAuth>} />
                 <Route path="/admin/employees/:id" element={<RequireAuth manager><EmployeeProfile /></RequireAuth>} />

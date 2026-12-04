@@ -32,6 +32,7 @@ export const ICONS = {
   task_approved: TASK,
   task_rejected: TASK,
   contact_message: MAIL,
+  bug_report: NOTE,
 };
 
 export function NotifIcon({ type, size = 16 }) {
