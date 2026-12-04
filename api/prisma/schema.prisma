@@ -449,6 +449,7 @@ model StorageFile {
 /// validUntil is the end of the paid period; the Firestore code carries the same date.
 model NandiOrder {
   id              String    @id @default(uuid())
+  product         String    @default("nandi") // nandi, vasuki
   name            String
   email           String
   phone           String?
@@ -464,14 +465,19 @@ model NandiOrder {
   updatedAt       DateTime  @updatedAt
 
   @@index([email])
+  @@index([product, status])
 }
 
-/// The Nandi price and how long one payment lasts, editable by managers (one row, id 1).
+/// Price, offer and how long one payment lasts, editable by managers. One row per app: 1 is Nandi, 2 is Vasuki.
 model NandiSettings {
-  id         Int      @id @default(1)
-  pricePaise Int      @default(19900)
-  validDays  Int      @default(30)
-  updatedAt  DateTime @updatedAt
+  id              Int       @id @default(1)
+  /// The regular price.
+  pricePaise      Int       @default(19900)
+  validDays       Int       @default(30)
+  /// A lower price that holds until offerEndsAt; both are empty when there is no offer.
+  offerPricePaise Int?
+  offerEndsAt     DateTime?
+  updatedAt       DateTime  @updatedAt
 }
 
 /// Which notification types are switched off for the whole workspace (one row, id 1). Empty = everything on.

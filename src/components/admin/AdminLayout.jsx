@@ -118,6 +118,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Website' }, { label: 'Contact' }] },
   { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Products' }, { label: 'Payments' }] },
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Products' }, { label: 'Nandi' }] },
+  { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Products' }, { label: 'Vasuki' }] },
   { match: (p) => p.startsWith('/admin'), trail: [{ label: 'Employees' }] },
   { match: (p) => p === '/tasks/new', trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Assign task' }] },
   { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
@@ -139,8 +140,9 @@ export default function AdminLayout({ children }) {
   const footRef = useRef(null);
   const contactActive = pathname.startsWith('/admin/contact');
   const nandiActive = pathname.startsWith('/admin/nandi');
+  const vasukiActive = pathname.startsWith('/admin/vasuki');
   const paymentsActive = pathname.startsWith('/admin/payments');
-  const websiteActive = contactActive || nandiActive;
+  const websiteActive = contactActive || nandiActive || vasukiActive;
 
   const manager = isManager(user);
   const sections = [
@@ -165,7 +167,7 @@ export default function AdminLayout({ children }) {
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
-      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
+      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <KeyIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <KeyIcon />, active: vasukiActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
       { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];

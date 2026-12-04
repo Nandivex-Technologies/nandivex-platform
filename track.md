@@ -105,3 +105,11 @@
 [2026-12-03 15:21:43 IST] [Claude] PR #83 (Reports, Login history and Careers removal, sidebar polish) merged into main; CI deploy of web and API succeeded, live health ok.
 [2026-12-03 17:58:30 IST] [Claude] PR #84 (email Nandi codes created by a manager) merged into main; CI and deploy of web and API succeeded, app.nandivex.com returns 200.
 [2026-12-03 20:23:38 +05:30] [Claude] Website Nandi purchases, renewals and trials now save plan and contact details on the activation code for the app profile; type check and 10 tests pass, not deployed.
+[2026-12-03 20:37:16 IST] [Claude] Opened nandivex-platform PR 85 (plan and contact details on Nandi activation codes); CI pending, not merged or deployed yet.
+[2026-12-03 20:42:31 IST] [Claude] Merged nandivex-platform PR 85 into main after checks passed; main CI and API deploy still running, deploy not yet verified.
+[2026-12-03 20:55:13 IST] [Claude] DNS moved to nandivex-app; merged platform PR #86 pointing deploys at the new server; CI, web and API deploys succeeded.
+[2026-12-04 10:05:52 IST] [Claude] Added GET /public/nandi/download (redirects to the latest APK from updates.nandivex.com) with tests, to fix the 404 download link in Nandi code emails; not committed or deployed.
+[2026-12-04 10:09:12 IST] [Claude] Opened PR #87 (fix/nandi-download-link) for the Nandi APK download endpoint; waiting for CI before merge.
+[2026-12-04 10:13:48 IST] [Claude] Merged PR #87 after green CI, deployed API; GET /api/public/nandi/download verified live (302 to latest APK).
+[2026-12-04 15:41:41 +05:30] [Claude] Generalised activation codes, purchase and trial flows to multiple products, added Vasuki (regular 399, offer 199) with offer price and valid-till date settings; uncommitted on feature/vasuki-licence.
+[2026-12-04 20:22:50 +05:30] [Claude] Verified Vasuki activation-code changes (typecheck, 18 tests, web build) and opened a pull request to take them live.

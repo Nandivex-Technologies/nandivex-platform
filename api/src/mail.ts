@@ -202,7 +202,9 @@ export async function sendResetLinkEmail(m: ResetLinkEmail): Promise<void> {
   await send(m.to, subject, text, html);
 }
 
-interface NandiCodeEmail {
+interface ProductCodeEmail {
+  /** The app the code is for. */
+  product: 'Nandi' | 'Vasuki';
   to: string;
   name: string;
   display: string;
@@ -214,23 +216,24 @@ interface NandiCodeEmail {
   free?: boolean;
 }
 
-/** Sends the Nandi activation code: after a payment (new or renewed), for a trial, or when a manager gives free access. */
-export async function sendNandiCodeEmail(m: NandiCodeEmail): Promise<void> {
+/** Sends an app's activation code: after a payment (new or renewed), for a trial, or when a manager gives free access. */
+export async function sendProductCodeEmail(m: ProductCodeEmail): Promise<void> {
+  const app = m.product;
   const firstName = firstNameOf(m.name);
   const until = m.validUntil ? m.validUntil.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
-  const subject = m.free ? 'Your Nandi free access code' : m.trial ? 'Your Nandi free trial code' : m.renewed ? 'Your Nandi access is renewed' : 'Your Nandi activation code';
+  const subject = m.free ? `Your ${app} free access code` : m.trial ? `Your ${app} free trial code` : m.renewed ? `Your ${app} access is renewed` : `Your ${app} activation code`;
   const lead = m.free
-    ? 'You have been given free access to Nandi. Install the app, open it and type the activation code below once. The code works on one phone.'
+    ? `You have been given free access to ${app}. Install the app, open it and type the activation code below once. The code works on one phone.`
     : m.trial
-    ? 'Welcome to Nandi. Install the app, open it and type the activation code below once to start your 1-day free trial. The code works on one phone.'
+    ? `Welcome to ${app}. Install the app, open it and type the activation code below once to start your 1-day free trial. The code works on one phone.`
     : m.renewed
-    ? 'Thank you. Your Nandi access has been extended. Your activation code stays the same, so there is nothing to do on your phone.'
-    : 'Thank you for buying Nandi. Install the app, open it and type the activation code below once. The code works on one phone.';
+    ? `Thank you. Your ${app} access has been extended. Your activation code stays the same, so there is nothing to do on your phone.`
+    : `Thank you for buying ${app}. Install the app, open it and type the activation code below once. The code works on one phone.`;
   const note = m.free
-    ? `Your free access ends on the date above. To keep using Nandi afterwards, buy it on nandivex.com and enter this same code to extend it. Questions? Write to ${HELP_EMAIL}.`
+    ? `Your free access ends on the date above. To keep using ${app} afterwards, buy it on nandivex.com and enter this same code to extend it. Questions? Write to ${HELP_EMAIL}.`
     : m.trial
-    ? `Your trial lasts 1 day from now. To keep using Nandi afterwards, buy it on nandivex.com and enter this same code to extend it. Questions? Write to ${HELP_EMAIL}.`
-    : `This is a one-time payment, it does not renew by itself. To keep using Nandi after the paid-until date, buy again on nandivex.com and enter this code to renew it. Questions? Write to ${HELP_EMAIL}.`;
+    ? `Your trial lasts 1 day from now. To keep using ${app} afterwards, buy it on nandivex.com and enter this same code to extend it. Questions? Write to ${HELP_EMAIL}.`
+    : `This is a one-time payment, it does not renew by itself. To keep using ${app} after the paid-until date, buy again on nandivex.com and enter this code to renew it. Questions? Write to ${HELP_EMAIL}.`;
 
   const text = [
     `Hello ${firstName},`,
@@ -258,13 +261,14 @@ export async function sendNandiCodeEmail(m: NandiCodeEmail): Promise<void> {
 
   const html = renderShell({
     subject,
-    preheader: `Your Nandi activation code is ${m.display}.`,
-    heading: 'Your Nandi activation code',
+    preheader: `Your ${app} activation code is ${m.display}.`,
+    heading: `Your ${app} activation code`,
     introHtml: intro(firstName, esc(lead)),
     cardHtml: card,
-    button: { label: 'Download Nandi', url: m.downloadUrl },
+    button: { label: `Download ${app}`, url: m.downloadUrl },
     noteHtml: esc(note),
   });
 
-  await send(m.to, subject, text, html, config.MAIL_FROM_BILLING);
+  // The billing address, under the name of the app that was bought.
+  await send(m.to, subject, text, html, config.MAIL_FROM_BILLING.replace(/^[^<]*</, `${app} <`));
 }
