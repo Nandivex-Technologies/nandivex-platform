@@ -112,9 +112,24 @@ function LogoutIcon() {
   );
 }
 
-/** A product's own logo, in the place of a line icon. */
-function ProductIcon({ product }) {
-  return <img src={`/brand/${product}-icon.png`} alt="" width="20" height="20" className="h-5 w-5 shrink-0" />;
+/** Nandi: the horns and voice bars of its logo, drawn like the other menu icons. */
+function NandiIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M3.5 3.5c0 6 3.5 8.5 8.5 8.5s8.5-2.5 8.5-8.5c-1.5 3-4 4.5-8.5 4.5S5 6.5 3.5 3.5Z" />
+      <path d="M8 16v2M12 16v5M16 16v2" />
+    </svg>
+  );
+}
+/** Vasuki: the serpent ring around voice bars. */
+function VasukiIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M17 5.1A8.5 8.5 0 1 0 19.5 16" />
+      <circle cx="18" cy="6" r="1.5" fill="currentColor" />
+      <path d="M9 11v2M12 9v6M15 11v2" />
+    </svg>
+  );
 }
 
 /** Breadcrumb trail per page. Items with `to` link back. */
@@ -176,7 +191,7 @@ export default function AdminLayout({ children }) {
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
-      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <ProductIcon product="nandi" />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <ProductIcon product="vasuki" />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
+      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <NandiIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <VasukiIcon />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
       { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];
