@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Select from '../components/Select.jsx';
+import { useToast } from '../components/Toast.jsx';
+import { getStandups, saveStandup } from '../lib/teamApi.js';
+import { STATUSES } from './Standup.jsx';
+
+const card = 'rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8';
+const blank = () => ({ title: '', status: 'DONE' });
+const toDraft = (mine) => ({ items: mine?.items.length ? mine.items : [blank()], plan: mine?.plan ?? '', blockers: mine?.blockers ?? '' });
+
+/** My update for today: written once, editable until the day ends. */
+function MyUpdate({ mine }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [draft, setDraft] = useState(() => toDraft(mine));
+  const [busy, setBusy] = useState(false);
+  const setItem = (index, patch) => setDraft((d) => ({ ...d, items: d.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }));
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await saveStandup({ ...draft, items: draft.items.filter((i) => i.title.trim()) });
+      toast.success('Standup saved.');
+      navigate('/standup', { replace: true });
+    } catch (err) {
+      toast.error(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className={`${card} space-y-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl">My update for today</h1>
+        {mine && <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700">Submitted</span>}
+      </div>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 text-sm font-semibold">What did you do yesterday?</legend>
+        {draft.items.map((item, i) => (
+          <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input value={item.title} onChange={(e) => setItem(i, { title: e.target.value })} maxLength={200} placeholder="One piece of work" aria-label={`Work ${i + 1}`} className="field min-w-0 flex-1" />
+            <div className="flex items-center gap-2">
+              <Select value={item.status} onChange={(status) => setItem(i, { status })} aria-label={`Status of work ${i + 1}`} options={STATUSES.map(([value, label]) => ({ value, label }))} className="flex-1 sm:w-40 sm:flex-none" />
+              {draft.items.length > 1 && <button type="button" onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((_, x) => x !== i) }))} aria-label={`Remove work ${i + 1}`} className="grid h-9 w-9 flex-none place-items-center rounded-full text-muted transition hover:bg-tint hover:text-red-600">✕</button>}
+            </div>
+          </div>
+        ))}
+        {draft.items.length < 20 && <button type="button" onClick={() => setDraft((d) => ({ ...d, items: [...d.items, blank()] }))} className="text-[13px] font-semibold text-accent hover:text-accent-dark">+ Add another</button>}
+      </fieldset>
+
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-semibold">What will you do today?</span>
+        <textarea value={draft.plan} onChange={(e) => setDraft((d) => ({ ...d, plan: e.target.value }))} rows={3} maxLength={2000} required className="field resize-y" />
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-semibold">Anything blocking you? <span className="font-normal text-muted">(optional)</span></span>
+        <textarea value={draft.blockers} onChange={(e) => setDraft((d) => ({ ...d, blockers: e.target.value }))} rows={2} maxLength={2000} className="field resize-y" />
+      </label>
+      <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
+        <Link to="/standup" className="btn-line justify-center">Cancel</Link>
+        <button type="submit" disabled={busy || !draft.plan.trim()} className="btn-solid w-full sm:w-auto">{busy ? 'Saving…' : mine ? 'Update' : 'Submit'}</button>
+      </div>
+    </form>
+  );
+}
+
+export default function StandupWrite() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { getStandups().then(setData).catch((e) => setError(e.message)); }, []);
+  if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
+  return data ? <MyUpdate mine={data.mine} /> : <LoadingSkeleton />;
+}

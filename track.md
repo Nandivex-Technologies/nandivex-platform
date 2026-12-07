@@ -161,3 +161,18 @@
 [2026-12-07 18:55:13 +05:30] [Claude] Squash-merged PR #98 into main after checks passed.
 [2026-12-07 18:56:00 +05:30] [Claude] Notify the whole team when an issue is locked or freed (branch feature/issue-lock-notifications, not committed).
 [2026-12-07 18:57:54 +05:30] [Claude] Replaced native dropdowns on the Issues pages with the app's styled Select (not committed).
+[2026-12-07 19:06:10 +05:30] [Claude] Squash-merged PR #99 into main after checks passed.
+[2026-12-07 19:25:36 +0530] [Claude] Added daily standup page, meetings (schedule, link, notes) and a Home today dashboard on branch feature/standup-meetings-dashboard (uncommitted).
+[2026-12-07 19:28:02 +0530] [Claude] Moved the new/edit meeting form from a popup to its own page.
+[2026-12-07 19:32:05 +0530] [Claude] Added per-area issue handlers (only they get and fix issues, managers see all) and removed the issue lock.
+[2026-12-07 19:33:35 +0530] [Claude] Split the Issues page for managers into My issues and Admin all issues.
+[2026-12-07 19:34:23 +0530] [Claude] Standup now shows the team updates first; writing an update moved to its own page.
+[2026-12-07 19:35:06 +0530] [Claude] Split the Standup page for managers into My standup and Admin team views.
+[2026-12-07 19:35:53 +0530] [Claude] Made the manager Tasks toggle match the others: My tasks and Admin all tasks.
+[2026-12-07 19:37:13 +0530] [Claude] Home My issues now lists only open issues in the areas the person is responsible for.
+[2026-12-07 19:37:51 +0530] [Claude] Made the Home standup reminder red.
+[2026-12-07 19:39:24 +0530] [Claude] Limited meeting create, edit and cancel to managers.
+[2026-12-07 19:40:30 +0530] [Claude] Reviewed all uncommitted changes; fixed rescheduling to a past time, fixer matching by name and open meeting people list.
+[2026-12-07 19:40:55 +0530] [Claude] Replaced the sidebar scrollbar with a slim rounded one shown on hover.
+[2026-12-07 19:41:42 +0530] [Claude] Made the sidebar top and bottom divider lines span the full width.
+[2026-12-07 19:42:12 +0530] [Claude] Aligned the sidebar header divider with the top bar divider.

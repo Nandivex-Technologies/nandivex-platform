@@ -46,6 +46,10 @@ const Settings = APP_ENABLED ? lazy(() => import('./pages/Settings.jsx')) : null
 const Issues = APP_ENABLED ? lazy(() => import('./pages/Issues.jsx')) : null;
 const IssueNew = APP_ENABLED ? lazy(() => import('./pages/IssueNew.jsx')) : null;
 const IssueDetail = APP_ENABLED ? lazy(() => import('./pages/IssueDetail.jsx')) : null;
+const Standup = APP_ENABLED ? lazy(() => import('./pages/Standup.jsx')) : null;
+const StandupWrite = APP_ENABLED ? lazy(() => import('./pages/StandupWrite.jsx')) : null;
+const Meetings = APP_ENABLED ? lazy(() => import('./pages/Meetings.jsx')) : null;
+const MeetingEdit = APP_ENABLED ? lazy(() => import('./pages/MeetingEdit.jsx')) : null;
 const Announcements = APP_ENABLED ? lazy(() => import('./pages/Announcements.jsx')) : null;
 const Reports = APP_ENABLED ? lazy(() => import('./pages/admin/Reports.jsx')) : null;
 const Activity = APP_ENABLED ? lazy(() => import('./pages/admin/Activity.jsx')) : null;
@@ -65,6 +69,8 @@ const TITLES = [
   ['/storage', 'Storage'],
   ['/announcements', 'Announcements'],
   ['/issues', 'Issues'],
+  ['/standup', 'Standup'],
+  ['/meetings', 'Meetings'],
   ['/admin/reports', 'Reports'],
   ['/admin/activity', 'Activity log'],
   ['/notifications', 'Notifications'],
@@ -118,6 +124,11 @@ function App() {
                 <Route path="/issues" element={<Issues />} />
                 <Route path="/issues/new" element={<IssueNew />} />
                 <Route path="/issues/:id" element={<IssueDetail />} />
+                <Route path="/standup" element={<Standup />} />
+                <Route path="/standup/write" element={<StandupWrite />} />
+                <Route path="/meetings" element={<Meetings />} />
+                <Route path="/meetings/new" element={<RequireAuth manager><MeetingEdit /></RequireAuth>} />
+                <Route path="/meetings/:id/edit" element={<RequireAuth manager><MeetingEdit /></RequireAuth>} />
                 <Route path="/announcements" element={<Announcements />} />
                 <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
                 <Route path="/admin/activity" element={<RequireAuth manager><Activity /></RequireAuth>} />

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { requireAuth } from '../auth';
 import { prisma } from '../db';
+import { loadHandlers, visibleIssues } from '../issueAccess';
 import { isManagerRole } from '../roles';
 
 /* One search box for tasks, issues, people, files and announcements. Each group follows the same visibility
@@ -24,9 +25,11 @@ searchRouter.get('/', async (req, res) => {
   // "ISS-0012" or "iss 12" finds that issue.
   const number = /^iss[\s-]*(\d{1,9})$/i.exec(q)?.[1];
 
+  const seen = visibleIssues(me, await loadHandlers());
+
   const [tasks, issues, people, files, announcements] = await Promise.all([
     prisma.task.findMany({ where: { AND: [visibleTasks, { OR: [{ title: has }, { description: has }] }] }, take: TAKE, orderBy: { createdAt: 'desc' }, select: { id: true, title: true, assignee: { select: { name: true } } } }),
-    prisma.issue.findMany({ where: number ? { number: Number(number) } : { OR: [{ title: has }, { description: has }] }, take: TAKE, orderBy: { number: 'desc' }, select: { id: true, number: true, title: true, area: true } }),
+    prisma.issue.findMany({ where: { AND: [seen, number ? { number: Number(number) } : { OR: [{ title: has }, { description: has }] }] }, take: TAKE, orderBy: { number: 'desc' }, select: { id: true, number: true, title: true, area: true } }),
     manager ? prisma.user.findMany({ where: { OR: [{ name: has }, { email: has }] }, take: TAKE, orderBy: { name: 'asc' }, select: { id: true, name: true, role: true } }) : Promise.resolve([]),
     prisma.storageFile.findMany({ where: { name: has, OR: [{ scope: 'SHARED' }, { ownerId: me.id }] }, take: TAKE, orderBy: { updatedAt: 'desc' }, select: { id: true, name: true, scope: true, folderId: true } }),
     prisma.announcement.findMany({ where: { OR: [{ title: has }, { body: has }] }, take: TAKE, orderBy: { createdAt: 'desc' }, select: { id: true, title: true } }),

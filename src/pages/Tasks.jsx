@@ -183,16 +183,14 @@ function ManagerTasks() {
   const view = params.get('view') === 'mine' ? 'mine' : 'people';
   const { user } = useSession();
   const canHaveTasks = !isAdminRole(user?.role || '');
-  const tabs = [['people', 'Everyone'], ['mine', 'My tasks']];
+  const tabs = [['mine', 'My tasks'], ['people', 'Admin: all tasks']];
   return (
     <div className="space-y-6">
       {canHaveTasks && (
-        <div className="flex gap-1.5" role="tablist" aria-label="Tasks view">
+        <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-72" role="group" aria-label="Which tasks">
           {tabs.map(([key, label]) => (
-            <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setParams(key === 'mine' ? { view: 'mine' } : {}, { replace: true })}
-              className={`rounded-full px-4 py-2 text-[13px] font-semibold transition ${view === key ? 'bg-accent text-white' : 'border border-line text-muted hover:bg-tint hover:text-accent'}`}>
-              {label}
-            </button>
+            <button key={key} type="button" aria-pressed={view === key} onClick={() => setParams(key === 'mine' ? { view: 'mine' } : {}, { replace: true })}
+              className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${view === key ? 'bg-accent text-white' : 'text-muted hover:text-accent'}`}>{label}</button>
           ))}
         </div>
       )}

@@ -62,6 +62,8 @@ model User {
   updatesReviewed    DailyUpdate[]        @relation("UpdateReviewer")
   storageFolders     StorageFolder[]
   storageFiles       StorageFile[]
+  meetings           MeetingAttendee[]
+  issueAreas         IssueArea[]          @relation("AreaHandlers")
 }
 
 // Personal and payroll details each person keeps about themselves. PAN and the bank account number are
@@ -630,6 +632,8 @@ model IssueArea {
   id        String   @id @default(uuid())
   name      String   @unique
   createdAt DateTime @default(now())
+  // Who looks after this area: only they get and fix its issues.
+  handlers  User[]   @relation("AreaHandlers")
 }
 
 model IssueComment {
@@ -668,4 +672,32 @@ model IssueEvent {
   createdAt DateTime       @default(now())
 
   @@index([issueId, createdAt])
+}
+
+// Team meetings. The organiser is also in attendees.
+model Meeting {
+  id            String            @id @default(uuid())
+  title         String
+  startsAt      DateTime
+  minutes       Int               @default(30)
+  link          String?
+  agenda        String?
+  notes         String?
+  createdById   String?
+  createdByName String
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  attendees     MeetingAttendee[]
+
+  @@index([startsAt])
+}
+
+model MeetingAttendee {
+  meetingId String
+  meeting   Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetingId, userId])
+  @@index([userId])
 }

@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
+import { fmtDate, fmtDateTime, statusOf } from '../lib/taskRules.js';
+import { getStandups, listAnnouncements, listIssues, listMeetings } from '../lib/teamApi.js';
+
+const SHOW = 5;
+// Today's date in India, to compare with a task's due date.
+const todayIst = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+
+function useLoad(load) {
+  const [state, setState] = useState({ data: null, failed: false });
+  useEffect(() => {
+    let live = true;
+    load().then((data) => { if (live) setState({ data, failed: false }); }).catch(() => { if (live) setState({ data: null, failed: true }); });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return state;
+}
+
+function Panel({ title, to, rows, failed, empty }) {
+  return (
+    <section className="flex flex-col rounded-2xl border border-line bg-surface shadow-card">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+        <h2 className="text-base">{title}</h2>
+        <Link to={to} className="text-[13px] font-semibold text-accent hover:text-accent-dark">View all</Link>
+      </div>
+      {failed ? <p className="px-5 py-4 text-sm text-muted">Could not load this.</p>
+        : !rows ? <LoadingSkeleton variant="cards" count={1} className="p-5" />
+        : !rows.length ? <p className="px-5 py-4 text-sm text-muted">{empty}</p>
+        : (
+          <ul className="divide-y divide-line">
+            {rows.slice(0, SHOW).map((r) => (
+              <li key={r.id}>
+                <Link to={r.to} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-tint">
+                  <span className="min-w-0 truncate text-[14px] font-semibold">{r.title}</span>
+                  <span className={`flex-none text-[12px] ${r.alert ? 'font-semibold text-red-600' : 'text-muted'}`}>{r.hint}</span>
+                </Link>
+              </li>
+            ))}
+            {rows.length > SHOW && <li className="px-5 py-2.5 text-[12px] text-muted">+{rows.length - SHOW} more</li>}
+          </ul>
+        )}
+    </section>
+  );
+}
+
+/** Today at a glance: standup, tasks to do, meetings, issues in my areas and unread announcements.
+    `tasks` are the ones given to this person (null while loading). */
+export default function HomeToday({ userId, tasks }) {
+  const standup = useLoad(() => getStandups());
+  const meetings = useLoad(() => listMeetings(false));
+  const issues = useLoad(() => listIssues());
+  const news = useLoad(() => listAnnouncements());
+  const today = todayIst();
+
+  // To do = waiting, sent back or overdue. The nearest due date comes first.
+  const todo = tasks && tasks
+    .filter((t) => ['pending', 'rejected', 'missed'].includes(statusOf(t)))
+    .sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9'))
+    .map((t) => ({
+      id: t.id, title: t.title, to: `/tasks/${t.id}`, alert: statusOf(t) !== 'pending',
+      hint: statusOf(t) === 'rejected' ? 'Sent back' : statusOf(t) === 'missed' ? 'Overdue' : t.dueDate === today ? 'Due today' : t.dueDate ? `Due ${fmtDate(t.dueDate)}` : 'No due date',
+    }));
+
+  // Only issues in the areas this person is responsible for, not yet closed. Open ones first.
+  const myIssues = issues.data && issues.data.issues
+    .filter((i) => i.handledByMe && i.status !== 'closed')
+    .sort((a, b) => a.status.localeCompare(b.status))
+    .map((i) => ({ id: i.id, title: i.title, to: `/issues/${i.id}`, hint: i.status === 'review' ? 'Waiting for approval' : `${i.area} · ${i.code}` }));
+
+  const upcoming = meetings.data && meetings.data
+    .filter((m) => m.attendees.some((a) => a.id === userId))
+    .map((m) => ({ id: m.id, title: m.title, to: '/meetings', hint: fmtDateTime(m.startsAt) }));
+
+  const unread = news.data && news.data.filter((a) => !a.read).map((a) => ({ id: a.id, title: a.title, to: '/announcements', hint: fmtDate(a.at) }));
+
+  return (
+    <>
+      {standup.data && !standup.data.mine && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
+          <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
+          <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Tasks to do" to="/tasks" rows={todo} empty="Nothing pending. Well done." />
+        <Panel title="Upcoming meetings" to="/meetings" rows={upcoming} failed={meetings.failed} empty="No meetings scheduled." />
+        <Panel title="My issues" to="/issues" rows={myIssues} failed={issues.failed} empty="No open issues in your areas." />
+        <Panel title="New announcements" to="/announcements" rows={unread} failed={news.failed} empty="You have read everything." />
+      </div>
+    </>
+  );
+}
