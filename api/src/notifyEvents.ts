@@ -11,6 +11,8 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'shared_file_replaced', audience: 'managers', label: 'Shared file replaced', hint: 'Someone replaces a file in Shared storage.' },
   { type: 'contact_message', audience: 'managers', label: 'Website message', hint: 'Someone writes through the contact form.' },
   { type: 'bug_report', audience: 'managers', label: 'App bug report', hint: 'Someone reports a bug from inside an app.' },
+  { type: 'product_purchase', audience: 'managers', label: 'App bought or renewed', hint: 'Someone pays for Nandi or Vasuki.' },
+  { type: 'product_trial', audience: 'managers', label: 'Free trial started', hint: 'Someone starts a free trial of Nandi or Vasuki.' },
   { type: 'employee_added', audience: 'managers', label: 'Employee added', hint: 'A new person is added to the team.' },
   { type: 'employee_removed', audience: 'managers', label: 'Employee removed', hint: 'A person is removed from the team.' },
   { type: 'first_signin', audience: 'managers', label: 'First sign-in', hint: 'A new employee signs in for the first time.' },

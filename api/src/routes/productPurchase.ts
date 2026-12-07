@@ -7,6 +7,7 @@ import { prisma } from '../db';
 import { heldCode, heldCodes } from '../heldCodes';
 import { sendProductCodeEmail } from '../mail';
 import { latestApkUrl } from '../apkDownload';
+import { notifyManagers } from '../notify';
 import { purchaseBlock, trialBlock } from '../planRules';
 import { livePrice } from '../pricing';
 import { productDb } from '../productFirebase';
@@ -61,6 +62,7 @@ async function fulfil(razorpayOrderId: string, paymentId: string): Promise<boole
     if (code) await markRenewed(firestore, code, validUntil, contact);
     else code = await createCode(firestore, `Website: ${row.name} <${row.email}>`, validUntil, row.name, contact, { plan: 'paid' });
     await prisma.nandiOrder.update({ where: { id: row.id }, data: { code, validUntil } });
+    void notifyManagers({ type: 'product_purchase', title: `${product.name} ${renewed ? 'renewed' : 'bought'}`, body: `${row.name} paid ₹${(row.amountPaise / 100).toLocaleString('en-IN')}`, link: '/admin/payments' });
     try {
       await sendProductCodeEmail({ product: product.name, to: row.email, name: row.name, display: showCode(code, product.prefix), downloadUrl: product.downloadPage, validUntil, renewed });
     } catch (err) {
@@ -240,6 +242,7 @@ export function publicProductRouter(product: Product) {
       const validUntil = new Date(Date.now() + TRIAL_DAYS * DAY);
       const code = await createCode(firestore, `Free trial: ${name} <${email}>`, validUntil, name, { email, phone }, { plan: 'trial' });
       await prisma.nandiOrder.update({ where: { id: order.id }, data: { code, validUntil } });
+      void notifyManagers({ type: 'product_trial', title: `${product.name} free trial started`, body: name, link: `/admin/${product.key}` });
       try {
         await sendProductCodeEmail({ product: product.name, to: email, name, display: showCode(code, product.prefix), downloadUrl: product.downloadPage, validUntil, trial: true });
       } catch (err) {

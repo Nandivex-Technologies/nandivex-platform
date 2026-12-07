@@ -184,3 +184,5 @@
 [2026-12-07 19:58:28 +0530] [Claude] Added a data migration moving live standups from the yesterday/today form to the end-of-day format (uncommitted).
 [2026-12-07 20:02:20 +0530] [Claude] Squash-merged PR #101 (reminders, end-of-day standup, tooltips, reader photos) and deployed it to production.
 [2026-12-07 20:16:11 +0530] [Claude] Fixed users being logged out during deploys: only a 401 signs out, and a database error no longer clears the session (uncommitted).
+[2026-12-07 20:19:11 +0530] [Claude] Squash-merged PR #102 (no more logout during deploys) and deployed it to production.
+[2026-12-07 20:20:06 +0530] [Claude] Added admin notifications for Nandi/Vasuki purchases, renewals and free trials (uncommitted).
