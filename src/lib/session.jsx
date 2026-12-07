@@ -16,8 +16,18 @@ export function SessionProvider({ children }) {
   useEffect(() => {
     if (!APP_ENABLED) { setUser(null); return undefined; }
     let live = true;
-    api('/auth/me').then((r) => live && setUser(r.user)).catch(() => live && setUser(null));
-    return () => { live = false; };
+    let timer = 0;
+    // Signed out only when the server says so. While it cannot answer (restarting after a deploy, no network),
+    // keep asking instead of dropping the person on the sign-in page.
+    const check = (wait) => api('/auth/me')
+      .then((r) => { if (live) setUser(r.user); })
+      .catch((err) => {
+        if (!live) return;
+        if (err.status === 401) setUser(null);
+        else timer = setTimeout(() => check(Math.min(wait * 2, 15000)), wait);
+      });
+    check(1000);
+    return () => { live = false; clearTimeout(timer); };
   }, []);
 
   // Phone and desktop alerts are always on for a signed-in person.
