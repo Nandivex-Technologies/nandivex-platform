@@ -41,13 +41,13 @@ export default function Issues() {
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
-        <div className="flex w-full sm:w-auto sm:gap-6" role="tablist" aria-label="Issue status">
+        <div className="flex w-full justify-between gap-3 overflow-x-auto sm:w-auto sm:justify-start sm:gap-6" role="tablist" aria-label="Issue status">
           {[...TABS, ...(manager ? [['areas', 'Areas']] : [])].map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-              className={`flex-1 whitespace-nowrap border-b-2 pb-3 text-sm font-semibold transition sm:flex-none ${tab === key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-accent'}`}>
+              className={`flex flex-none items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 text-[13px] font-semibold transition sm:gap-2 sm:text-sm ${tab === key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-accent'}`}>
               {label}
               {inArea.some((i) => i.status === key) && (
-                <span className={`ml-2 inline-grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 align-middle text-[11px] font-bold tabular-nums ${BADGE[key][tab === key ? 0 : 1]}`}>
+                <span className={`inline-grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${BADGE[key][tab === key ? 0 : 1]}`}>
                   {inArea.filter((i) => i.status === key).length}
                 </span>
               )}

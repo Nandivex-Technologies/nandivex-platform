@@ -9,6 +9,10 @@ import { isManagerRole } from '../roles';
 export const announcementsRouter = Router();
 announcementsRouter.use(requireAuth);
 
+// A manager can take a notice back only for a short while; after that it stays on record.
+const DELETE_WINDOW_MS = 2 * 60 * 60 * 1000;
+const canDelete = (createdAt: Date) => Date.now() - createdAt.getTime() < DELETE_WINDOW_MS;
+
 announcementsRouter.get('/', async (req, res) => {
   const me = req.user!;
   const manager = isManagerRole(me.role);
@@ -23,7 +27,7 @@ announcementsRouter.get('/', async (req, res) => {
       return {
         id: a.id, title: a.title, body: a.body, by: a.createdByName, at: a.createdAt.toISOString(),
         read: a.createdById === me.id || read.has(me.id),
-        ...(manager ? { readBy: others.filter((u) => read.has(u.id)).map((u) => u.name), notReadBy: others.filter((u) => !read.has(u.id)).map((u) => u.name) } : {}),
+        ...(manager ? { canDelete: canDelete(a.createdAt), readBy: others.filter((u) => read.has(u.id)).map((u) => u.name), notReadBy: others.filter((u) => !read.has(u.id)).map((u) => u.name) } : {}),
       };
     }),
   });
@@ -52,7 +56,9 @@ announcementsRouter.post('/read', async (req, res) => {
 });
 
 announcementsRouter.delete('/:id', requireManager, async (req, res) => {
-  const { count } = await prisma.announcement.deleteMany({ where: { id: String(req.params.id) } });
-  if (!count) return res.status(404).json({ error: 'Announcement not found.' });
+  const found = await prisma.announcement.findUnique({ where: { id: String(req.params.id) }, select: { id: true, createdAt: true } });
+  if (!found) return res.status(404).json({ error: 'Announcement not found.' });
+  if (!canDelete(found.createdAt)) return res.status(409).json({ error: 'An announcement can only be deleted within 2 hours of posting.' });
+  await prisma.announcement.deleteMany({ where: { id: found.id } });
   res.status(204).end();
 });

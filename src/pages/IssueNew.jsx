@@ -12,7 +12,8 @@ function Preview({ file, onRemove, onOpen }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     const made = URL.createObjectURL(file);
-    setUrl(made);
+    // A blob: address has nothing to encode; encoding it makes sure it can only ever be read as an address.
+    setUrl(encodeURI(made));
     return () => URL.revokeObjectURL(made);
   }, [file]);
   return (

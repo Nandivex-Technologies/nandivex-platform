@@ -151,3 +151,4 @@
 [2026-12-07 18:24:58 +05:30] [Claude] Moved Issues into a new Development sidebar section (not committed).
 [2026-12-07 18:26:40 +05:30] [Claude] Blocked reporters from fixing their own issues (not committed).
 [2026-12-07 18:28:06 +05:30] [Claude] Notify employees as well as managers when a new issue is raised (not committed).
+[2026-12-07 18:31:14 +05:30] [Claude] Opened PR #96; fixed CodeQL alert on image preview, fixed Issues tabs on mobile, limited announcement deletion to 2 hours.

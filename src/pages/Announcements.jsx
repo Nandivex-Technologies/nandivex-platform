@@ -60,7 +60,7 @@ export default function Announcements() {
               <h2 className="break-words text-lg">{a.title}{!a.read && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 align-middle text-[11px] font-semibold text-white">New</span>}</h2>
               <p className="mt-0.5 text-[13px] text-muted">{a.by}, {fmtDateTime(a.at)}</p>
             </div>
-            {manager && <button type="button" onClick={() => setRemoving(a)} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10">Delete</button>}
+            {a.canDelete && <button type="button" onClick={() => setRemoving(a)} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10">Delete</button>}
           </div>
           <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{a.body}</p>
           {manager && (
@@ -74,7 +74,7 @@ export default function Announcements() {
       ))}
 
       {draft && (
-        <Dialog title="New announcement" description="Everyone on the team will see it and get a notification." onClose={closeDraft}>
+        <Dialog title="New announcement" description="Everyone on the team will see it and get a notification. You can delete it only within 2 hours." onClose={closeDraft}>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => postAnnouncement(draft), 'Announcement posted'); }}>
             <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={120} placeholder="Title" aria-label="Title" className="field" />
             <textarea value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={5} maxLength={4000} placeholder="Message" aria-label="Message" className="field resize-y" />
