@@ -195,3 +195,8 @@
 [2026-12-07 20:33:51 +0530] [Claude] Fixed the date picker calendar opening off the right edge of the screen (uncommitted).
 [2026-12-07 20:37:45 +0530] [Claude] Squash-merged PR #105 (date picker stays on screen) and deployed it to production.
 [2026-12-07 20:39:29 +0530] [Claude] Standup shows missed instead of pending for past dates (uncommitted).
+[2026-12-07 20:42:25 +0530] [Claude] Squash-merged PR #106 (standup missed label for past days) and deployed it to production.
+[2026-12-07 20:42:42 +0530] [Claude] Open issues on Home My issues now show in red (uncommitted).
+[2026-12-07 20:44:08 +0530] [Claude] Home My issues card now has a red background when there are open issues, with normal text (uncommitted).
+[2026-12-07 20:44:29 +0530] [Claude] Home My issues: only the open issue rows are light red, not the whole card (uncommitted).
+[2026-12-07 20:44:54 +0530] [Claude] Home My issues: back to red text for open issues (uncommitted).
