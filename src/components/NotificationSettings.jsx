@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
-import Switch from './Switch.jsx';
+import Checkbox from './Checkbox.jsx';
 import { useToast } from './Toast.jsx';
 import Modal from './Modal.jsx';
 import { saveNotificationSettings } from '../lib/notificationsApi.js';
@@ -12,8 +12,8 @@ const GROUPS = [
 
 const same = (a, b) => a.length === b.length && a.every((t) => b.includes(t));
 
-/** Managers choose which events send a notification, for admins and for employees. */
-export default function NotificationSettings({ data, onSaved }) {
+/** Managers choose which events send a notification. `audience` is the group on screen; one save covers both. */
+export default function NotificationSettings({ data, audience, onSaved }) {
   const toast = useToast();
   const [muted, setMuted] = useState(data.muted);
   const [busy, setBusy] = useState(false);
@@ -40,22 +40,19 @@ export default function NotificationSettings({ data, onSaved }) {
 
   return (
     <>
-      <form onSubmit={submit} noValidate className="space-y-6 pb-24">
-        {GROUPS.map(([audience, title, hint]) => (
-          <section key={audience} className="space-y-3">
-            <div className="px-1">
-              <h2 className="text-[12px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{hint}</p>
-            </div>
-            <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-              {data.events.filter((e) => e.audience === audience).map((e) => (
-                <div key={e.type} className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-semibold">{e.label}</p>
-                    <p className="mt-0.5 text-[13px] leading-snug text-muted">{e.hint}</p>
-                  </div>
-                  <Switch checked={!muted.includes(e.type)} onChange={(on) => toggle(e.type, on)} label={e.label} />
-                </div>
+      <form onSubmit={submit} noValidate className="space-y-4 pb-24">
+        {GROUPS.map(([key, title, hint]) => (
+          <section key={key} hidden={key !== audience} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+            <header className="border-b border-line px-5 py-4 sm:px-6">
+              <h2 className="text-base">{title}</h2>
+              <p className="mt-1 text-[13px] text-muted">{hint}</p>
+            </header>
+            <div className="grid gap-3 p-4 sm:p-6 lg:grid-cols-2">
+              {data.events.filter((e) => e.audience === key).map((e) => (
+                <Checkbox key={e.type} checked={!muted.includes(e.type)} onChange={(ev) => toggle(e.type, ev.target.checked)} className="!flex w-full rounded-xl border border-line px-4 py-3.5 transition hover:bg-tint">
+                  <span className="block text-[14px] font-semibold">{e.label}</span>
+                  <span className="block text-[13px] leading-snug text-muted">{e.hint}</span>
+                </Checkbox>
               ))}
             </div>
           </section>
