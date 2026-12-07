@@ -123,3 +123,8 @@
 [2026-12-05 01:03:49 +05:30] [Claude] Replaced the Nandi and Vasuki sidebar logos with line icons matching the other menu icons (branch fix/product-line-icons, not committed).
 [2026-12-05 08:04:18 +05:30] [Claude] Squash-merged platform PR #93 (line icons) after checks passed; main CI succeeded.
 [2026-12-07 10:09:36 +05:30] [Claude] Opened PR for remember-me login fix, Description card, read-only approved tasks, per-user task-assign permission and task edit history.
+[2026-12-07 11:31:06 IST] [Claude] Merged PR #94 (task assign permission, edit history, remember-me fix, approved tasks read-only) into main.
+[2026-12-07 17:51:51 +05:30] [Claude] Moved task-assign permission from the employee profile to a 'Who can assign tasks' list on the Settings page (branch feature/task-permissions-in-settings, not committed).
+[2026-12-07 17:53:22 +05:30] [Claude] Redesigned Settings page with tabs, an add/remove people picker for task permissions and checkbox lists for notifications; removed unused Switch component (not committed).
+[2026-12-07 17:54:29 +05:30] [Claude] Split Settings notifications into separate Admin and Employee tabs (not committed).
+[2026-12-07 17:55:23 +05:30] [Claude] Made the Settings page full width and mobile friendly (not committed).
