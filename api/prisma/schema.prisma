@@ -51,6 +51,11 @@ model User {
   tasksCreated       Task[]               @relation("TaskCreator")
   tasksReviewed      TaskSubmission[]     @relation("TaskReviewer")
   taskEdits          TaskEdit[]
+  taskComments       TaskComment[]
+  announcements      Announcement[]
+  announcementReads  AnnouncementRead[]
+  issuesReported     Issue[]              @relation("IssueReporter")
+  issuesFixed        Issue[]              @relation("IssueFixer")
   taskMaterialUploads TaskMaterialUpload[]
   dailyUpdates       DailyUpdate[]        @relation("UpdateAuthor")
   updatesReviewed    DailyUpdate[]        @relation("UpdateReviewer")
@@ -286,6 +291,7 @@ model Task {
   submissions TaskSubmission[]
   materialUploads TaskMaterialUpload[]
   edits       TaskEdit[]
+  comments    TaskComment[]
 
   @@index([assigneeId, status])
   @@index([status, createdAt])
@@ -306,6 +312,44 @@ model TaskEdit {
   createdAt  DateTime @default(now())
 
   @@index([taskId, createdAt])
+}
+
+// Questions and answers on a task, between the assignee and whoever manages it.
+model TaskComment {
+  id         String   @id @default(uuid())
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorName String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+// A notice a manager sends to the whole team.
+model Announcement {
+  id            String             @id @default(uuid())
+  title         String
+  body          String
+  createdById   String?
+  createdBy     User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName String
+  createdAt     DateTime           @default(now())
+  reads         AnnouncementRead[]
+
+  @@index([createdAt])
+}
+
+model AnnouncementRead {
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt         DateTime     @default(now())
+
+  @@id([announcementId, userId])
 }
 
 // One time the assignee handed in proof, and what the reviewing manager decided about it.
@@ -530,4 +574,71 @@ model NotificationSettings {
   id        Int      @id @default(1)
   muted     String[]
   updatedAt DateTime @updatedAt
+}
+
+enum IssueStatus {
+  OPEN
+  REVIEW
+  CLOSED
+}
+
+enum IssueEventKind {
+  FIXED
+  SENT_BACK
+  APPROVED
+}
+
+// A problem anyone raised. Only the reporter can approve a fix. Names are kept so history survives removed accounts.
+model Issue {
+  id           String       @id @default(uuid())
+  number       Int          @unique @default(autoincrement())
+  title        String
+  description  String
+  area         String
+  status       IssueStatus  @default(OPEN)
+  reporterId   String?
+  reporter     User?        @relation("IssueReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reporterName String
+  fixerId      String?
+  fixer        User?        @relation("IssueFixer", fields: [fixerId], references: [id], onDelete: SetNull)
+  fixerName    String?
+  createdAt    DateTime     @default(now())
+  closedAt     DateTime?
+  events       IssueEvent[]
+  images       IssueImage[]
+
+  @@index([status, number])
+}
+
+// Places an issue can be raised against, kept by managers. Issues store the name, so removing one keeps history.
+model IssueArea {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
+// Screenshots attached to an issue.
+model IssueImage {
+  id          String   @id @default(uuid())
+  issueId     String
+  issue       Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  uploaderId  String
+  fileName    String
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  @@index([issueId, createdAt])
+}
+
+model IssueEvent {
+  id        String         @id @default(uuid())
+  issueId   String
+  issue     Issue          @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  kind      IssueEventKind
+  byName    String
+  note      String
+  createdAt DateTime       @default(now())
+
+  @@index([issueId, createdAt])
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from '../Avatar.jsx';
+import AnnouncementButton from '../AnnouncementButton.jsx';
 import NotificationBell from '../NotificationBell.jsx';
 import { homeFor, isManager, useSession } from '../../lib/session.jsx';
 import './shell.css';
@@ -21,6 +22,29 @@ function PeopleIcon() {
       <circle cx="9" cy="8" r="3.5" />
       <path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5" />
       <path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c1.8.7 3.1 2.4 3.5 5.2" />
+    </svg>
+  );
+}
+function ChartIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M4 4v16h16M8.5 16v-4M13 16V8M17.5 16v-6" />
+    </svg>
+  );
+}
+function HistoryIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+function IssueIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8v4.5M12 16h.01" />
     </svg>
   );
 }
@@ -141,7 +165,13 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Products' }, { label: 'Payments' }] },
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Products' }, { label: 'Nandi' }] },
   { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Products' }, { label: 'Vasuki' }] },
+  { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'People' }, { label: 'Reports' }] },
+  { match: (p) => p.startsWith('/admin/activity'), trail: [{ label: 'System' }, { label: 'Activity log' }] },
   { match: (p) => p.startsWith('/admin'), trail: [{ label: 'Employees' }] },
+  { match: (p) => p === '/issues/new', trail: [{ label: 'Issues', to: '/issues' }, { label: 'New issue' }] },
+  { match: (p) => /^\/issues\/[^/]+/.test(p), trail: [{ label: 'Issues', to: '/issues' }, { label: 'Issue' }] },
+  { match: (p) => p.startsWith('/issues'), trail: [{ label: 'Issues' }] },
+  { match: (p) => p.startsWith('/announcements'), trail: [{ label: 'Announcements' }] },
   { match: (p) => p === '/tasks/new', trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Assign task' }] },
   { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
   { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Task' }] },
@@ -165,8 +195,10 @@ export default function AdminLayout({ children }) {
   const vasukiActive = pathname.startsWith('/admin/vasuki');
   const paymentsActive = pathname.startsWith('/admin/payments');
   const supportActive = pathname.startsWith('/admin/support');
+  const reportsActive = pathname.startsWith('/admin/reports');
+  const activityActive = pathname.startsWith('/admin/activity');
   // Pages under /admin that have a menu entry of their own, so Employees does not light up for them too.
-  const websiteActive = contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
+  const websiteActive = reportsActive || activityActive || contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
 
   const manager = isManager(user);
   const sections = [
@@ -178,11 +210,13 @@ export default function AdminLayout({ children }) {
         { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
       ],
     },
+    { label: 'Development', items: [{ to: '/issues', label: 'Issues', icon: <IssueIcon />, active: pathname.startsWith('/issues') }] },
     ...(manager ? [
       {
         label: 'People',
         items: [
           { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive },
+          { to: '/admin/reports', label: 'Reports', icon: <ChartIcon />, active: reportsActive },
         ],
       },
       {
@@ -192,7 +226,7 @@ export default function AdminLayout({ children }) {
         ],
       },
       { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <NandiIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <VasukiIcon />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
-      { label: 'System', items: [{ to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
+      { label: 'System', items: [{ to: '/admin/activity', label: 'Activity log', icon: <HistoryIcon />, active: activityActive }, { to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];
   const trail = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;
@@ -295,6 +329,7 @@ export default function AdminLayout({ children }) {
           <div className="shell-right">
             {/* A page can put its own buttons here (see Profile) through a portal. */}
             <div id="shell-actions" className="shell-actions" />
+            <AnnouncementButton />
             <NotificationBell />
           </div>
         </header>

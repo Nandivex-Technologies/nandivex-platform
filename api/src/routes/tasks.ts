@@ -1,6 +1,6 @@
 import express, { Router } from 'express';
 import type { Request, RequestHandler, Response } from 'express';
-import type { Prisma, Task, TaskItem, TaskSubmission, User } from '@prisma/client';
+import type { Prisma, Task, TaskComment, TaskItem, TaskSubmission, User } from '@prisma/client';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { requireAuth } from '../auth';
@@ -108,8 +108,10 @@ function withTaskLock<T>(req: Request, res: Response, change: (db: Prisma.Transa
 
 const nextVersion = (task: Task) => new Date(Math.max(Date.now(), task.updatedAt.getTime() + 1));
 
+const commentDto = (c: TaskComment) => ({ id: c.id, authorId: c.authorId, by: c.authorName, body: c.body, at: c.createdAt.toISOString() });
+
 async function fullDto(task: TaskWithPeople) {
-  const [items, submissions, edits] = await Promise.all([
+  const [items, submissions, edits, comments] = await Promise.all([
     prisma.taskItem.findMany({ where: { taskId: task.id, OR: [{ role: 'BRIEF' }, { submissionId: null }] }, orderBy: { createdAt: 'asc' } }),
     prisma.taskSubmission.findMany({
       where: { taskId: task.id },
@@ -117,6 +119,7 @@ async function fullDto(task: TaskWithPeople) {
       include: { reviewedBy: { select: { name: true } }, items: { orderBy: { createdAt: 'asc' } } },
     }),
     prisma.taskEdit.findMany({ where: { taskId: task.id }, orderBy: { createdAt: 'desc' }, take: 100 }),
+    prisma.taskComment.findMany({ where: { taskId: task.id }, orderBy: { createdAt: 'desc' }, take: 200 }),
   ]);
   return {
     ...taskDto(task),
@@ -125,6 +128,7 @@ async function fullDto(task: TaskWithPeople) {
     draft: items.filter((i) => i.role === 'PROOF').map(itemDto),
     submissions: submissions.map(submissionDto),
     edits: edits.map((e) => ({ id: e.id, by: e.editedByName, summary: e.summary, at: e.createdAt.toISOString() })),
+    comments: comments.reverse().map(commentDto),
   };
 }
 
@@ -229,6 +233,26 @@ tasksRouter.delete('/:id', async (req, res) => {
   await prisma.task.delete({ where: { id: task.id } });
   res.status(204).end();
 });
+
+// --- Comments ----------------------------------------------------------------------------------
+
+const commentBody = z.object({ body: z.string().trim().min(1, 'Write something first.').max(2000, 'Keep a comment under 2000 characters.') });
+
+// Anyone who can open the task may comment, until it is approved.
+tasksRouter.post('/:id/comments', mutation(async (req, res) => {
+  const parsed = commentBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const task = await load(req, res);
+  if (!task) return;
+  if (task.status === 'APPROVED') return res.status(409).json({ error: 'This task is already approved.' });
+  const me = req.user!;
+  const comment = await prisma.taskComment.create({ data: { taskId: task.id, authorId: me.id, authorName: me.name, body: parsed.data.body } });
+  const message = { title: `${me.name} commented on a task`, body: task.title, link: `/tasks/${task.id}` };
+  // A scheduled task has not reached the assignee yet.
+  if (task.assigneeId !== me.id && !task.scheduledAt) await notify([task.assigneeId], { ...message, type: 'task_comment' });
+  if (task.createdById && task.createdById !== me.id && task.createdById !== task.assigneeId) await notify([task.createdById], { ...message, type: 'task_reply' });
+  res.status(201).json({ comment: commentDto(comment) });
+}));
 
 // --- Items: the explanation (brief) and the proof ----------------------------------------------
 

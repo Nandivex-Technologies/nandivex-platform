@@ -128,3 +128,26 @@
 [2026-12-07 17:53:22 +05:30] [Claude] Redesigned Settings page with tabs, an add/remove people picker for task permissions and checkbox lists for notifications; removed unused Switch component (not committed).
 [2026-12-07 17:54:29 +05:30] [Claude] Split Settings notifications into separate Admin and Employee tabs (not committed).
 [2026-12-07 17:55:23 +05:30] [Claude] Made the Settings page full width and mobile friendly (not committed).
+[2026-12-07 17:58:58 +05:30] [Claude] Merged PR #95 (Settings page redesign) into main.
+[2026-12-07 18:02:35 +05:30] [Claude] Added announcements with read tracking, task comments, an activity log page and a task reports page (branch feature/announcements-comments-activity-reports, not committed).
+[2026-12-07 18:03:29 +05:30] [Claude] Fixed clipped sidebar section labels when the menu is taller than the screen (not committed).
+[2026-12-07 18:03:48 +05:30] [Claude] Made sidebar menu items and headings more compact (not committed).
+[2026-12-07 18:07:48 +05:30] [Claude] Added an Issues section: anyone raises and fixes issues, only the reporter approves and closes them (not committed).
+[2026-12-07 18:08:18 +05:30] [Claude] Moved Announcements from the sidebar to a header icon with an unread badge next to the notification bell (not committed).
+[2026-12-07 18:10:23 +05:30] [Claude] Made issue areas manageable by managers from a new Issue areas tab in Settings (not committed).
+[2026-12-07 18:10:42 +05:30] [Claude] Moved issue area management from Settings into a managers-only Areas tab on the Issues page (not committed).
+[2026-12-07 18:11:10 +05:30] [Claude] Replaced bracketed counts on the Issues tabs with badge pills (not committed).
+[2026-12-07 18:11:37 +05:30] [Claude] Hid Issues tab count badges when the count is zero (not committed).
+[2026-12-07 18:16:05 +05:30] [Claude] Show auto-assigned issue numbers in ISS-0001 format (not committed).
+[2026-12-07 18:16:20 +05:30] [Claude] Colour-coded issue statuses and tab badges: open red, to approve amber, closed green (not committed).
+[2026-12-07 18:16:52 +05:30] [Claude] Showed issue IDs as pills on the Issues list and detail page (not committed).
+[2026-12-07 18:17:25 +05:30] [Claude] Spaced out Issues list rows with labelled area, reporter, date and fixer fields (not committed).
+[2026-12-07 18:17:49 +05:30] [Claude] Reverted the Issues list row layout to the previous compact version (not committed).
+[2026-12-07 18:18:12 +05:30] [Claude] Made the issue area name bold on the Issues list and detail page (not committed).
+[2026-12-07 18:19:59 +05:30] [Claude] Added image attachments to issues (up to 5 images of 5 MB each) (not committed).
+[2026-12-07 18:20:52 +05:30] [Claude] Replaced the raise-issue popup with a full page that previews selected images (not committed).
+[2026-12-07 18:21:47 +05:30] [Claude] Fixed broken image previews on the New issue page (object URL revoked too early) (not committed).
+[2026-12-07 18:22:19 +05:30] [Claude] Clicking an image preview on the New issue page now opens it large in a popup (not committed).
+[2026-12-07 18:24:58 +05:30] [Claude] Moved Issues into a new Development sidebar section (not committed).
+[2026-12-07 18:26:40 +05:30] [Claude] Blocked reporters from fixing their own issues (not committed).
+[2026-12-07 18:28:06 +05:30] [Claude] Notify employees as well as managers when a new issue is raised (not committed).

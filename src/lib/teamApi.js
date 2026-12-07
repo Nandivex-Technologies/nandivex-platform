@@ -1,0 +1,52 @@
+import { api, apiUpload } from './api.js';
+
+export async function listAnnouncements() {
+  const { announcements } = await api('/announcements');
+  return announcements;
+}
+export const postAnnouncement = (values) => api('/announcements', { method: 'POST', body: values });
+export const markAnnouncementsRead = (ids) => api('/announcements/read', { method: 'POST', body: { ids } });
+export const deleteAnnouncement = (id) => api(`/announcements/${id}`, { method: 'DELETE' });
+
+export async function listActivity() {
+  const { activity } = await api('/activity');
+  return activity;
+}
+
+/** Task counts per person. days = 0 means all time. */
+export async function getTaskReport(days) {
+  const { people } = await api(`/reports/tasks?days=${days}`);
+  return people;
+}
+
+/** Returns { areas, issues }. */
+export const listIssues = () => api('/issues');
+export const createIssue = (values) => api('/issues', { method: 'POST', body: values });
+export async function getIssue(id) {
+  const { issue } = await api(`/issues/${id}`);
+  return issue;
+}
+export async function sendIssueFix(id, note) {
+  const { issue } = await api(`/issues/${id}/fix`, { method: 'POST', body: { note } });
+  return issue;
+}
+export async function reviewIssue(id, decision, note) {
+  const { issue } = await api(`/issues/${id}/review`, { method: 'POST', body: { decision, note } });
+  return issue;
+}
+
+// Issue areas (managers). Each call returns the whole list.
+const areas = (path, options) => api(path, options).then((r) => r.areas);
+export const listIssueAreas = () => areas('/issues/areas');
+export const addIssueArea = (name) => areas('/issues/areas', { method: 'POST', body: { name } });
+export const renameIssueArea = (id, name) => areas(`/issues/areas/${id}`, { method: 'PATCH', body: { name } });
+export const removeIssueArea = (id) => areas(`/issues/areas/${id}`, { method: 'DELETE' });
+
+export async function addIssueImage(id, file) {
+  const { issue } = await apiUpload(`/issues/${id}/images?name=${encodeURIComponent(file.name)}`, file);
+  return issue;
+}
+export async function removeIssueImage(id, imageId) {
+  const { issue } = await api(`/issues/${id}/images/${imageId}`, { method: 'DELETE' });
+  return issue;
+}

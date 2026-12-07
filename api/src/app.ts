@@ -6,7 +6,11 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { publicOrigins, webOrigins } from './config';
 import { prisma } from './db';
+import { activityRouter } from './routes/activity';
+import { announcementsRouter } from './routes/announcements';
 import { authRouter } from './routes/auth';
+import { issuesRouter } from './routes/issues';
+import { reportsRouter } from './routes/reports';
 import { bugReportsRouter, publicBugReportRouter } from './routes/bugReports';
 import { contactRouter, publicContactRouter } from './routes/contact';
 import { employeesRouter } from './routes/employees';
@@ -79,6 +83,10 @@ export function createApp() {
   app.use('/payments', paymentsRouter);
   app.use('/tasks', tasksRouter);
   app.use('/storage', storageRouter);
+  app.use('/announcements', announcementsRouter);
+  app.use('/activity', activityRouter);
+  app.use('/reports', reportsRouter);
+  app.use('/issues', issuesRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
