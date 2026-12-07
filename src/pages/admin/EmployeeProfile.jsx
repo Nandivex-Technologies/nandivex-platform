@@ -6,7 +6,9 @@ import Avatar from '../../components/Avatar.jsx';
 import EmployeeIdField from '../../components/EmployeeIdField.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
-import { getEmployeeProfile, listLogins, removeEmployee, resetPassword, revealSecret, updateEmployee } from '../../lib/employeesApi.js';
+import { getEmployeeProfile, listLogins, removeEmployee, resetPassword, revealSecret, setTaskAssign, updateEmployee } from '../../lib/employeesApi.js';
+import Checkbox from '../../components/Checkbox.jsx';
+import { isManagerRole } from '../../data/roles.js';
 import { TasksCard } from '../../components/tasks/PersonTasks.jsx';
 import { listTasks } from '../../lib/tasksApi.js';
 import { useSession } from '../../lib/session.jsx';
@@ -137,6 +139,33 @@ function AccountCard({ id, p, onSaved }) {
 }
 
 /** Recent sign-ins (and failed attempts) for this person. */
+/** A manager lets this person give tasks to others. They then edit and review only the tasks they gave. */
+function TaskPermissionCard({ id, allowed, name, onChange }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function toggle(next) {
+    setBusy(true);
+    try {
+      await setTaskAssign(id, next);
+      onChange(next);
+      toast.success(next ? `${name} can now assign tasks` : `${name} can no longer assign tasks`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="rounded-2xl border border-line bg-surface shadow-card">
+      <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">Task permissions</h2>
+      <div className="p-6 sm:p-8">
+        <Checkbox checked={allowed} disabled={busy} onChange={(e) => toggle(e.target.checked)}>Can assign tasks to others</Checkbox>
+        <p className="mt-3 text-[13px] text-muted">They can give tasks to anyone, and edit and review only the tasks they gave. Founders, Co-Founders and Admins can always assign tasks.</p>
+      </div>
+    </section>
+  );
+}
+
 function LoginHistoryCard({ id }) {
   const [logins, setLogins] = useState(null);
   useEffect(() => {
@@ -267,6 +296,10 @@ export default function EmployeeProfile() {
             <Item label="IFSC code" value={p.bank.ifsc} mono />
             <Item label="Branch" value={p.bank.branch} />
           </Card>
+
+          {!isManagerRole(p.role) && (
+            <TaskPermissionCard allowed={!!p.canAssignTasks} name={p.fullName} onChange={(allowed) => setP((x) => ({ ...x, canAssignTasks: allowed }))} id={id} />
+          )}
 
           <LoginHistoryCard id={id} />
 

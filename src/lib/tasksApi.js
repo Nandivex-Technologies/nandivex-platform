@@ -11,6 +11,12 @@ export async function listTasks() {
   return tasks;
 }
 
+/** People a task can be given to. Available to anyone allowed to assign tasks. */
+export async function listAssignees() {
+  const { people } = await api('/tasks/assignees');
+  return people;
+}
+
 /** One task with its explanation (brief), the current draft proof and every time proof was handed in. */
 export async function getTask(id) {
   const { task } = await api(`/tasks/${id}`);

@@ -5,7 +5,7 @@ import Avatar from '../components/Avatar.jsx';
 import { ApprovalMeter, StatsTiles, TaskRows, taskStats, useNavToast } from '../components/tasks/PersonTasks.jsx';
 import { isAdminRole } from '../data/roles.js';
 import { listEmployees } from '../lib/employeesApi.js';
-import { isManager, useSession } from '../lib/session.jsx';
+import { canAssign, isManager, useSession } from '../lib/session.jsx';
 import { statusOf } from '../lib/taskRules.js';
 import { listTasks } from '../lib/tasksApi.js';
 
@@ -201,8 +201,64 @@ function ManagerTasks() {
   );
 }
 
+/** Tasks the signed-in person gave to others (for someone a manager allowed to assign). */
+function GivenTasks() {
+  const { user } = useSession();
+  const [tasks, setTasks] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    function refresh() {
+      listTasks().then((all) => { if (active) { setTasks(all.filter((t) => t.createdBy?.id === user.id && t.assignee.id !== user.id)); setError(''); } })
+        .catch((err) => { if (active) setError(err.message); });
+    }
+    refresh();
+    const timer = setInterval(() => { if (!document.hidden) refresh(); }, 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [user]);
+
+  return (
+    <section className="space-y-4">
+      {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
+      {!tasks && !error && <LoadingSkeleton />}
+      {tasks && (
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-6">
+          {tasks.length === 0
+            ? <div className="p-6 text-center"><p className="font-display text-lg font-bold">No tasks given yet</p><p className="mt-1 text-sm text-muted">Tasks you assign to others will show here. You can edit them and review their proof.</p></div>
+            : <TaskRows tasks={tasks} showWho />}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** For someone a manager allowed to assign tasks: their own tasks, and the ones they gave. */
+function AssignerTasks() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'mine' ? 'mine' : 'given';
+  const tabs = [['given', 'Given by me'], ['mine', 'My tasks']];
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-1.5" role="tablist" aria-label="Tasks view">
+          {tabs.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setParams(key === 'mine' ? { view: 'mine' } : {}, { replace: true })}
+              className={`rounded-full px-4 py-2 text-[13px] font-semibold transition ${view === key ? 'bg-accent text-white' : 'border border-line text-muted hover:bg-tint hover:text-accent'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <Link to="/tasks/new" className="btn-solid flex-none !py-2.5 text-[13px]"><PlusIcon /> Assign task</Link>
+      </div>
+      {view === 'mine' ? <MyTasks /> : <GivenTasks />}
+    </div>
+  );
+}
+
 export default function Tasks() {
   const { user } = useSession();
   useNavToast();
-  return isManager(user) ? <ManagerTasks /> : <MyTasks />;
+  if (isManager(user)) return <ManagerTasks />;
+  return canAssign(user) ? <AssignerTasks /> : <MyTasks />;
 }

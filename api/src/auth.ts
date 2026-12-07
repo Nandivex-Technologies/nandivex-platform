@@ -8,23 +8,28 @@ import { isManagerRole } from './roles';
 
 export const COOKIE = 'nvx_session';
 const SESSION_HOURS = 12;
+// "Keep me signed in on this device": a persistent cookie that lasts this long.
+const REMEMBER_DAYS = 30;
 
 declare module 'express-serve-static-core' {
   interface Request {
     user?: User;
+    /** True when the current session was created with "Keep me signed in". */
+    remembered?: boolean;
   }
 }
 
 /** Changes whenever the password does, so every session signed before a password change stops working. */
 const passwordVersion = (u: Pick<User, 'passwordHash'>) => createHash('sha256').update(u.passwordHash).digest('hex').slice(0, 16);
 
-export function setSession(res: Response, user: Pick<User, 'id' | 'passwordHash'>) {
-  const token = jwt.sign({ sub: user.id, pwv: passwordVersion(user) }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: `${SESSION_HOURS}h` });
+export function setSession(res: Response, user: Pick<User, 'id' | 'passwordHash'>, remember = false) {
+  const hours = remember ? REMEMBER_DAYS * 24 : SESSION_HOURS;
+  const token = jwt.sign({ sub: user.id, pwv: passwordVersion(user), ...(remember ? { rem: 1 } : {}) }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: `${hours}h` });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: isProd,
-    maxAge: SESSION_HOURS * 3600 * 1000,
+    maxAge: hours * 3600 * 1000,
     path: '/',
   });
 }
@@ -43,6 +48,8 @@ export const toDto = (u: User) => ({
   role: u.role,
   status: u.status === 'ACTIVE' ? 'active' : 'invited',
   mustChangePassword: u.mustChangePassword,
+  // Whether this person may give tasks: managers always, anyone else when a manager allowed it.
+  canAssignTasks: isManagerRole(u.role) || u.canAssignTasks,
   createdAt: u.createdAt.toISOString(),
   lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
   lastActiveAt: (u.lastActiveAt ?? u.lastLoginAt)?.toISOString() ?? null,
@@ -58,7 +65,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   const token = req.cookies?.[COOKIE];
   if (!token) return res.status(401).json({ error: 'Please sign in.' });
   try {
-    const payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] }) as { sub: string; pwv?: string };
+    const payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] }) as { sub: string; pwv?: string; rem?: number };
+    req.remembered = payload.rem === 1;
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
     // A session signed before the last password change is no longer valid.
     if (!user || payload.pwv !== passwordVersion(user)) {

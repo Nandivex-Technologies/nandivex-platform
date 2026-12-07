@@ -99,7 +99,7 @@ function App() {
                 <Route path="/home" element={<Home />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/tasks" element={<Tasks />} />
-                <Route path="/tasks/new" element={<RequireAuth manager><TaskNew /></RequireAuth>} />
+                <Route path="/tasks/new" element={<RequireAuth assigner><TaskNew /></RequireAuth>} />
                 <Route path="/tasks/for/:id" element={<RequireAuth manager><TaskPerson /></RequireAuth>} />
                 <Route path="/tasks/:id" element={<TaskDetail />} />
                 <Route path="/notifications" element={<Notifications />} />

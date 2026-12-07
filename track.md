@@ -121,3 +121,5 @@
 [2026-12-05 00:52:11 +05:30] [Claude] PR #92 (Vasuki shared service account, product logos) passed CI and was squash-merged into main; deploy started, production server env line not verified.
 [2026-12-05 01:01:17 +05:30] [Claude] Added VASUKI_FIREBASE_SERVICE_ACCOUNT on the production server, restarted the API and verified health and a Vasuki Firestore read.
 [2026-12-05 01:03:49 +05:30] [Claude] Replaced the Nandi and Vasuki sidebar logos with line icons matching the other menu icons (branch fix/product-line-icons, not committed).
+[2026-12-05 08:04:18 +05:30] [Claude] Squash-merged platform PR #93 (line icons) after checks passed; main CI succeeded.
+[2026-12-07 10:09:36 +05:30] [Claude] Opened PR for remember-me login fix, Description card, read-only approved tasks, per-user task-assign permission and task edit history.

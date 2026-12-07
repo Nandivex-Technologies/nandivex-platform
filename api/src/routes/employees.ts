@@ -155,6 +155,23 @@ employeesRouter.post('/:id/profile/reveal', async (req, res) => {
   return res.json({ value });
 });
 
+// --- Who may give tasks ----------------------------------------------------------------------
+// Managers always can. A manager can allow anyone else; that person then gives tasks and edits and reviews the ones they gave.
+
+employeesRouter.put('/:id/task-assign', async (req, res) => {
+  const parsed = z.object({ allowed: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Say whether this person may assign tasks.' });
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!user) return res.status(404).json({ error: 'Employee not found.' });
+  if (isManagerRole(user.role)) return res.status(400).json({ error: 'Founders, Co-Founders and Admins can always assign tasks.' });
+  const updated = await prisma.user.update({ where: { id: user.id }, data: { canAssignTasks: parsed.data.allowed } });
+  await record(req, user.id, parsed.data.allowed ? 'allow_task_assign' : 'stop_task_assign');
+  await notify([user.id], parsed.data.allowed
+    ? { type: 'task_assign_allowed', title: 'You can now assign tasks', body: `${req.user!.name} allowed you to give tasks to others.`, link: '/tasks' }
+    : { type: 'task_assign_stopped', title: 'You can no longer assign tasks', body: `${req.user!.name} turned this off.` });
+  return res.json({ employee: toDto(updated) });
+});
+
 // --- Account details, for managers -----------------------------------------------------------
 // An admin sets a person's name, email and role. What the person fills in on their own profile (date of birth,
 // address, PAN, bank details, picture) can only be changed by that person; managers can only read it.

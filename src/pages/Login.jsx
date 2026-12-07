@@ -40,7 +40,7 @@ export default function Login() {
     }
     setBusy(true);
     try {
-      const signedIn = await signIn(email, password);
+      const signedIn = await signIn(email, password, form.get('remember') !== null);
       navigate(homeFor(signedIn), { replace: true });
     } catch (err) {
       setFormError(err.message);

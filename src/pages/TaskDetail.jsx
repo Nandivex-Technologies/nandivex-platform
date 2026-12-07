@@ -5,7 +5,7 @@ import Dialog from '../components/admin/Dialog.jsx';
 import { ItemAdder, ItemList, StatusBadge, TrashIcon } from '../components/tasks/TaskParts.jsx';
 import TaskEditor from '../components/tasks/TaskEditor.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
+import { canAssign, isManager, useSession } from '../lib/session.jsx';
 import { fileType, fmtAssignmentTime, fmtDate, fmtDateTime, isOverdue } from '../lib/taskRules.js';
 import { deleteTask, getTask, removeItem, reviewTask, saveItem, submitProof, updateProofNote } from '../lib/tasksApi.js';
 
@@ -80,10 +80,12 @@ export default function TaskDetail() {
   if (!task) return <LoadingSkeleton variant="detail" count={2} />;
 
   const mine = task.assignee.id === user.id;
+  // A manager manages every task. Someone allowed to assign manages only the tasks they gave.
+  const canManage = manager || (canAssign(user) && task.createdBy?.id === user.id);
   const late = isOverdue(task);
   const canGiveProof = mine && (task.status === 'pending' || task.status === 'rejected');
-  const canReview = manager && !mine && task.status === 'submitted';
-  const canEditMaterial = manager && task.status !== 'approved';
+  const canReview = canManage && !mine && task.status === 'submitted';
+  const canEditMaterial = canManage && task.status !== 'approved';
   const activeProof = mine && task.status === 'submitted' ? task.submissions.at(-1) : null;
   const lastRejected = [...task.submissions].reverse().find((s) => s.decision === 'rejected');
 
@@ -190,7 +192,7 @@ export default function TaskDetail() {
     <>
       <div className="space-y-6">
         <Card
-          footer={manager ? (
+          footer={canManage && task.status !== 'approved' ? (
             <>
               <button type="button" onClick={() => setConfirmDelete(true)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10 disabled:opacity-40"><TrashIcon /> Delete task</button>
               <button type="button" onClick={() => setEditing(true)} disabled={busy} className="btn-line !py-2 text-[13px] sm:ml-auto">Edit task</button>
@@ -208,11 +210,29 @@ export default function TaskDetail() {
             <Meta label={task.scheduledAt ? 'Scheduled for' : 'Assigned on'}>{fmtAssignmentTime(task.scheduledAt || task.assignedAt || task.createdAt)}</Meta>
             {task.completedAt && <Meta label="Approved on">{fmtDate(task.completedAt)}</Meta>}
           </dl>
-          {task.description && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{task.description}</p>}
           {task.scheduledAt && task.scheduleReady === false && (
             <p className="rounded-xl border border-line bg-tint/40 px-4 py-3 text-sm text-ink">Schedule draft. Open Edit task, check the material, and save to schedule delivery.</p>
           )}
         </Card>
+
+        {task.description && (
+          <Card title="Description">
+            <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{task.description}</p>
+          </Card>
+        )}
+
+        {task.edits?.length > 0 && (
+          <Card title="Edit history" hint="Changes made after the task was given.">
+            <ul className="divide-y divide-line">
+              {task.edits.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+                  <span className="text-[15px]"><span className="font-semibold">{e.by}</span> changed <span className="lowercase">{e.summary}</span></span>
+                  <span className="text-[13px] text-muted">{fmtDateTime(e.at)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         {(task.brief.length > 0 || canEditMaterial) && (
           <Card title="Material">
@@ -286,7 +306,7 @@ export default function TaskDetail() {
           </Card>
         )}
 
-        {manager && mine && task.status === 'submitted' && (
+        {canManage && mine && task.status === 'submitted' && (
           <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">This is your own task, so another Founder, Co-Founder or Admin has to review it.</p>
         )}
       </div>
