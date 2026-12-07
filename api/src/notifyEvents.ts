@@ -17,6 +17,7 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'announcement', audience: 'employees', label: 'Announcement', hint: 'A new notice is posted for the team.' },
   { type: 'task_comment', audience: 'employees', label: 'Task comment', hint: 'Someone comments on their task.' },
   { type: 'issue_open', audience: 'employees', label: 'New issue to fix', hint: 'Someone raises an issue that they could fix.' },
+  { type: 'issue_comment', audience: 'employees', label: 'Issue comment', hint: 'Someone comments on an issue they are part of.' },
   { type: 'issue_fixed', audience: 'employees', label: 'Issue fix to check', hint: 'Someone fixes an issue they raised.' },
   { type: 'issue_sent_back', audience: 'employees', label: 'Issue fix sent back', hint: 'Their fix did not solve it.' },
   { type: 'issue_closed', audience: 'employees', label: 'Issue fix approved', hint: 'Their fix is accepted and the issue closes.' },

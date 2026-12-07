@@ -17,8 +17,11 @@ issuesRouter.use(requireAuth);
 const OTHER = 'Other';
 const listAreas = () => prisma.issueArea.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true } });
 
+export const issueCode = (number: number) => `ISS-${String(number).padStart(4, '0')}`;
+
 const issueDto = (i: Issue) => ({
-  id: i.id, code: `ISS-${String(i.number).padStart(4, '0')}`, title: i.title, description: i.description, area: i.area,
+  id: i.id, code: issueCode(i.number), priority: i.priority.toLowerCase(),
+  assigneeId: i.assigneeId, assignee: i.assigneeId ? i.assigneeName : null, title: i.title, description: i.description, area: i.area,
   status: i.status.toLowerCase(), reporterId: i.reporterId, reporter: i.reporterName,
   fixer: i.fixerName, createdAt: i.createdAt.toISOString(), closedAt: i.closedAt?.toISOString() ?? null,
 });
@@ -27,9 +30,9 @@ const eventDto = (e: IssueEvent) => ({ id: e.id, kind: e.kind.toLowerCase(), by:
 async function fullDto(id: string) {
   const issue = await prisma.issue.findUnique({
     where: { id },
-    include: { events: { orderBy: { createdAt: 'asc' } }, images: { orderBy: { createdAt: 'asc' }, select: { id: true, fileName: true, uploaderId: true } } },
+    include: { comments: { orderBy: { createdAt: 'asc' } }, events: { orderBy: { createdAt: 'asc' } }, images: { orderBy: { createdAt: 'asc' }, select: { id: true, fileName: true, uploaderId: true } } },
   });
-  return issue ? { ...issueDto(issue), events: issue.events.map(eventDto), images: issue.images.map((i) => ({ id: i.id, name: i.fileName, uploaderId: i.uploaderId })) } : null;
+  return issue ? { ...issueDto(issue), events: issue.events.map(eventDto), images: issue.images.map((i) => ({ id: i.id, name: i.fileName, uploaderId: i.uploaderId })), comments: issue.comments.map((c) => ({ id: c.id, authorId: c.authorId, by: c.authorName, body: c.body, at: c.createdAt.toISOString() })) } : null;
 }
 
 issuesRouter.get('/', async (_req, res) => {
@@ -82,6 +85,18 @@ issuesRouter.delete('/areas/:areaId', requireManager, async (req, res) => {
 
 // --- Issues --------------------------------------------------------------------------------------
 
+const priority = z.enum(['urgent', 'normal', 'low']);
+const PRIORITY = { urgent: 'URGENT', normal: 'NORMAL', low: 'LOW' } as const;
+
+/** Tells the team about a new issue. Two types, so managers and employees can each be switched off. */
+export async function announceIssue(issue: Issue, by: { id: string; name: string }) {
+  const message = { title: `${by.name} raised ${issue.priority === 'URGENT' ? 'an urgent' : 'an'} issue`, body: `${issue.area}: ${issue.title}`, link: `/issues/${issue.id}` };
+  await notifyManagers({ ...message, type: 'issue_new' }, by.id);
+  // Anyone can fix it, so the rest of the team hears too.
+  const others = await prisma.user.findMany({ where: { id: { not: by.id } }, select: { id: true, role: true } });
+  await notify(others.filter((u) => !isManagerRole(u.role)).map((u) => u.id), { ...message, type: 'issue_open' });
+}
+
 issuesRouter.get('/:id', async (req, res) => {
   const issue = await fullDto(String(req.params.id));
   if (!issue) return res.status(404).json({ error: 'Issue not found.' });
@@ -92,6 +107,7 @@ const newIssue = z.object({
   title: z.string().trim().min(3, 'Give the issue a title of at least 3 characters.').max(150, 'Keep the title under 150 characters.'),
   description: z.string().trim().min(5, 'Describe what is wrong.').max(4000, 'Keep the description under 4000 characters.'),
   area: z.string().trim().min(1, 'Choose where the problem is.').max(40),
+  priority: priority.default('normal'),
 });
 
 issuesRouter.post('/', async (req, res) => {
@@ -101,12 +117,8 @@ issuesRouter.post('/', async (req, res) => {
   if (parsed.data.area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: parsed.data.area } }))) {
     return res.status(400).json({ error: 'Choose where the problem is.' });
   }
-  const issue = await prisma.issue.create({ data: { ...parsed.data, reporterId: me.id, reporterName: me.name } });
-  const message = { title: `${me.name} raised an issue`, body: `${issue.area}: ${issue.title}`, link: `/issues/${issue.id}` };
-  await notifyManagers({ ...message, type: 'issue_new' }, me.id);
-  // Anyone can fix it, so the rest of the team hears too. A separate type, so each group can be switched off on its own.
-  const others = await prisma.user.findMany({ where: { id: { not: me.id } }, select: { id: true, role: true } });
-  await notify(others.filter((u) => !isManagerRole(u.role)).map((u) => u.id), { ...message, type: 'issue_open' });
+  const issue = await prisma.issue.create({ data: { ...parsed.data, priority: PRIORITY[parsed.data.priority], reporterId: me.id, reporterName: me.name } });
+  await announceIssue(issue, me);
   res.status(201).json({ id: issue.id });
 });
 
@@ -131,7 +143,8 @@ issuesRouter.post('/:id/fix', async (req, res) => {
   const me = req.user!;
   // Someone else has to fix it, so that the check by the reporter means something.
   if (issue.reporterId === me.id) return res.status(403).json({ error: 'You raised this issue, so someone else has to fix it.' });
-  const done = await move(issue.id, 'OPEN', { status: 'REVIEW', fixerId: me.id, fixerName: me.name }, { kind: 'FIXED', byName: me.name, note: parsed.data.note });
+  if (issue.assigneeId && issue.assigneeId !== me.id) return res.status(403).json({ error: `${issue.assigneeName} is working on this issue.` });
+  const done = await move(issue.id, 'OPEN', { status: 'REVIEW', fixerId: me.id, fixerName: me.name, assigneeId: me.id, assigneeName: me.name }, { kind: 'FIXED', byName: me.name, note: parsed.data.note });
   if (!done) return res.status(409).json({ error: STALE });
   if (issue.reporterId) {
     await notify([issue.reporterId], { type: 'issue_fixed', title: `${me.name} fixed your issue. Please check it`, body: issue.title, link: `/issues/${issue.id}` });
@@ -191,4 +204,58 @@ issuesRouter.delete('/:id/images/:imageId', async (req, res) => {
   const { count } = await prisma.issueImage.deleteMany({ where: { id: String(req.params.imageId), issueId: id, uploaderId: req.user!.id, issue: { status: { not: 'CLOSED' } } } });
   if (!count) return res.status(404).json({ error: 'Image not found.' });
   res.json({ issue: await fullDto(id) });
+});
+
+// --- Priority, who is working on it, comments -----------------------------------------------------
+
+/** The issue, if it exists and is not closed; otherwise answers. */
+async function stillOpen(id: string, res: express.Response) {
+  const issue = await prisma.issue.findUnique({ where: { id } });
+  if (!issue) { res.status(404).json({ error: 'Issue not found.' }); return null; }
+  if (issue.status === 'CLOSED') { res.status(409).json({ error: 'This issue is closed.' }); return null; }
+  return issue;
+}
+
+issuesRouter.put('/:id/priority', async (req, res) => {
+  const parsed = z.object({ priority }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Choose a priority.' });
+  const issue = await stillOpen(String(req.params.id), res);
+  if (!issue) return;
+  if (issue.reporterId !== req.user!.id && !isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only the person who raised it, or a manager, can change the priority.' });
+  await prisma.issue.update({ where: { id: issue.id }, data: { priority: PRIORITY[parsed.data.priority] } });
+  res.json({ issue: await fullDto(issue.id) });
+});
+
+// "I am working on this": a person puts only their own name, which locks the issue to them. Nobody assigns anyone.
+// The holder can leave it, and a manager can unlock it so an abandoned issue does not stay stuck.
+issuesRouter.put('/:id/working', async (req, res) => {
+  const parsed = z.object({ working: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request.' });
+  const issue = await stillOpen(String(req.params.id), res);
+  if (!issue) return;
+  if (issue.status !== 'OPEN') return res.status(409).json({ error: 'A fix is waiting for approval.' });
+  const me = req.user!;
+  const { working } = parsed.data;
+  if (working) {
+    if (issue.reporterId === me.id) return res.status(403).json({ error: 'You raised this issue, so someone else has to fix it.' });
+    if (issue.assigneeId && issue.assigneeId !== me.id) return res.status(403).json({ error: `${issue.assigneeName} is working on this issue.` });
+  } else if (issue.assigneeId !== me.id && !isManagerRole(me.role)) {
+    return res.status(403).json({ error: 'Only the person working on it can leave it.' });
+  }
+  // Only if nobody else took it in the meantime.
+  const { count } = await prisma.issue.updateMany({ where: { id: issue.id, status: 'OPEN', assigneeId: issue.assigneeId }, data: { assigneeId: working ? me.id : null, assigneeName: working ? me.name : null } });
+  if (!count) return res.status(409).json({ error: STALE });
+  res.json({ issue: await fullDto(issue.id) });
+});
+
+issuesRouter.post('/:id/comments', async (req, res) => {
+  const parsed = z.object({ body: note.min(1, 'Write something first.') }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const issue = await stillOpen(String(req.params.id), res);
+  if (!issue) return;
+  const me = req.user!;
+  await prisma.issueComment.create({ data: { issueId: issue.id, authorId: me.id, authorName: me.name, body: parsed.data.body } });
+  const involved = [...new Set([issue.reporterId, issue.assigneeId, issue.fixerId])].filter((id): id is string => !!id && id !== me.id);
+  await notify(involved, { type: 'issue_comment', title: `${me.name} commented on an issue`, body: issue.title, link: `/issues/${issue.id}` });
+  res.status(201).json({ issue: await fullDto(issue.id) });
 });

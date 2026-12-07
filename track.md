@@ -152,3 +152,7 @@
 [2026-12-07 18:26:40 +05:30] [Claude] Blocked reporters from fixing their own issues (not committed).
 [2026-12-07 18:28:06 +05:30] [Claude] Notify employees as well as managers when a new issue is raised (not committed).
 [2026-12-07 18:31:14 +05:30] [Claude] Opened PR #96; fixed CodeQL alert on image preview, fixed Issues tabs on mobile, limited announcement deletion to 2 hours.
+[2026-12-07 18:34:41 +05:30] [Claude] Squash-merged PR #96 into main after checks passed.
+[2026-12-07 18:42:49 +05:30] [Claude] Added issue priority and assignee, issue comments, creating issues from app bug reports, and global search (branch feature/issue-priority-comments-search, not committed).
+[2026-12-07 18:46:08 +05:30] [Claude] Replaced issue assignment with a self-claim 'I am working on this' lock (not committed).
+[2026-12-07 18:46:59 +05:30] [Claude] Show a lock icon on claimed issues and a priority pill on every issue (not committed).

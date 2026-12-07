@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { IMAGE_TYPES, MAX_IMAGES, pickImages } from '../components/IssueImages.jsx';
+import { PRIORITIES } from '../components/IssueStatus.jsx';
 import Modal from '../components/Modal.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { addIssueImage, createIssue, listIssues } from '../lib/teamApi.js';
@@ -33,7 +34,7 @@ export default function IssueNew() {
   const toast = useToast();
   const navigate = useNavigate();
   const [areas, setAreas] = useState([]);
-  const [draft, setDraft] = useState({ title: '', description: '', area: '' });
+  const [draft, setDraft] = useState({ title: '', description: '', area: '', priority: 'normal' });
   const [images, setImages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(null); // { url, name } of the image shown large
@@ -75,7 +76,7 @@ export default function IssueNew() {
         <h1 className="text-2xl">Raise an issue</h1>
         <p className="mt-1 text-sm text-muted">Say where the problem is and what happens.</p>
       </header>
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
         <div>
           <label htmlFor="i-area" className={label}>Area</label>
           <select id="i-area" value={draft.area} onChange={set('area')} className="field">
@@ -86,6 +87,12 @@ export default function IssueNew() {
         <div>
           <label htmlFor="i-title" className={label}>Title</label>
           <input id="i-title" value={draft.title} onChange={set('title')} maxLength={150} placeholder="A short line about the problem" className="field" />
+        </div>
+        <div>
+          <label htmlFor="i-priority" className={label}>Priority</label>
+          <select id="i-priority" value={draft.priority} onChange={set('priority')} className="field">
+            {PRIORITIES.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+          </select>
         </div>
       </div>
       <div>
