@@ -158,3 +158,6 @@
 [2026-12-07 18:46:59 +05:30] [Claude] Show a lock icon on claimed issues and a priority pill on every issue (not committed).
 [2026-12-07 18:50:45 +05:30] [Claude] Squash-merged PR #97 into main after checks passed.
 [2026-12-07 18:52:37 +05:30] [Claude] Show the name of whoever locked an issue in an amber lock pill (branch fix/issue-lock-name-pill, not committed).
+[2026-12-07 18:55:13 +05:30] [Claude] Squash-merged PR #98 into main after checks passed.
+[2026-12-07 18:56:00 +05:30] [Claude] Notify the whole team when an issue is locked or freed (branch feature/issue-lock-notifications, not committed).
+[2026-12-07 18:57:54 +05:30] [Claude] Replaced native dropdowns on the Issues pages with the app's styled Select (not committed).

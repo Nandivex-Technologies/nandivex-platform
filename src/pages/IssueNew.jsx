@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { IMAGE_TYPES, MAX_IMAGES, pickImages } from '../components/IssueImages.jsx';
 import { PRIORITIES } from '../components/IssueStatus.jsx';
 import Modal from '../components/Modal.jsx';
+import Select from '../components/Select.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { addIssueImage, createIssue, listIssues } from '../lib/teamApi.js';
 
@@ -79,10 +80,7 @@ export default function IssueNew() {
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
         <div>
           <label htmlFor="i-area" className={label}>Area</label>
-          <select id="i-area" value={draft.area} onChange={set('area')} className="field">
-            <option value="">Where is the problem?</option>
-            {areas.map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
+          <Select id="i-area" value={draft.area} onChange={(area) => setDraft((d) => ({ ...d, area }))} placeholder="Where is the problem?" options={areas.map((a) => ({ value: a, label: a }))} />
         </div>
         <div>
           <label htmlFor="i-title" className={label}>Title</label>
@@ -90,9 +88,7 @@ export default function IssueNew() {
         </div>
         <div>
           <label htmlFor="i-priority" className={label}>Priority</label>
-          <select id="i-priority" value={draft.priority} onChange={set('priority')} className="field">
-            {PRIORITIES.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-          </select>
+          <Select id="i-priority" value={draft.priority} onChange={(priority) => setDraft((d) => ({ ...d, priority }))} options={PRIORITIES.map(([value, text]) => ({ value, label: text }))} />
         </div>
       </div>
       <div>

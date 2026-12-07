@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import IssueAreaSettings from '../components/IssueAreaSettings.jsx';
 import IssueStatus, { LockTag, PriorityTag } from '../components/IssueStatus.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Select from '../components/Select.jsx';
 import { isManager, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { listIssues } from '../lib/teamApi.js';
@@ -56,10 +57,10 @@ export default function Issues() {
             </button>
           ))}
         </div>
-        {!managing && <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Filter by area" className="field mb-2 w-full sm:w-48">
-          <option value="">All areas</option>
-          {data && [...new Set([...data.areas, ...data.issues.map((i) => i.area)])].map((a) => <option key={a} value={a}>{a}</option>)}
-        </select>}
+        {!managing && (
+          <Select value={area} onChange={setArea} aria-label="Filter by area" clearLabel="All areas" placeholder="All areas" className="mb-2 w-full sm:w-56"
+            options={data ? [...new Set([...data.areas, ...data.issues.map((i) => i.area)])].map((a) => ({ value: a, label: a })) : []} />
+        )}
       </div>
 
       {managing && <IssueAreaSettings />}

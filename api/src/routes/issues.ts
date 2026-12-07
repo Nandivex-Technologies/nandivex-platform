@@ -88,13 +88,17 @@ issuesRouter.delete('/areas/:areaId', requireManager, async (req, res) => {
 const priority = z.enum(['urgent', 'normal', 'low']);
 const PRIORITY = { urgent: 'URGENT', normal: 'NORMAL', low: 'LOW' } as const;
 
-/** Tells the team about a new issue. Two types, so managers and employees can each be switched off. */
+/** Tells everyone except the person who did it. Two types, so managers and employees can each be switched off. */
+async function tellTeam(exceptId: string, message: { title: string; body: string; link: string }, managerType: string, employeeType: string) {
+  await notifyManagers({ ...message, type: managerType }, exceptId);
+  const others = await prisma.user.findMany({ where: { id: { not: exceptId } }, select: { id: true, role: true } });
+  await notify(others.filter((u) => !isManagerRole(u.role)).map((u) => u.id), { ...message, type: employeeType });
+}
+
+/** Tells the team about a new issue, as anyone may fix it. */
 export async function announceIssue(issue: Issue, by: { id: string; name: string }) {
-  const message = { title: `${by.name} raised ${issue.priority === 'URGENT' ? 'an urgent' : 'an'} issue`, body: `${issue.area}: ${issue.title}`, link: `/issues/${issue.id}` };
-  await notifyManagers({ ...message, type: 'issue_new' }, by.id);
-  // Anyone can fix it, so the rest of the team hears too.
-  const others = await prisma.user.findMany({ where: { id: { not: by.id } }, select: { id: true, role: true } });
-  await notify(others.filter((u) => !isManagerRole(u.role)).map((u) => u.id), { ...message, type: 'issue_open' });
+  const title = `${by.name} raised ${issue.priority === 'URGENT' ? 'an urgent' : 'an'} issue`;
+  await tellTeam(by.id, { title, body: `${issue.area}: ${issue.title}`, link: `/issues/${issue.id}` }, 'issue_new', 'issue_open');
 }
 
 issuesRouter.get('/:id', async (req, res) => {
@@ -242,9 +246,17 @@ issuesRouter.put('/:id/working', async (req, res) => {
   } else if (issue.assigneeId !== me.id && !isManagerRole(me.role)) {
     return res.status(403).json({ error: 'Only the person working on it can leave it.' });
   }
+  if (working === !!issue.assigneeId && (!working || issue.assigneeId === me.id)) return res.json({ issue: await fullDto(issue.id) });
   // Only if nobody else took it in the meantime.
   const { count } = await prisma.issue.updateMany({ where: { id: issue.id, status: 'OPEN', assigneeId: issue.assigneeId }, data: { assigneeId: working ? me.id : null, assigneeName: working ? me.name : null } });
   if (!count) return res.status(409).json({ error: STALE });
+  // Tell everyone, so nobody else starts on it, or someone picks it up again.
+  {
+    const title = working ? `${me.name} is working on ${issueCode(issue.number)}`
+      : issue.assigneeId === me.id ? `${me.name} left ${issueCode(issue.number)}, it is free again`
+      : `${me.name} unlocked ${issueCode(issue.number)}, it is free again`;
+    await tellTeam(me.id, { title, body: issue.title, link: `/issues/${issue.id}` }, 'issue_lock', 'issue_lock_team');
+  }
   res.json({ issue: await fullDto(issue.id) });
 });
 

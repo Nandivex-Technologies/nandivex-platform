@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Select from './Select.jsx';
 import { useToast } from './Toast.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { addIssueComment, setIssuePriority, setIssueWorking } from '../lib/teamApi.js';
@@ -36,9 +37,7 @@ export function IssueOwnership({ issue, userId, manager, onChange }) {
         <div>
           <span className="mb-1.5 block text-sm font-semibold">Priority</span>
           {manager || mine ? (
-            <select value={issue.priority} disabled={busy} onChange={(e) => run(() => setIssuePriority(issue.id, e.target.value))} aria-label="Priority" className="field">
-              {PRIORITIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-            </select>
+            <Select value={issue.priority} disabled={busy} onChange={(priority) => run(() => setIssuePriority(issue.id, priority))} aria-label="Priority" options={PRIORITIES.map(([value, label]) => ({ value, label }))} />
           ) : <span className="text-[15px]">{PRIORITIES.find(([key]) => key === issue.priority)[1]}</span>}
         </div>
       </div>
