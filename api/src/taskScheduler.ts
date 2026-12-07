@@ -1,5 +1,6 @@
 import { prisma } from './db';
 import { sendPush } from './push';
+import { sendReminders } from './reminders';
 
 export function taskAssignmentNotification(task: { id: string; title: string }) {
   return { type: 'task_assigned', title: 'New task for you', body: task.title, link: `/tasks/${task.id}` };
@@ -42,6 +43,8 @@ export function startTaskScheduler() {
     if (running) return;
     running = releaseDueTasks().then(() => {}).catch((err) => {
       console.error('Could not release scheduled tasks', err);
+    }).then(() => sendReminders()).catch((err) => {
+      console.error('Could not send reminders', err);
     }).finally(() => { running = undefined; });
   }
   const timer = setInterval(tick, 10_000).unref();

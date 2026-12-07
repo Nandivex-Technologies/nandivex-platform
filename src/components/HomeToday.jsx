@@ -77,7 +77,8 @@ export default function HomeToday({ userId, tasks }) {
 
   return (
     <>
-      {standup.data && !standup.data.mine && (
+      {/* Written at the end of the day, so the nudge starts at 5 PM India time. */}
+      {standup.data && !standup.data.mine && new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours() >= 17 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
           <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
           <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>

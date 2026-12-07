@@ -19,7 +19,7 @@ function UpdateCard({ update }) {
       </div>
       {update.items.length > 0 && (
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Yesterday</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Work done</p>
           <ul className="mt-1.5 space-y-1.5">
             {update.items.map((item, i) => {
               const [, label, tone] = STATUSES.find(([key]) => key === item.status);
@@ -33,10 +33,12 @@ function UpdateCard({ update }) {
           </ul>
         </div>
       )}
-      <div>
-        <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Today</p>
-        <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{update.plan}</p>
-      </div>
+      {update.plan && (
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Next</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{update.plan}</p>
+        </div>
+      )}
       {update.blockers && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2">
           <p className="text-[11px] font-bold uppercase tracking-wide text-red-600">Blocked by</p>
@@ -77,7 +79,7 @@ export default function Standup() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl">Daily standup</h1>
-          <p className="mt-1 text-sm text-muted">What you did, what you will do, and what is in the way.</p>
+          <p className="mt-1 text-sm text-muted">At the end of the day: what you did, what is next, and what is in the way.</p>
         </div>
         {data && <Link to="/standup/write" className="btn-solid w-full justify-center sm:w-auto">{data.mine ? 'Edit my update' : 'Write my update'}</Link>}
       </div>

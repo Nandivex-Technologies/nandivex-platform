@@ -18,7 +18,7 @@ announcementsRouter.get('/', async (req, res) => {
   const manager = isManagerRole(me.role);
   const [rows, users] = await Promise.all([
     prisma.announcement.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { reads: true } }),
-    manager ? prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
+    manager ? prisma.user.findMany({ select: { id: true, name: true, photoUpdatedAt: true }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
   ]);
   res.json({
     announcements: rows.map((a) => {
@@ -27,7 +27,7 @@ announcementsRouter.get('/', async (req, res) => {
       return {
         id: a.id, title: a.title, body: a.body, by: a.createdByName, at: a.createdAt.toISOString(),
         read: a.createdById === me.id || read.has(me.id),
-        ...(manager ? { canDelete: canDelete(a.createdAt), readBy: others.filter((u) => read.has(u.id)).map((u) => u.name), notReadBy: others.filter((u) => !read.has(u.id)).map((u) => u.name) } : {}),
+        ...(manager ? { canDelete: canDelete(a.createdAt), readBy: others.filter((u) => read.has(u.id)).map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null })), notReadBy: others.filter((u) => !read.has(u.id)).map((u) => u.name) } : {}),
       };
     }),
   });

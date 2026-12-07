@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -65,8 +66,19 @@ export default function Announcements() {
           <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{a.body}</p>
           {manager && (
             <details className="border-t border-line pt-3 text-[13px] text-muted">
-              <summary className="cursor-pointer font-semibold">Read by {a.readBy.length} of {a.readBy.length + a.notReadBy.length}</summary>
-              <p className="mt-2"><span className="font-semibold text-ink">Read:</span> {a.readBy.join(', ') || 'No one yet'}</p>
+              {/* The photos of those who have read it; opening shows the names. */}
+              <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label={`Read by ${a.readBy.length} of ${a.readBy.length + a.notReadBy.length}`}>
+                {a.readBy.length === 0 ? <span className="font-semibold">No one has read it yet</span> : (
+                  <span className="flex flex-wrap items-center pl-2">
+                    {a.readBy.map((p) => (
+                      <span key={p.id} title={`${p.name} has read it`} className="-ml-2 inline-flex rounded-full ring-2 ring-surface">
+                        <Avatar user={p} path={`/employees/${p.id}/photo`} defer className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-accent text-xs font-bold text-white" />
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </summary>
+              <p className="mt-2"><span className="font-semibold text-ink">Read:</span> {a.readBy.map((p) => p.name).join(', ') || 'No one yet'}</p>
               <p className="mt-1"><span className="font-semibold text-ink">Not yet:</span> {a.notReadBy.join(', ') || 'No one'}</p>
             </details>
           )}

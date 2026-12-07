@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import Select from '../components/Select.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { fmtDate } from '../lib/taskRules.js';
 import { getStandups, saveStandup } from '../lib/teamApi.js';
 import { STATUSES } from './Standup.jsx';
 
@@ -11,7 +12,7 @@ const blank = () => ({ title: '', status: 'DONE' });
 const toDraft = (mine) => ({ items: mine?.items.length ? mine.items : [blank()], plan: mine?.plan ?? '', blockers: mine?.blockers ?? '' });
 
 /** My update for today: written once, editable until the day ends. */
-function MyUpdate({ mine }) {
+function MyUpdate({ mine, previous }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [draft, setDraft] = useState(() => toDraft(mine));
@@ -38,8 +39,15 @@ function MyUpdate({ mine }) {
         {mine && <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700">Submitted</span>}
       </div>
 
+      {previous && (
+        <div className="rounded-xl bg-tint px-4 py-3">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-accent-dark">You planned on {fmtDate(`${previous.date}T00:00:00`)}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{previous.plan}</p>
+        </div>
+      )}
+
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-sm font-semibold">What did you do yesterday?</legend>
+        <legend className="mb-1.5 text-sm font-semibold">What did you do today?</legend>
         {draft.items.map((item, i) => (
           <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input value={item.title} onChange={(e) => setItem(i, { title: e.target.value })} maxLength={200} placeholder="One piece of work" aria-label={`Work ${i + 1}`} className="field min-w-0 flex-1" />
@@ -53,8 +61,8 @@ function MyUpdate({ mine }) {
       </fieldset>
 
       <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold">What will you do today?</span>
-        <textarea value={draft.plan} onChange={(e) => setDraft((d) => ({ ...d, plan: e.target.value }))} rows={3} maxLength={2000} required className="field resize-y" />
+        <span className="mb-1.5 block text-sm font-semibold">What will you do next? <span className="font-normal text-muted">(optional)</span></span>
+        <textarea value={draft.plan} onChange={(e) => setDraft((d) => ({ ...d, plan: e.target.value }))} rows={3} maxLength={2000} className="field resize-y" />
       </label>
       <label className="block">
         <span className="mb-1.5 block text-sm font-semibold">Anything blocking you? <span className="font-normal text-muted">(optional)</span></span>
@@ -62,7 +70,7 @@ function MyUpdate({ mine }) {
       </label>
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/standup" className="btn-line justify-center">Cancel</Link>
-        <button type="submit" disabled={busy || !draft.plan.trim()} className="btn-solid w-full sm:w-auto">{busy ? 'Saving…' : mine ? 'Update' : 'Submit'}</button>
+        <button type="submit" disabled={busy || !draft.items.some((i) => i.title.trim())} className="btn-solid w-full sm:w-auto">{busy ? 'Saving…' : mine ? 'Update' : 'Submit'}</button>
       </div>
     </form>
   );
@@ -73,5 +81,5 @@ export default function StandupWrite() {
   const [error, setError] = useState('');
   useEffect(() => { getStandups().then(setData).catch((e) => setError(e.message)); }, []);
   if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
-  return data ? <MyUpdate mine={data.mine} /> : <LoadingSkeleton />;
+  return data ? <MyUpdate mine={data.mine} previous={data.previous} /> : <LoadingSkeleton />;
 }
