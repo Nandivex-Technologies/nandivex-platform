@@ -10,7 +10,7 @@ function timeParts(value) {
   return { hour: pad(hour % 12 || 12), minute, period: hour < 12 ? 'AM' : 'PM' };
 }
 
-export default function TimePicker({ id, value, onChange, disabled }) {
+export default function TimePicker({ id, value, onChange, disabled, label = 'Assignment time' }) {
   const wrap = useRef(null);
   const trigger = useRef(null);
   const panel = useRef(null);
@@ -78,10 +78,10 @@ export default function TimePicker({ id, value, onChange, disabled }) {
         </svg>
       </button>
       {open && (
-        <div ref={panel} role="dialog" aria-label="Choose assignment time" tabIndex={-1}
+        <div ref={panel} role="dialog" aria-label={`Choose ${label.toLowerCase()}`} tabIndex={-1}
           className={`select-pop absolute -left-2 z-40 w-[calc(100%+1rem)] max-w-xs rounded-2xl border border-line bg-surface p-4 shadow-lift outline-none sm:left-auto sm:right-0 sm:w-80 ${above ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Assignment time</span>
+            <span className="text-sm font-semibold text-ink">{label}</span>
             <span className="rounded-md bg-tint px-2 py-1 text-xs font-semibold text-accent-dark">IST</span>
           </div>
           <div className="mt-3 flex items-end gap-2">

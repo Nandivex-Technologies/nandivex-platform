@@ -100,6 +100,22 @@ function HomeIcon() {
     </svg>
   );
 }
+function StandupIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4M13.5 6.5l4 4" />
+    </svg>
+  );
+}
+
+function MeetingIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
+  );
+}
+
 function TasksIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -172,6 +188,11 @@ const CRUMBS = [
   { match: (p) => p === '/issues/new', trail: [{ label: 'Issues', to: '/issues' }, { label: 'New issue' }] },
   { match: (p) => /^\/issues\/[^/]+/.test(p), trail: [{ label: 'Issues', to: '/issues' }, { label: 'Issue' }] },
   { match: (p) => p.startsWith('/issues'), trail: [{ label: 'Issues' }] },
+  { match: (p) => p === '/standup/write', trail: [{ label: 'Standup', to: '/standup' }, { label: 'My update' }] },
+  { match: (p) => p.startsWith('/standup'), trail: [{ label: 'Standup' }] },
+  { match: (p) => p === '/meetings/new', trail: [{ label: 'Meetings', to: '/meetings' }, { label: 'New meeting' }] },
+  { match: (p) => /^\/meetings\/[^/]+/.test(p), trail: [{ label: 'Meetings', to: '/meetings' }, { label: 'Edit' }] },
+  { match: (p) => p.startsWith('/meetings'), trail: [{ label: 'Meetings' }] },
   { match: (p) => p.startsWith('/announcements'), trail: [{ label: 'Announcements' }] },
   { match: (p) => p === '/tasks/new', trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Assign task' }] },
   { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
@@ -208,6 +229,8 @@ export default function AdminLayout({ children }) {
       items: [
         { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
         { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
+        { to: '/standup', label: 'Standup', icon: <StandupIcon />, active: pathname.startsWith('/standup') },
+        { to: '/meetings', label: 'Meetings', icon: <MeetingIcon />, active: pathname.startsWith('/meetings') },
         { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
       ],
     },

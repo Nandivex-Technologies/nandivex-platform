@@ -10,6 +10,8 @@ import { activityRouter } from './routes/activity';
 import { announcementsRouter } from './routes/announcements';
 import { authRouter } from './routes/auth';
 import { issuesRouter } from './routes/issues';
+import { meetingsRouter } from './routes/meetings';
+import { standupsRouter } from './routes/standups';
 import { searchRouter } from './routes/search';
 import { reportsRouter } from './routes/reports';
 import { bugReportsRouter, publicBugReportRouter } from './routes/bugReports';
@@ -89,6 +91,8 @@ export function createApp() {
   app.use('/reports', reportsRouter);
   app.use('/issues', issuesRouter);
   app.use('/search', searchRouter);
+  app.use('/standups', standupsRouter);
+  app.use('/meetings', meetingsRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

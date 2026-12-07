@@ -2,17 +2,15 @@ import { useState } from 'react';
 import Select from './Select.jsx';
 import { useToast } from './Toast.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
-import { addIssueComment, setIssuePriority, setIssueWorking } from '../lib/teamApi.js';
+import { addIssueComment, setIssuePriority } from '../lib/teamApi.js';
 import { PRIORITIES } from './IssueStatus.jsx';
 
 const card = 'space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8';
 
-/** Who is fixing it and how urgent it is. */
+/** Who looks after it and how urgent it is. */
 export function IssueOwnership({ issue, userId, manager, onChange }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const mine = issue.reporterId === userId;
-  const open = issue.status === 'open';
 
   if (issue.status === 'closed') return null;
 
@@ -25,18 +23,12 @@ export function IssueOwnership({ issue, userId, manager, onChange }) {
     <section className={`${card} !space-y-0`}>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <span className="mb-1.5 block text-sm font-semibold">Working on it</span>
-          <div className="flex flex-wrap items-center gap-3">
-            {issue.assignee
-              ? <span className="rounded-full bg-tint px-3 py-1.5 text-[13px] font-semibold text-accent-dark">{issue.assigneeId === userId ? 'You are working on this' : `${issue.assignee} is working on this`}</span>
-              : <span className="text-[15px] text-muted">No one yet</span>}
-            {open && !mine && !issue.assigneeId && <button type="button" disabled={busy} onClick={() => run(() => setIssueWorking(issue.id, true))} className="btn-solid !py-2 text-[13px]">I am working on this</button>}
-            {open && issue.assigneeId && (issue.assigneeId === userId || manager) && <button type="button" disabled={busy} onClick={() => run(() => setIssueWorking(issue.id, false))} className="btn-line !py-2 text-[13px]">{issue.assigneeId === userId ? 'Leave it' : 'Unlock'}</button>}
-          </div>
+          <span className="mb-1.5 block text-sm font-semibold">Handled by</span>
+          <span className={`text-[15px] ${issue.handlers.length ? 'font-semibold' : 'text-muted'}`}>{issue.handlers.join(', ') || 'Managers (no one is set for this area)'}</span>
         </div>
         <div>
           <span className="mb-1.5 block text-sm font-semibold">Priority</span>
-          {manager || mine ? (
+          {manager || issue.reporterId === userId ? (
             <Select value={issue.priority} disabled={busy} onChange={(priority) => run(() => setIssuePriority(issue.id, priority))} aria-label="Priority" options={PRIORITIES.map(([value, label]) => ({ value, label }))} />
           ) : <span className="text-[15px]">{PRIORITIES.find(([key]) => key === issue.priority)[1]}</span>}
         </div>

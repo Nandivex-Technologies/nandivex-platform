@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
+import HomeToday from '../components/HomeToday.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
 import { browseStorage, formatBytes, getStorageOverview } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
@@ -146,7 +147,9 @@ export default function Home() {
           </div>
         </section>
 
-        {myTasks && (
+        {user && <HomeToday userId={user.id} tasks={myTasks} />}
+
+        {myTasks && (!manager || myTasks.length > 0) && (
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
               <h2 className="text-base">My tasks</h2>

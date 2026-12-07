@@ -40,6 +40,7 @@ const areas = (path, options) => api(path, options).then((r) => r.areas);
 export const listIssueAreas = () => areas('/issues/areas');
 export const addIssueArea = (name) => areas('/issues/areas', { method: 'POST', body: { name } });
 export const renameIssueArea = (id, name) => areas(`/issues/areas/${id}`, { method: 'PATCH', body: { name } });
+export const setAreaHandlers = (id, userIds) => areas(`/issues/areas/${id}/handlers`, { method: 'PUT', body: { userIds } });
 export const removeIssueArea = (id) => areas(`/issues/areas/${id}`, { method: 'DELETE' });
 
 export async function addIssueImage(id, file) {
@@ -53,6 +54,18 @@ export async function removeIssueImage(id, imageId) {
 
 const issueCall = (path, options) => api(path, options).then((r) => r.issue);
 export const setIssuePriority = (id, priority) => issueCall(`/issues/${id}/priority`, { method: 'PUT', body: { priority } });
-export const setIssueWorking = (id, working) => issueCall(`/issues/${id}/working`, { method: 'PUT', body: { working } });
 export const addIssueComment = (id, body) => issueCall(`/issues/${id}/comments`, { method: 'POST', body: { body } });
 export const searchAll = (q) => api(`/search?q=${encodeURIComponent(q)}`).then((r) => r.results);
+
+// Daily standup
+export const getStandups = (date) => api(`/standups${date ? `?date=${date}` : ''}`);
+export const saveStandup = (values) => api('/standups/today', { method: 'PUT', body: values });
+export const setStandupVisibility = (teamVisible) => api('/standups/visibility', { method: 'PUT', body: { teamVisible } });
+
+// Meetings
+export const listMeetings = (past) => api(`/meetings${past ? '?past=1' : ''}`).then((r) => r.meetings);
+export const getMeeting = (id) => api(`/meetings/${id}`).then((r) => r.meeting);
+export const listMeetingPeople = () => api('/meetings/people').then((r) => r.people);
+export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
+export const saveMeetingNotes = (id, notes) => api(`/meetings/${id}/notes`, { method: 'PUT', body: { notes } });
+export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });
