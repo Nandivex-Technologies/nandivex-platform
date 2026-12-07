@@ -30,6 +30,7 @@ export async function sendIssueFix(id, note) {
   const { issue } = await api(`/issues/${id}/fix`, { method: 'POST', body: { note } });
   return issue;
 }
+export const withdrawIssueFix = (id) => issueCall(`/issues/${id}/withdraw`, { method: 'POST' });
 export async function reviewIssue(id, decision, note) {
   const { issue } = await api(`/issues/${id}/review`, { method: 'POST', body: { decision, note } });
   return issue;
@@ -53,6 +54,7 @@ export async function removeIssueImage(id, imageId) {
 }
 
 const issueCall = (path, options) => api(path, options).then((r) => r.issue);
+export const editIssue = (id, values) => issueCall(`/issues/${id}`, { method: 'PUT', body: values });
 export const setIssuePriority = (id, priority) => issueCall(`/issues/${id}/priority`, { method: 'PUT', body: { priority } });
 export const addIssueComment = (id, body) => issueCall(`/issues/${id}/comments`, { method: 'POST', body: { body } });
 export const searchAll = (q) => api(`/search?q=${encodeURIComponent(q)}`).then((r) => r.results);

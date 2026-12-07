@@ -595,6 +595,8 @@ enum IssueEventKind {
   FIXED
   SENT_BACK
   APPROVED
+  EDITED
+  WITHDRAWN
 }
 
 // A problem anyone raised. Only the reporter can approve a fix. Names are kept so history survives removed accounts.

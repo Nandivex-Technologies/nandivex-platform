@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import IssueEdit from '../components/IssueEdit.jsx';
 import IssueImages from '../components/IssueImages.jsx';
 import IssueStatus, { PriorityTag } from '../components/IssueStatus.jsx';
 import { IssueComments, IssueOwnership } from '../components/IssueWork.jsx';
@@ -7,9 +8,9 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { isManager, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
-import { getIssue, reviewIssue, sendIssueFix } from '../lib/teamApi.js';
+import { getIssue, reviewIssue, sendIssueFix, withdrawIssueFix } from '../lib/teamApi.js';
 
-const EVENTS = { fixed: 'sent a fix', sent_back: 'sent it back', approved: 'approved the fix and closed the issue' };
+const EVENTS = { withdrawn: 'took the fix back', edited: 'edited the issue', fixed: 'sent a fix', sent_back: 'sent it back', approved: 'approved the fix and closed the issue' };
 const card = 'space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8';
 
 export default function IssueDetail() {
@@ -20,10 +21,12 @@ export default function IssueDetail() {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     setIssue(null);
     setError('');
+    setEditing(false);
     getIssue(id).then(setIssue).catch((e) => setError(e.message));
   }, [id]);
 
@@ -55,14 +58,16 @@ export default function IssueDetail() {
 
   return (
     <div className="space-y-6">
+      {editing ? <IssueEdit issue={issue} onClose={() => setEditing(false)} onSaved={(next) => { setIssue(next); setEditing(false); }} /> : (
       <section className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 break-words text-2xl">{issue.title}</h1>
-          <span className="flex items-center gap-2"><PriorityTag priority={issue.priority} /><IssueStatus status={issue.status} /></span>
+          <span className="flex items-center gap-2"><PriorityTag priority={issue.priority} /><IssueStatus status={issue.status} />{issue.canEdit && <button type="button" onClick={() => setEditing(true)} className="btn-line !py-1.5 text-[13px]">Edit</button>}</span>
         </div>
         <p className="text-[13px] text-muted"><span className="mr-2 inline-block rounded-full border border-accent/20 bg-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-accent-dark">{issue.code}</span><span className="font-bold text-ink">{issue.area}</span> · raised by {issue.reporter}, {fmtDateTime(issue.createdAt)}</p>
         <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{issue.description}</p>
       </section>
+      )}
 
       <IssueOwnership issue={issue} userId={user.id} manager={isManager(user)} onChange={setIssue} />
 
@@ -110,6 +115,13 @@ export default function IssueDetail() {
 
       {issue.status === 'review' && !mine && (
         <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">Waiting for {issue.reporter} to check the fix. Only they can approve it.</p>
+      )}
+
+      {issue.status === 'review' && issue.fixerId === user.id && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm">Sent the fix on the wrong issue, or not ready yet?</p>
+          <button type="button" disabled={busy} onClick={() => run(() => withdrawIssueFix(issue.id), 'Fix withdrawn')} className="btn-line justify-center">Withdraw fix</button>
+        </div>
       )}
 
       <IssueComments issue={issue} userId={user.id} onChange={setIssue} />
