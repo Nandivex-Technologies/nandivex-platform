@@ -156,3 +156,5 @@
 [2026-12-07 18:42:49 +05:30] [Claude] Added issue priority and assignee, issue comments, creating issues from app bug reports, and global search (branch feature/issue-priority-comments-search, not committed).
 [2026-12-07 18:46:08 +05:30] [Claude] Replaced issue assignment with a self-claim 'I am working on this' lock (not committed).
 [2026-12-07 18:46:59 +05:30] [Claude] Show a lock icon on claimed issues and a priority pill on every issue (not committed).
+[2026-12-07 18:50:45 +05:30] [Claude] Squash-merged PR #97 into main after checks passed.
+[2026-12-07 18:52:37 +05:30] [Claude] Show the name of whoever locked an issue in an amber lock pill (branch fix/issue-lock-name-pill, not committed).
