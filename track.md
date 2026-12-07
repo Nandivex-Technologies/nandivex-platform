@@ -186,3 +186,8 @@
 [2026-12-07 20:16:11 +0530] [Claude] Fixed users being logged out during deploys: only a 401 signs out, and a database error no longer clears the session (uncommitted).
 [2026-12-07 20:19:11 +0530] [Claude] Squash-merged PR #102 (no more logout during deploys) and deployed it to production.
 [2026-12-07 20:20:06 +0530] [Claude] Added admin notifications for Nandi/Vasuki purchases, renewals and free trials (uncommitted).
+[2026-12-07 20:22:56 +0530] [Claude] Squash-merged PR #103 (admin notifications for app purchases and trials) and deployed it to production.
+[2026-12-07 20:24:54 +0530] [Claude] Gave standup cards a fixed size with inner scroll and tighter spacing (uncommitted).
+[2026-12-07 20:26:13 +0530] [Claude] Replaced the standup card scroll with a View more window and removed row lines (uncommitted).
+[2026-12-07 20:27:11 +0530] [Claude] Restyled the standup Not submitted box with a count and name chips (uncommitted).
+[2026-12-07 20:28:10 +0530] [Claude] Merged the standup view toggle, date, visibility and pending names into one panel (uncommitted).
