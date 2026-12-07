@@ -80,7 +80,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       void prisma.user.updateMany({ where: { id: user.id }, data: { lastActiveAt: new Date(now) } }).catch(() => {});
     }
     return next();
-  } catch {
+  } catch (err) {
+    // Only a bad or expired token ends the session. A database that is briefly away (a deploy) must not.
+    if (!(err instanceof jwt.JsonWebTokenError)) throw err;
     clearSession(res);
     return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
   }

@@ -182,3 +182,5 @@
 [2026-12-07 19:53:37 +0530] [Claude] Added standup (11 AM), meeting (10 min before) and task due (9 AM) reminders (uncommitted).
 [2026-12-07 19:57:22 +0530] [Claude] Changed standup to an end-of-day update (work done, optional next, blockers) with a 6 PM reminder (uncommitted).
 [2026-12-07 19:58:28 +0530] [Claude] Added a data migration moving live standups from the yesterday/today form to the end-of-day format (uncommitted).
+[2026-12-07 20:02:20 +0530] [Claude] Squash-merged PR #101 (reminders, end-of-day standup, tooltips, reader photos) and deployed it to production.
+[2026-12-07 20:16:11 +0530] [Claude] Fixed users being logged out during deploys: only a 401 signs out, and a database error no longer clears the session (uncommitted).
