@@ -28,6 +28,8 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
   const wrapRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
+  // How far to pull the calendar left so it stays inside the window.
+  const [shift, setShift] = useState(0);
   const sel = parse(value);
   const now = parse(referenceDate);
   const maxP = parse(max || '') || null;
@@ -42,6 +44,9 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
     if (rect) {
       const below = window.innerHeight - rect.bottom;
       setUp(below < 380 && rect.top > below);
+      const room = document.documentElement.clientWidth - 12;
+      const width = Math.min(324, window.innerWidth - 40);
+      setShift(Math.max(0, Math.min(rect.left + width - room, rect.left - 12)));
     }
     setOpen(true);
   }
@@ -104,7 +109,7 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Choose a date" className={`select-pop absolute left-0 z-40 w-[324px] max-w-[calc(100vw-2.5rem)] rounded-2xl border border-line bg-surface p-4 shadow-lift ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
+        <div role="dialog" aria-label="Choose a date" style={{ left: -shift }} className={`select-pop absolute z-40 w-[324px] max-w-[calc(100vw-2.5rem)] rounded-2xl border border-line bg-surface p-4 shadow-lift ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
           <div className="mb-3 flex items-center gap-1.5">
             <button type="button" onClick={() => step(-1)} disabled={prevDisabled} aria-label="Previous month" className="grid h-8 w-8 flex-none place-items-center rounded-full border border-line text-muted transition enabled:hover:border-accent enabled:hover:text-accent disabled:opacity-40"><Arrow dir="left" /></button>
             <Select aria-label="Month" compact value={String(view.m)} onChange={(v) => setView((x) => ({ ...x, m: +v }))} options={MONTHS.map((m, i) => ({ value: String(i), label: m }))} className="min-w-0 flex-1" />
