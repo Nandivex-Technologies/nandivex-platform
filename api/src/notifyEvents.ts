@@ -5,6 +5,8 @@ export type Audience = 'managers' | 'employees';
 /** Every notification an admin may switch off. Password and security notices are not listed: they always go out. */
 export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; hint: string }[] = [
   { type: 'task_submitted', audience: 'managers', label: 'Task proof handed in', hint: 'An employee submits proof for a task.' },
+  { type: 'task_reply', audience: 'managers', label: 'Task comment', hint: 'Someone comments on a task you gave.' },
+  { type: 'issue_new', audience: 'managers', label: 'Issue raised', hint: 'Someone raises a new issue.' },
   { type: 'shared_file_added', audience: 'managers', label: 'Shared file added', hint: 'Someone adds a file to Shared storage.' },
   { type: 'shared_file_replaced', audience: 'managers', label: 'Shared file replaced', hint: 'Someone replaces a file in Shared storage.' },
   { type: 'contact_message', audience: 'managers', label: 'Website message', hint: 'Someone writes through the contact form.' },
@@ -12,6 +14,12 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'employee_added', audience: 'managers', label: 'Employee added', hint: 'A new person is added to the team.' },
   { type: 'employee_removed', audience: 'managers', label: 'Employee removed', hint: 'A person is removed from the team.' },
   { type: 'first_signin', audience: 'managers', label: 'First sign-in', hint: 'A new employee signs in for the first time.' },
+  { type: 'announcement', audience: 'employees', label: 'Announcement', hint: 'A new notice is posted for the team.' },
+  { type: 'task_comment', audience: 'employees', label: 'Task comment', hint: 'Someone comments on their task.' },
+  { type: 'issue_open', audience: 'employees', label: 'New issue to fix', hint: 'Someone raises an issue that they could fix.' },
+  { type: 'issue_fixed', audience: 'employees', label: 'Issue fix to check', hint: 'Someone fixes an issue they raised.' },
+  { type: 'issue_sent_back', audience: 'employees', label: 'Issue fix sent back', hint: 'Their fix did not solve it.' },
+  { type: 'issue_closed', audience: 'employees', label: 'Issue fix approved', hint: 'Their fix is accepted and the issue closes.' },
   { type: 'task_assigned', audience: 'employees', label: 'Task assigned', hint: 'A task is given to them.' },
   { type: 'task_approved', audience: 'employees', label: 'Task approved', hint: 'Their proof is accepted.' },
   { type: 'task_rejected', audience: 'employees', label: 'Task needs more proof', hint: 'Their proof is sent back.' },

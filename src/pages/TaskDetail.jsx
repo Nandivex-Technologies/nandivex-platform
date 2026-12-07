@@ -3,6 +3,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Dialog from '../components/admin/Dialog.jsx';
 import { ItemAdder, ItemList, StatusBadge, TrashIcon } from '../components/tasks/TaskParts.jsx';
+import TaskComments from '../components/tasks/TaskComments.jsx';
 import TaskEditor from '../components/tasks/TaskEditor.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { canAssign, isManager, useSession } from '../lib/session.jsx';
@@ -309,6 +310,8 @@ export default function TaskDetail() {
         {canManage && mine && task.status === 'submitted' && (
           <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">This is your own task, so another Founder, Co-Founder or Admin has to review it.</p>
         )}
+
+        <TaskComments key={task.id} task={task} userId={user.id} onAdd={(c) => setTask((t) => ({ ...t, comments: [...t.comments, c] }))} />
       </div>
 
       {editingItem && (

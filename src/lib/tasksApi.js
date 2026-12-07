@@ -23,6 +23,11 @@ export async function getTask(id) {
   return task;
 }
 
+export async function addComment(id, body) {
+  const { comment } = await api(`/tasks/${id}/comments`, { method: 'POST', body: { body } });
+  return comment;
+}
+
 /** Creates an immediate assignment or a future assignment. */
 export async function createTask(values) {
   const { task } = await api('/tasks', { method: 'POST', body: values });

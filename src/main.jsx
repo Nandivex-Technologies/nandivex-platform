@@ -43,6 +43,12 @@ const TaskPerson = APP_ENABLED ? lazy(() => import('./pages/TaskPerson.jsx')) : 
 const TaskNew = APP_ENABLED ? lazy(() => import('./pages/TaskNew.jsx')) : null;
 const Notifications = APP_ENABLED ? lazy(() => import('./pages/Notifications.jsx')) : null;
 const Settings = APP_ENABLED ? lazy(() => import('./pages/Settings.jsx')) : null;
+const Issues = APP_ENABLED ? lazy(() => import('./pages/Issues.jsx')) : null;
+const IssueNew = APP_ENABLED ? lazy(() => import('./pages/IssueNew.jsx')) : null;
+const IssueDetail = APP_ENABLED ? lazy(() => import('./pages/IssueDetail.jsx')) : null;
+const Announcements = APP_ENABLED ? lazy(() => import('./pages/Announcements.jsx')) : null;
+const Reports = APP_ENABLED ? lazy(() => import('./pages/admin/Reports.jsx')) : null;
+const Activity = APP_ENABLED ? lazy(() => import('./pages/admin/Activity.jsx')) : null;
 const Storage = APP_ENABLED ? lazy(() => import('./pages/Storage.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 
@@ -57,6 +63,10 @@ const TITLES = [
   ['/tasks/new', 'New task'],
   ['/tasks', 'Tasks'],
   ['/storage', 'Storage'],
+  ['/announcements', 'Announcements'],
+  ['/issues', 'Issues'],
+  ['/admin/reports', 'Reports'],
+  ['/admin/activity', 'Activity log'],
   ['/notifications', 'Notifications'],
   ['/admin/contact', 'Contact messages'],
   ['/admin/nandi', 'Nandi'],
@@ -105,6 +115,12 @@ function App() {
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
                 <Route path="/storage" element={<Storage />} />
+                <Route path="/issues" element={<Issues />} />
+                <Route path="/issues/new" element={<IssueNew />} />
+                <Route path="/issues/:id" element={<IssueDetail />} />
+                <Route path="/announcements" element={<Announcements />} />
+                <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
+                <Route path="/admin/activity" element={<RequireAuth manager><Activity /></RequireAuth>} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><ProductCodes key="nandi" product="nandi" name="Nandi" /></RequireAuth>} />
