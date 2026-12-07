@@ -33,8 +33,8 @@ function Panel({ title, to, rows, failed, empty }) {
             {rows.slice(0, SHOW).map((r) => (
               <li key={r.id}>
                 <Link to={r.to} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-tint">
-                  <span className={`min-w-0 truncate text-[14px] font-semibold ${r.red ? 'text-red-600' : ''}`}>{r.title}</span>
-                  <span className={`flex-none text-[12px] ${r.alert ? 'font-semibold text-red-600' : 'text-muted'}`}>{r.hint}</span>
+                  <span className={`min-w-0 truncate text-[14px] font-semibold ${r.red ? 'text-red-600' : r.yellow ? 'text-amber-600' : ''}`}>{r.title}</span>
+                  <span className={`flex-none text-[12px] ${r.alert ? 'font-semibold text-red-600' : r.yellow ? 'font-semibold text-amber-600' : 'text-muted'}`}>{r.hint}</span>
                 </Link>
               </li>
             ))}
@@ -67,7 +67,7 @@ export default function HomeToday({ userId, tasks }) {
   const myIssues = issues.data && issues.data.issues
     .filter((i) => i.handledByMe && i.status !== 'closed')
     .sort((a, b) => a.status.localeCompare(b.status))
-    .map((i) => ({ id: i.id, title: i.title, to: `/issues/${i.id}`, red: i.status === 'open', alert: i.status === 'open', hint: i.status === 'review' ? 'Waiting for approval' : `${i.area} · ${i.code}` }));
+    .map((i) => ({ id: i.id, title: i.title, to: `/issues/${i.id}`, red: i.status === 'open', yellow: i.status === 'review', alert: i.status === 'open', hint: i.status === 'review' ? 'Waiting for approval' : `${i.area} · ${i.code}` }));
 
   const upcoming = meetings.data && meetings.data
     .filter((m) => m.attendees.some((a) => a.id === userId))

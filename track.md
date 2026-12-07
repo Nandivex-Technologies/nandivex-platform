@@ -200,3 +200,7 @@
 [2026-12-07 20:44:08 +0530] [Claude] Home My issues card now has a red background when there are open issues, with normal text (uncommitted).
 [2026-12-07 20:44:29 +0530] [Claude] Home My issues: only the open issue rows are light red, not the whole card (uncommitted).
 [2026-12-07 20:44:54 +0530] [Claude] Home My issues: back to red text for open issues (uncommitted).
+[2026-12-07 20:54:29 +0530] [Claude] Squash-merged PR #107 (open issues red on Home) and deployed it to production.
+[2026-12-07 21:16:26 +0530] [Claude] Area handlers and managers can edit an open issue, with changes recorded in History (uncommitted).
+[2026-12-07 21:28:30 +0530] [Claude] Home "My issues" shows waiting-for-approval issues in yellow (uncommitted).
+[2026-12-07 21:29:59 +0530] [Claude] Fixer can withdraw a fix before it is reviewed (uncommitted).

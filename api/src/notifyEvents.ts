@@ -24,6 +24,8 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'task_comment', audience: 'employees', label: 'Task comment', hint: 'Someone comments on their task.' },
   { type: 'issue_open', audience: 'employees', label: 'New issue to fix', hint: 'An issue is raised in an area they look after.' },
   { type: 'issue_comment', audience: 'employees', label: 'Issue comment', hint: 'Someone comments on an issue they are part of.' },
+  { type: 'issue_edited', audience: 'employees', label: 'Issue edited', hint: 'Someone changes an issue they raised.' },
+  { type: 'issue_withdrawn', audience: 'employees', label: 'Issue fix taken back', hint: 'A fix for an issue they raised is withdrawn.' },
   { type: 'issue_fixed', audience: 'employees', label: 'Issue fix to check', hint: 'Someone fixes an issue they raised.' },
   { type: 'issue_sent_back', audience: 'employees', label: 'Issue fix sent back', hint: 'Their fix did not solve it.' },
   { type: 'issue_closed', audience: 'employees', label: 'Issue fix approved', hint: 'Their fix is accepted and the issue closes.' },

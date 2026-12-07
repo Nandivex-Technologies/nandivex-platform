@@ -22,10 +22,14 @@ export const issueCode = (number: number) => `ISS-${String(number).padStart(4, '
 
 type Me = { id: string; role: string };
 
+/** The people looking after the area, and managers, can correct what an issue says. */
+const canEdit = (i: Pick<Issue, 'area' | 'reporterId'>, me: Me, map: Handlers) => isManagerRole(me.role) || (map.get(i.area) ?? []).some((h) => h.id === me.id);
+
 const issueDto = (i: Issue, me: Me, map: Handlers) => ({
   id: i.id, code: issueCode(i.number), priority: i.priority.toLowerCase(),
   title: i.title, description: i.description, area: i.area,
   handlers: handlersOf(i, map).map((h) => h.name), canFix: canFix(i, me, map), handledByMe: handlersOf(i, map).some((h) => h.id === me.id),
+  canEdit: i.status !== 'CLOSED' && canEdit(i, me, map),
   status: i.status.toLowerCase(), reporterId: i.reporterId, reporter: i.reporterName,
   fixer: i.fixerName, fixerId: i.fixerId, createdAt: i.createdAt.toISOString(), closedAt: i.closedAt?.toISOString() ?? null,
 });
@@ -150,7 +154,7 @@ issuesRouter.post('/', async (req, res) => {
 const note = z.string().trim().max(2000, 'Keep the note under 2000 characters.');
 
 /** Moves an issue from one status to the next, only if it is still in the expected one. */
-function move(id: string, from: Issue['status'], data: Prisma.IssueUncheckedUpdateManyInput, event: { kind: 'FIXED' | 'SENT_BACK' | 'APPROVED'; byName: string; note: string }) {
+function move(id: string, from: Issue['status'], data: Prisma.IssueUncheckedUpdateManyInput, event: { kind: 'FIXED' | 'SENT_BACK' | 'APPROVED' | 'WITHDRAWN'; byName: string; note: string }) {
   return prisma.$transaction(async (db) => {
     const { count } = await db.issue.updateMany({ where: { id, status: from }, data });
     if (count) await db.issueEvent.create({ data: { issueId: id, ...event } });
@@ -175,6 +179,18 @@ issuesRouter.post('/:id/fix', async (req, res) => {
     await notify([issue.reporterId], { type: 'issue_fixed', title: `${me.name} fixed your issue. Please check it`, body: issue.title, link: `/issues/${issue.id}` });
   }
   res.json({ issue: await fullDto(issue.id, req.user!) });
+});
+
+// A fix sent by mistake can be taken back until it has been checked.
+issuesRouter.post('/:id/withdraw', async (req, res) => {
+  const issue = await prisma.issue.findUnique({ where: { id: String(req.params.id) } });
+  if (!issue) return res.status(404).json({ error: 'Issue not found.' });
+  const me = req.user!;
+  if (issue.fixerId !== me.id) return res.status(403).json({ error: 'Only the person who sent the fix can take it back.' });
+  const done = await move(issue.id, 'REVIEW', { status: 'OPEN', fixerId: null, fixerName: null }, { kind: 'WITHDRAWN', byName: me.name, note: '' });
+  if (!done) return res.status(409).json({ error: STALE });
+  if (issue.reporterId) await notify([issue.reporterId], { type: 'issue_withdrawn', title: `${me.name} took back the fix. Nothing to check now`, body: issue.title, link: `/issues/${issue.id}` });
+  res.json({ issue: await fullDto(issue.id, me) });
 });
 
 issuesRouter.post('/:id/review', async (req, res) => {
@@ -240,6 +256,43 @@ async function stillOpen(id: string, res: express.Response) {
   if (issue.status === 'CLOSED') { res.status(409).json({ error: 'This issue is closed.' }); return null; }
   return issue;
 }
+
+const editBody = newIssue.extend({ priority });
+
+// Every change is written to the history, and the person who raised it is told.
+issuesRouter.put('/:id', async (req, res) => {
+  const parsed = editBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const issue = await stillOpen(String(req.params.id), res);
+  if (!issue) return;
+  const me = req.user!;
+  const map = await loadHandlers();
+  if (!canEdit(issue, me, map)) return res.status(403).json({ error: `Only the people looking after ${issue.area}, or a manager, can edit this.` });
+  const { title, description, area } = parsed.data;
+  const level = PRIORITY[parsed.data.priority];
+  if (area !== issue.area && area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: area } }))) return res.status(400).json({ error: 'Choose where the problem is.' });
+
+  const changes = [
+    title !== issue.title && `Title was "${issue.title}"`,
+    description !== issue.description && `Description was "${issue.description.length > 500 ? `${issue.description.slice(0, 500)}…` : issue.description}"`,
+    area !== issue.area && `Area: ${issue.area} → ${area}`,
+    level !== issue.priority && `Priority: ${issue.priority.toLowerCase()} → ${parsed.data.priority}`,
+  ].filter(Boolean);
+  if (!changes.length) return res.json({ issue: await fullDto(issue.id, me) });
+
+  await prisma.$transaction([
+    prisma.issue.update({ where: { id: issue.id }, data: { title, description, area, priority: level } }),
+    prisma.issueEvent.create({ data: { issueId: issue.id, kind: 'EDITED', byName: me.name, note: changes.join('\n') } }),
+  ]);
+  const link = `/issues/${issue.id}`;
+  if (issue.reporterId && issue.reporterId !== me.id) await notify([issue.reporterId], { type: 'issue_edited', title: `${me.name} edited your issue`, body: title, link });
+  // Moved to another area: its people get it now.
+  if (area !== issue.area) {
+    const ids = handlersOf({ area, reporterId: issue.reporterId }, map).map((h) => h.id).filter((id) => id !== me.id);
+    await notify(ids, { type: 'issue_open', title: `${me.name} moved an issue to ${area}`, body: title, link });
+  }
+  res.json({ issue: await fullDto(issue.id, me) });
+});
 
 issuesRouter.put('/:id/priority', async (req, res) => {
   const parsed = z.object({ priority }).safeParse(req.body);
