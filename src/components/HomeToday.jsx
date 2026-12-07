@@ -20,7 +20,7 @@ function useLoad(load) {
 
 function Panel({ title, to, rows, failed, empty }) {
   return (
-    <section className="flex flex-col rounded-2xl border border-line bg-surface shadow-card">
+    <section className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
         <h2 className="text-base">{title}</h2>
         <Link to={to} className="text-[13px] font-semibold text-accent hover:text-accent-dark">View all</Link>
@@ -33,7 +33,7 @@ function Panel({ title, to, rows, failed, empty }) {
             {rows.slice(0, SHOW).map((r) => (
               <li key={r.id}>
                 <Link to={r.to} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-tint">
-                  <span className="min-w-0 truncate text-[14px] font-semibold">{r.title}</span>
+                  <span className={`min-w-0 truncate text-[14px] font-semibold ${r.red ? 'text-red-600' : ''}`}>{r.title}</span>
                   <span className={`flex-none text-[12px] ${r.alert ? 'font-semibold text-red-600' : 'text-muted'}`}>{r.hint}</span>
                 </Link>
               </li>
@@ -67,7 +67,7 @@ export default function HomeToday({ userId, tasks }) {
   const myIssues = issues.data && issues.data.issues
     .filter((i) => i.handledByMe && i.status !== 'closed')
     .sort((a, b) => a.status.localeCompare(b.status))
-    .map((i) => ({ id: i.id, title: i.title, to: `/issues/${i.id}`, hint: i.status === 'review' ? 'Waiting for approval' : `${i.area} · ${i.code}` }));
+    .map((i) => ({ id: i.id, title: i.title, to: `/issues/${i.id}`, red: i.status === 'open', alert: i.status === 'open', hint: i.status === 'review' ? 'Waiting for approval' : `${i.area} · ${i.code}` }));
 
   const upcoming = meetings.data && meetings.data
     .filter((m) => m.attendees.some((a) => a.id === userId))
