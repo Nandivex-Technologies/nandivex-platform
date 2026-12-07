@@ -193,3 +193,5 @@
 [2026-12-07 20:28:10 +0530] [Claude] Merged the standup view toggle, date, visibility and pending names into one panel (uncommitted).
 [2026-12-07 20:33:01 +0530] [Claude] Squash-merged PR #104 (standup page tidy-up) and deployed it to production.
 [2026-12-07 20:33:51 +0530] [Claude] Fixed the date picker calendar opening off the right edge of the screen (uncommitted).
+[2026-12-07 20:37:45 +0530] [Claude] Squash-merged PR #105 (date picker stays on screen) and deployed it to production.
+[2026-12-07 20:39:29 +0530] [Claude] Standup shows missed instead of pending for past dates (uncommitted).

@@ -94,6 +94,8 @@ export default function Standup() {
   const [scope, setScope] = useState('team'); // 'mine' | 'team'
   const own = manager && scope === 'mine';
   const team = data?.seesTeam && !own;
+  // A day that is over can no longer be written: those without an update missed it.
+  const past = data ? data.date < data.today : false;
   const updates = (own ? data?.updates.filter((u) => u.userId === user.id) : data?.updates) ?? [];
 
   const load = useCallback(() => getStandups(date).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message)), [date]);
@@ -141,13 +143,13 @@ export default function Standup() {
               <div className="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
                 <p className="flex-none text-[13px] font-semibold">
                   <span className="text-emerald-700">{data.updates.length} submitted</span>
-                  {data.missing.length > 0 && <span className="text-amber-700"> · {data.missing.length} pending</span>}
+                  {data.missing.length > 0 && <span className={past ? 'text-red-600' : 'text-amber-700'}> · {data.missing.length} {past ? 'missed' : 'pending'}</span>}
                 </p>
                 {data.missing.length > 0 && (
-                  <ul className="flex min-w-0 flex-wrap gap-2" aria-label="Not submitted">
+                  <ul className="flex min-w-0 flex-wrap gap-2" aria-label={past ? 'Missed' : 'Not submitted'}>
                     {data.missing.map((name, i) => (
-                      <li key={`${name}-${i}`} className="flex min-w-0 items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/5 py-0.5 pl-0.5 pr-2.5">
-                        <span aria-hidden="true" className="grid h-5 w-5 flex-none place-items-center rounded-full bg-amber-500/20 text-[10px] font-bold text-amber-700">{name.trim()[0]?.toUpperCase()}</span>
+                      <li key={`${name}-${i}`} className={`flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 ${past ? 'border-red-500/30 bg-red-500/5' : 'border-amber-500/30 bg-amber-500/5'}`}>
+                        <span aria-hidden="true" className={`grid h-5 w-5 flex-none place-items-center rounded-full text-[10px] font-bold ${past ? 'bg-red-500/15 text-red-600' : 'bg-amber-500/20 text-amber-700'}`}>{name.trim()[0]?.toUpperCase()}</span>
                         <span className="truncate text-[12px] font-medium">{name}</span>
                       </li>
                     ))}
