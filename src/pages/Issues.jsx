@@ -73,9 +73,9 @@ export default function Issues() {
               <Link to={`/issues/${i.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-tint/50">
                 <span className="min-w-0 flex-1 basis-64">
                   <span className="block break-words text-[15px] font-semibold"><span className="mr-2 inline-block align-middle rounded-full border border-accent/20 bg-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-accent-dark">{i.code}</span>{i.title}</span>
-                  <span className="mt-0.5 block text-[13px] text-muted"><span className="font-bold text-ink">{i.area}</span> · raised by {i.reporter}, {fmtDateTime(i.createdAt)}{i.status === 'open' && i.assignee ? ` · ${i.assignee} is on it` : ''}{i.status !== 'open' && i.fixer ? ` · fixed by ${i.fixer}` : ''}</span>
+                  <span className="mt-0.5 block text-[13px] text-muted"><span className="font-bold text-ink">{i.area}</span> · raised by {i.reporter}, {fmtDateTime(i.createdAt)}{i.status !== 'open' && i.fixer ? ` · fixed by ${i.fixer}` : ''}</span>
                 </span>
-                <span className="flex items-center gap-2">{i.status === 'open' && i.assignee && <LockTag name={i.assignee} />}<PriorityTag priority={i.priority} /><IssueStatus status={i.status} /></span>
+                <span className="flex min-w-0 flex-wrap items-center gap-2">{i.status === 'open' && i.assignee && <LockTag name={i.assignee} />}<PriorityTag priority={i.priority} /><IssueStatus status={i.status} /></span>
               </Link>
             </li>
           ))}
