@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { deleteBugReport, getBugReports, setBugStatus } from '../../lib/bugReportsApi.js';
+import { createIssueFromReport, deleteBugReport, getBugReports, setBugStatus } from '../../lib/bugReportsApi.js';
 
 const icon = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const TrashIcon = () => <svg {...icon}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
@@ -52,6 +53,19 @@ export default function Support() {
       const saved = await setBugStatus(report.id, next);
       setList((all) => all.map((x) => (x.id === saved.id ? saved : x)));
       toast.success(`Marked as ${STATUS_LABEL[next].toLowerCase()}`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function makeIssue(report) {
+    setBusy(true);
+    try {
+      const saved = await createIssueFromReport(report.id);
+      setList((all) => all.map((x) => (x.id === saved.id ? saved : x)));
+      toast.success(`${saved.issue.code} created`);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -127,6 +141,9 @@ export default function Support() {
                             </dl>
                             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
                               <a href={`mailto:${r.email}?subject=${encodeURIComponent(`Re: your ${r.productName} bug report: ${r.title}`)}`} className="btn-line !py-2 text-[13px]">Reply by email</a>
+                              {r.issue
+                                ? <Link to={`/issues/${r.issue.id}`} className="btn-line !py-2 text-[13px]">Open {r.issue.code}</Link>
+                                : <button type="button" onClick={() => makeIssue(r)} disabled={busy} className="btn-solid !py-2 text-[13px]">Create issue</button>}
                               {Object.entries(STATUS_LABEL).filter(([key]) => key !== r.status).map(([key, label]) => (
                                 <button key={key} type="button" onClick={() => change(r, key)} disabled={busy} className="btn-line !py-2 text-[13px]">Mark {label.toLowerCase()}</button>
                               ))}

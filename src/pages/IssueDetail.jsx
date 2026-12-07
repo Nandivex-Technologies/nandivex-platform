@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import IssueImages from '../components/IssueImages.jsx';
-import IssueStatus from '../components/IssueStatus.jsx';
+import IssueStatus, { LockTag, PriorityTag } from '../components/IssueStatus.jsx';
+import { IssueComments, IssueOwnership } from '../components/IssueWork.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { useSession } from '../lib/session.jsx';
+import { isManager, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { getIssue, reviewIssue, sendIssueFix } from '../lib/teamApi.js';
 
@@ -57,11 +58,13 @@ export default function IssueDetail() {
       <section className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 break-words text-2xl">{issue.title}</h1>
-          <IssueStatus status={issue.status} />
+          <span className="flex items-center gap-2">{issue.status === 'open' && issue.assignee && <LockTag name={issue.assignee} />}<PriorityTag priority={issue.priority} /><IssueStatus status={issue.status} /></span>
         </div>
         <p className="text-[13px] text-muted"><span className="mr-2 inline-block rounded-full border border-accent/20 bg-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-accent-dark">{issue.code}</span><span className="font-bold text-ink">{issue.area}</span> · raised by {issue.reporter}, {fmtDateTime(issue.createdAt)}</p>
         <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{issue.description}</p>
       </section>
+
+      <IssueOwnership issue={issue} userId={user.id} manager={isManager(user)} onChange={setIssue} />
 
       <IssueImages issue={issue} userId={user.id} onChange={setIssue} />
 
@@ -83,7 +86,7 @@ export default function IssueDetail() {
         <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">You raised this issue, so someone else has to fix it. You will check the fix.</p>
       )}
 
-      {issue.status === 'open' && !mine && (
+      {issue.status === 'open' && !mine && (!issue.assigneeId || issue.assigneeId === user.id) && (
         <section className={card}>
           <h2 className="text-lg">Send a fix</h2>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} placeholder="What did you fix, and how can it be checked?" aria-label="What did you fix" className="field resize-y" />
@@ -108,6 +111,8 @@ export default function IssueDetail() {
       {issue.status === 'review' && !mine && (
         <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">Waiting for {issue.reporter} to check the fix. Only they can approve it.</p>
       )}
+
+      <IssueComments issue={issue} userId={user.id} onChange={setIssue} />
     </div>
   );
 }

@@ -50,3 +50,9 @@ export async function removeIssueImage(id, imageId) {
   const { issue } = await api(`/issues/${id}/images/${imageId}`, { method: 'DELETE' });
   return issue;
 }
+
+const issueCall = (path, options) => api(path, options).then((r) => r.issue);
+export const setIssuePriority = (id, priority) => issueCall(`/issues/${id}/priority`, { method: 'PUT', body: { priority } });
+export const setIssueWorking = (id, working) => issueCall(`/issues/${id}/working`, { method: 'PUT', body: { working } });
+export const addIssueComment = (id, body) => issueCall(`/issues/${id}/comments`, { method: 'POST', body: { body } });
+export const searchAll = (q) => api(`/search?q=${encodeURIComponent(q)}`).then((r) => r.results);

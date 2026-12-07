@@ -56,6 +56,7 @@ model User {
   announcementReads  AnnouncementRead[]
   issuesReported     Issue[]              @relation("IssueReporter")
   issuesFixed        Issue[]              @relation("IssueFixer")
+  issuesAssigned     Issue[]              @relation("IssueAssignee")
   taskMaterialUploads TaskMaterialUpload[]
   dailyUpdates       DailyUpdate[]        @relation("UpdateAuthor")
   updatesReviewed    DailyUpdate[]        @relation("UpdateReviewer")
@@ -582,6 +583,12 @@ enum IssueStatus {
   CLOSED
 }
 
+enum IssuePriority {
+  URGENT
+  NORMAL
+  LOW
+}
+
 enum IssueEventKind {
   FIXED
   SENT_BACK
@@ -606,6 +613,14 @@ model Issue {
   closedAt     DateTime?
   events       IssueEvent[]
   images       IssueImage[]
+  priority     IssuePriority @default(NORMAL)
+  // Who is working on it. Only they can send the fix while set.
+  assigneeId   String?
+  assignee     User?         @relation("IssueAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeName String?
+  // Set when the issue was made from an app bug report, so one report makes one issue.
+  bugReportId  String?       @unique
+  comments     IssueComment[]
 
   @@index([status, number])
 }
@@ -615,6 +630,18 @@ model IssueArea {
   id        String   @id @default(uuid())
   name      String   @unique
   createdAt DateTime @default(now())
+}
+
+model IssueComment {
+  id         String   @id @default(uuid())
+  issueId    String
+  issue      Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorId   String
+  authorName String
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([issueId, createdAt])
 }
 
 // Screenshots attached to an issue.

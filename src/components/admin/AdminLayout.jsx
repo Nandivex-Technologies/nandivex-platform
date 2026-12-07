@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from '../Avatar.jsx';
+import GlobalSearch from '../GlobalSearch.jsx';
 import AnnouncementButton from '../AnnouncementButton.jsx';
 import NotificationBell from '../NotificationBell.jsx';
 import { homeFor, isManager, useSession } from '../../lib/session.jsx';
@@ -329,6 +330,7 @@ export default function AdminLayout({ children }) {
           <div className="shell-right">
             {/* A page can put its own buttons here (see Profile) through a portal. */}
             <div id="shell-actions" className="shell-actions" />
+            <GlobalSearch />
             <AnnouncementButton />
             <NotificationBell />
           </div>
