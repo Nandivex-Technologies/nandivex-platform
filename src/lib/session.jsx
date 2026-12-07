@@ -23,8 +23,8 @@ export function SessionProvider({ children }) {
   // Phone and desktop alerts are always on for a signed-in person.
   useEffect(() => { if (user) ensurePush(); }, [user]);
 
-  const signIn = useCallback(async (email, password) => {
-    const { user: u } = await api('/auth/login', { method: 'POST', body: { email, password } });
+  const signIn = useCallback(async (email, password, remember = false) => {
+    const { user: u } = await api('/auth/login', { method: 'POST', body: { email, password, remember } });
     setUser(u);
     return u;
   }, []);
@@ -40,16 +40,20 @@ export function SessionProvider({ children }) {
 
 export const isManager = (user) => !!user && isManagerRole(user.role);
 
+/** May give tasks to others: managers always, anyone else when a manager allowed it. */
+export const canAssign = (user) => !!user && (isManagerRole(user.role) || !!user.canAssignTasks);
+
 /** Where a signed-in user belongs. */
 export function homeFor(user) {
   return '/home';
 }
 
 /** Route guard. `manager` also requires an admin-level role. */
-export function RequireAuth({ children, manager = false }) {
+export function RequireAuth({ children, manager = false, assigner = false }) {
   const { user } = useSession();
   if (user === undefined) return <PageLoading />;
   if (!user) return <Navigate to="/" replace />;
   if (manager && !isManager(user)) return <Navigate to="/home" replace />;
+  if (assigner && !canAssign(user)) return <Navigate to="/home" replace />;
   return children;
 }

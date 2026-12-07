@@ -33,6 +33,8 @@ model User {
   role               String
   passwordHash       String
   mustChangePassword Boolean              @default(true)
+  // Lets a non-manager give tasks to others (managers always can). Set by a manager from the employee's page.
+  canAssignTasks     Boolean              @default(false)
   status             UserStatus           @default(INVITED)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -48,6 +50,7 @@ model User {
   tasksAssigned      Task[]               @relation("TaskAssignee")
   tasksCreated       Task[]               @relation("TaskCreator")
   tasksReviewed      TaskSubmission[]     @relation("TaskReviewer")
+  taskEdits          TaskEdit[]
   taskMaterialUploads TaskMaterialUpload[]
   dailyUpdates       DailyUpdate[]        @relation("UpdateAuthor")
   updatesReviewed    DailyUpdate[]        @relation("UpdateReviewer")
@@ -282,10 +285,27 @@ model Task {
   items       TaskItem[]
   submissions TaskSubmission[]
   materialUploads TaskMaterialUpload[]
+  edits       TaskEdit[]
 
   @@index([assigneeId, status])
   @@index([status, createdAt])
   @@index([scheduleReady, scheduledAt])
+}
+
+// One edit of a task after it was given. Kept so the assignee and managers can see when and by whom it changed.
+model TaskEdit {
+  id         String   @id @default(uuid())
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  editedById String?
+  editedBy   User?    @relation(fields: [editedById], references: [id], onDelete: SetNull)
+  // Name at the time, so the history still reads right if the account is removed.
+  editedByName String
+  // What changed, in plain words, e.g. "Title, due date".
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([taskId, createdAt])
 }
 
 // One time the assignee handed in proof, and what the reviewing manager decided about it.

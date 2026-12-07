@@ -1,3 +1,4 @@
+import { isManagerRole } from '../roles';
 import express, { Router } from 'express';
 import type { Profile, User } from '@prisma/client';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ export function profileDto(user: User, p: Profile | null) {
     fullName: user.name,
     email: user.email,
     role: user.role,
+    canAssignTasks: isManagerRole(user.role) || user.canAssignTasks,
     createdAt: user.createdAt.toISOString(),
     photoVersion: user.photoUpdatedAt ? user.photoUpdatedAt.getTime() : null,
     dateOfBirth: p?.dateOfBirth ? p.dateOfBirth.toISOString().slice(0, 10) : '',

@@ -15,6 +15,12 @@ export function resetPassword(id) {
   return api(`/employees/${id}/reset-password`, { method: 'POST' });
 }
 
+/** A manager allows or stops someone giving tasks to others. */
+export async function setTaskAssign(id, allowed) {
+  const { employee } = await api(`/employees/${id}/task-assign`, { method: 'PUT', body: { allowed } });
+  return employee;
+}
+
 export function removeEmployee(id) {
   return api(`/employees/${id}`, { method: 'DELETE' });
 }

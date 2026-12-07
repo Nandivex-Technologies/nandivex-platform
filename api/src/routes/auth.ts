@@ -30,12 +30,12 @@ const accountLimiter = rateLimit({
   message: { error: 'Too many sign-in attempts for this account. Try again in a few minutes.' },
 });
 
-const loginBody = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(128) });
+const loginBody = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(128), remember: z.boolean().optional() });
 
 authRouter.post('/login', loginLimiter, accountLimiter, async (req, res) => {
   const parsed = loginBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Enter your email and password.' });
-  const { email, password } = parsed.data;
+  const { email, password, remember } = parsed.data;
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
@@ -53,7 +53,7 @@ authRouter.post('/login', loginLimiter, accountLimiter, async (req, res) => {
     where: { id: user.id },
     data: { status: 'ACTIVE', lastLoginAt: new Date(), lastActiveAt: new Date() },
   });
-  setSession(res, updated);
+  setSession(res, updated, remember === true);
   if (user.status === 'INVITED') {
     await notifyManagers({ type: 'first_signin', title: `${user.name} signed in for the first time`, link: `/admin/employees/${user.id}` }, user.id);
   }
@@ -88,7 +88,7 @@ authRouter.post('/change-password', requireAuth, async (req, res) => {
     data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false },
   });
   // Every other session is now signed out; keep this one.
-  setSession(res, updated);
+  setSession(res, updated, req.remembered === true);
   await notify([me.id], { type: 'password_changed', title: 'Your password was changed', body: 'If this was not you, tell an admin right away.' });
   return res.json({ user: toDto(updated) });
 });

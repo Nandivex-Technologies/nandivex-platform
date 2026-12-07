@@ -23,6 +23,10 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ITEMS = 20;
 
 const isManager = (u: User) => isManagerRole(u.role);
+/** Managers always may give tasks; anyone else only when a manager has allowed it. */
+const canAssign = (u: User) => isManager(u) || u.canAssignTasks;
+/** A manager manages every task; someone allowed to assign manages only the tasks they gave. */
+const canManageTask = (u: User, t: Pick<Task, 'createdById'>) => isManager(u) || (u.canAssignTasks && t.createdById === u.id);
 
 type TaskWithPeople = Task & {
   assignee: Pick<User, 'id' | 'name' | 'role' | 'photoUpdatedAt'>;
@@ -79,7 +83,10 @@ const submissionDto = (s: SubmissionWithReviewer) => ({
 async function load(req: Request, res: Response, db: Prisma.TransactionClient = prisma): Promise<TaskWithPeople | null> {
   const id = String(req.params.id);
   const task = await db.task.findUnique({ where: { id }, include: PEOPLE });
-  if (!task || (!isManager(req.user!) && (task.assigneeId !== req.user!.id || task.scheduledAt))) {
+  const me = req.user!;
+  const mayOpen = !!task && (isManager(me) || canManageTask(me, task) || (task.assigneeId === me.id && !task.scheduledAt));
+  // Routes that change the task set this flag first: then only someone who manages it gets through.
+  if (!task || !mayOpen || (res.locals.manage && !canManageTask(me, task))) {
     res.status(404).json({ error: 'Task not found.' });
     return null;
   }
@@ -102,13 +109,14 @@ function withTaskLock<T>(req: Request, res: Response, change: (db: Prisma.Transa
 const nextVersion = (task: Task) => new Date(Math.max(Date.now(), task.updatedAt.getTime() + 1));
 
 async function fullDto(task: TaskWithPeople) {
-  const [items, submissions] = await Promise.all([
+  const [items, submissions, edits] = await Promise.all([
     prisma.taskItem.findMany({ where: { taskId: task.id, OR: [{ role: 'BRIEF' }, { submissionId: null }] }, orderBy: { createdAt: 'asc' } }),
     prisma.taskSubmission.findMany({
       where: { taskId: task.id },
       orderBy: { attempt: 'asc' },
       include: { reviewedBy: { select: { name: true } }, items: { orderBy: { createdAt: 'asc' } } },
     }),
+    prisma.taskEdit.findMany({ where: { taskId: task.id }, orderBy: { createdAt: 'desc' }, take: 100 }),
   ]);
   return {
     ...taskDto(task),
@@ -116,6 +124,7 @@ async function fullDto(task: TaskWithPeople) {
     brief: items.filter((i) => i.role === 'BRIEF').map(itemDto),
     draft: items.filter((i) => i.role === 'PROOF').map(itemDto),
     submissions: submissions.map(submissionDto),
+    edits: edits.map((e) => ({ id: e.id, by: e.editedByName, summary: e.summary, at: e.createdAt.toISOString() })),
   };
 }
 
@@ -136,14 +145,25 @@ function scheduleProblem(scheduledAt: Date | null, due: string | null | undefine
   return due && due < assignmentDay ? 'The due date must be on or after the scheduled assignment date.' : '';
 }
 
+/** For routes that change a task: the person must be allowed to assign. Which tasks they may change is checked in load(). */
 function requireManagerHere(req: Request, res: Response): boolean {
-  if (isManager(req.user!)) return true;
-  res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can do this.' });
+  if (canAssign(req.user!)) { res.locals.manage = true; return true; }
+  res.status(403).json({ error: 'You are not allowed to do this. Ask an admin to allow you to assign tasks.' });
   return false;
 }
 
+// People a task can be given to, for anyone allowed to assign (the Employees list is for managers only).
+tasksRouter.get('/assignees', async (req, res) => {
+  if (!canAssign(req.user!)) return res.status(403).json({ error: 'You are not allowed to assign tasks.' });
+  const users = await prisma.user.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, email: true, role: true, photoUpdatedAt: true } });
+  res.json({ people: users.filter((u) => !isAdminRole(u.role)).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null })) });
+});
+
 tasksRouter.get('/', async (req, res) => {
-  const where: Prisma.TaskWhereInput = isManager(req.user!) ? {} : { assigneeId: req.user!.id, scheduledAt: null };
+  const me = req.user!;
+  const where: Prisma.TaskWhereInput = isManager(me) ? {}
+    : me.canAssignTasks ? { OR: [{ assigneeId: me.id, scheduledAt: null }, { createdById: me.id }] }
+    : { assigneeId: me.id, scheduledAt: null };
   const rows = await prisma.task.findMany({ where, include: PEOPLE, orderBy: { createdAt: 'desc' }, take: 1000 });
   res.json({ tasks: rows.map(taskDto) });
 });
@@ -205,6 +225,7 @@ tasksRouter.delete('/:id', async (req, res) => {
   if (!requireManagerHere(req, res)) return;
   const task = await load(req, res);
   if (!task) return;
+  if (task.status === 'APPROVED') return res.status(409).json({ error: 'An approved task cannot be deleted.' });
   await prisma.task.delete({ where: { id: task.id } });
   res.status(204).end();
 });
@@ -218,7 +239,7 @@ async function itemScope(req: Request, res: Response, db: Prisma.TransactionClie
   if (!role) { res.status(400).json({ error: 'Say whether this is for the task or for the proof.' }); return null; }
   if (task.status === 'APPROVED') { res.status(409).json({ error: 'This task is already approved.' }); return null; }
   if (role === 'BRIEF') {
-    if (!isManager(req.user!)) { res.status(403).json({ error: 'Only a Founder, Co-Founder or Admin can change the task.' }); return null; }
+    if (!canManageTask(req.user!, task)) { res.status(403).json({ error: 'Only the person who gave the task, or a manager, can change it.' }); return null; }
     return { taskId: task.id, role, submissionId: null };
   }
   if (task.assigneeId !== req.user!.id) { res.status(403).json({ error: 'Only the person the task is for can change proof.' }); return null; }
@@ -317,6 +338,15 @@ const materialItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('file'), id: materialId.optional(), uploadId: materialId.optional(), description: itemDescription }),
 ]);
 
+/** The task material as plain text, to tell whether a save really changed anything. */
+async function materialSnapshot(db: Prisma.TransactionClient, taskId: string) {
+  const rows = await db.taskItem.findMany({
+    where: { taskId, role: 'BRIEF', submissionId: null }, orderBy: { createdAt: 'asc' },
+    select: { id: true, kind: true, text: true, url: true, description: true, fileName: true, size: true },
+  });
+  return JSON.stringify(rows);
+}
+
 async function saveMaterial(db: Prisma.TransactionClient, taskId: string, ownerId: string, items: z.infer<typeof materialItem>[]) {
   const scope = { taskId, role: 'BRIEF' as const, submissionId: null };
   const current = await db.taskItem.findMany({ where: scope, select: { id: true, kind: true } });
@@ -375,12 +405,20 @@ tasksRouter.patch('/:id', mutation(async (req, res) => {
       return null;
     }
     const scheduledAt = d.scheduledAt === undefined ? task.scheduledAt : d.scheduledAt ? new Date(d.scheduledAt) : null;
+    if (task.status === 'APPROVED') { res.status(409).json({ error: 'An approved task cannot be edited.' }); return null; }
     const problem = scheduleProblem(scheduledAt, d.dueDate, d.scheduledAt !== undefined);
     if (problem) { res.status(400).json({ error: problem }); return null; }
-    if (d.material && (task.status === 'APPROVED' || !(await saveMaterial(db, task.id, req.user!.id, d.material)))) {
+    const materialBefore = d.material ? await materialSnapshot(db, task.id) : '';
+    if (d.material && (!(await saveMaterial(db, task.id, req.user!.id, d.material)))) {
       res.status(409).json({ error: 'The material could not be saved. Check the task status and selected files, then try again.' });
       return null;
     }
+    const changed: string[] = [];
+    if (d.title !== task.title) changed.push('title');
+    if (d.description !== (task.description ?? '')) changed.push('description');
+    if (dateOnly(task.dueDate) !== (d.dueDate ?? null)) changed.push('due date');
+    if (scheduledAt?.getTime() !== task.scheduledAt?.getTime()) changed.push('assignment time');
+    if (d.material && materialBefore !== await materialSnapshot(db, task.id)) changed.push('material');
     const assignNow = !!task.scheduledAt && d.scheduledAt === null;
     const saved = await db.task.update({
       where: { id: task.id },
@@ -392,6 +430,11 @@ tasksRouter.patch('/:id', mutation(async (req, res) => {
     });
     if (assignNow && saved.assigneeId !== saved.createdById) {
       await db.notification.create({ data: { userId: saved.assigneeId, ...taskAssignmentNotification(saved) } });
+    }
+    // Once the task has reached the assignee, every change is written down for them and for managers.
+    if (changed.length && !task.scheduledAt) {
+      const summary = changed.join(', ');
+      await db.taskEdit.create({ data: { taskId: task.id, editedById: req.user!.id, editedByName: req.user!.name, summary: summary[0].toUpperCase() + summary.slice(1) } });
     }
     return saved;
   }, 30_000);
@@ -532,6 +575,13 @@ tasksRouter.post('/:id/submit', mutation(async (req, res) => {
   });
   if (!saved) return;
   await notifyManagers({ type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` }, req.user!.id);
+  // Someone who was allowed to assign (not a manager) reviews the tasks they gave, so they are told too.
+  if (saved.createdById && saved.createdById !== req.user!.id) {
+    const giver = await prisma.user.findUnique({ where: { id: saved.createdById }, select: { id: true, role: true, canAssignTasks: true } });
+    if (giver?.canAssignTasks && !isManagerRole(giver.role)) {
+      await notify([giver.id], { type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` });
+    }
+  }
   res.json({ task: await fullDto(saved) });
 }));
 
