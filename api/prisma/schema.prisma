@@ -701,3 +701,9 @@ model MeetingAttendee {
   @@id([meetingId, userId])
   @@index([userId])
 }
+
+// One row per reminder already sent, so none is sent twice.
+model ReminderSent {
+  key       String   @id
+  createdAt DateTime @default(now())
+}

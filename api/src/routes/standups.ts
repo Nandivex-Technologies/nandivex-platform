@@ -4,7 +4,7 @@ import { requireAuth, requireManager } from '../auth';
 import { prisma } from '../db';
 import { isManagerRole } from '../roles';
 
-/* The daily standup: what you did since the last one, what you will do today, and what is in the way.
+/* The daily standup, written at the end of the day: what you did, what comes next (optional), and what is in the way.
    Each person writes only their own, and only for today. Managers read everyone's; others read the team's
    only when a manager has switched that on. */
 export const standupsRouter = Router();
@@ -36,7 +36,9 @@ standupsRouter.get('/', async (req, res) => {
   const shared = await teamVisible();
   const seesTeam = manager || shared;
 
-  const [mine, rows, people] = await Promise.all([
+  const [previous, mine, rows, people] = await Promise.all([
+    // What they said they would do next, last time.
+    prisma.dailyUpdate.findFirst({ where: { userId: me.id, date: { lt: asDate(today) }, plan: { not: null } }, orderBy: { date: 'desc' }, select: { date: true, plan: true } }),
     find(me.id, today),
     prisma.dailyUpdate.findMany({ where: { date: asDate(day), ...(seesTeam ? {} : { userId: me.id }) }, include, orderBy: { user: { name: 'asc' } } }),
     seesTeam ? prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
@@ -45,6 +47,7 @@ standupsRouter.get('/', async (req, res) => {
   res.json({
     today, date: day, seesTeam, teamVisible: shared,
     mine: mine ? present(mine) : null,
+    previous: previous?.plan ? { date: previous.date.toISOString().slice(0, 10), plan: previous.plan } : null,
     updates: rows.map(present),
     missing: people.filter((p) => !written.has(p.id)).map((p) => p.name),
   });
@@ -54,8 +57,8 @@ const body = z.object({
   items: z.array(z.object({
     title: z.string().trim().min(1).max(200, 'Keep each line under 200 characters.'),
     status: z.enum(['DONE', 'IN_PROGRESS', 'BLOCKED']),
-  })).max(20, 'Keep it to 20 lines.'),
-  plan: z.string().trim().min(1, 'Write what you will do today.').max(2000, 'Keep the plan under 2000 characters.'),
+  })).min(1, 'Write what you did today.').max(20, 'Keep it to 20 lines.'),
+  plan: z.string().trim().max(2000, 'Keep the plan under 2000 characters.'),
   blockers: z.string().trim().max(2000, 'Keep blockers under 2000 characters.'),
 });
 
@@ -68,8 +71,8 @@ standupsRouter.put('/today', async (req, res) => {
   const items = parsed.data.items.map((i, position) => ({ ...i, position }));
   await prisma.dailyUpdate.upsert({
     where: { userId_date: { userId: me.id, date } },
-    create: { userId: me.id, date, plan, blockers: blockers || null, items: { create: items } },
-    update: { plan, blockers: blockers || null, items: { deleteMany: {}, create: items } },
+    create: { userId: me.id, date, plan: plan || null, blockers: blockers || null, items: { create: items } },
+    update: { plan: plan || null, blockers: blockers || null, items: { deleteMany: {}, create: items } },
   });
   res.status(204).end();
 });

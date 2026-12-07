@@ -4,6 +4,7 @@ import { Navigate, Outlet, Route, RouterProvider, Routes, createBrowserRouter, u
 import './index.css';
 import PageLoading from './components/PageLoading.jsx';
 import PageTransition from './components/PageTransition.jsx';
+import Tooltips from './components/Tooltips.jsx';
 import { ToastProvider } from './components/Toast.jsx';
 import { RequireAuth, SessionProvider } from './lib/session.jsx';
 import { APP_ENABLED } from './lib/flags.js';
@@ -97,6 +98,7 @@ function App() {
   return (
     <SessionProvider>
       <TitleManager />
+      <Tooltips />
       <ToastProvider>
         <Suspense fallback={<PageLoading />}>
           <Routes>

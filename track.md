@@ -176,3 +176,9 @@
 [2026-12-07 19:40:55 +0530] [Claude] Replaced the sidebar scrollbar with a slim rounded one shown on hover.
 [2026-12-07 19:41:42 +0530] [Claude] Made the sidebar top and bottom divider lines span the full width.
 [2026-12-07 19:42:12 +0530] [Claude] Aligned the sidebar header divider with the top bar divider.
+[2026-12-07 19:46:24 +0530] [Claude] Squash-merged PR #100 (standup, meetings, Home dashboard, issue area handlers) and deployed it to production.
+[2026-12-07 19:49:39 +0530] [Claude] Show profile photos of people who read an announcement instead of the read count (uncommitted).
+[2026-12-07 19:50:48 +0530] [Claude] Replaced browser title notes with a styled app-wide tooltip (uncommitted).
+[2026-12-07 19:53:37 +0530] [Claude] Added standup (11 AM), meeting (10 min before) and task due (9 AM) reminders (uncommitted).
+[2026-12-07 19:57:22 +0530] [Claude] Changed standup to an end-of-day update (work done, optional next, blockers) with a 6 PM reminder (uncommitted).
+[2026-12-07 19:58:28 +0530] [Claude] Added a data migration moving live standups from the yesterday/today form to the end-of-day format (uncommitted).
