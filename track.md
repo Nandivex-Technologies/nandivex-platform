@@ -204,3 +204,4 @@
 [2026-12-07 21:16:26 +0530] [Claude] Area handlers and managers can edit an open issue, with changes recorded in History (uncommitted).
 [2026-12-07 21:28:30 +0530] [Claude] Home "My issues" shows waiting-for-approval issues in yellow (uncommitted).
 [2026-12-07 21:29:59 +0530] [Claude] Fixer can withdraw a fix before it is reviewed (uncommitted).
+[2026-12-08 07:52:17 UTC] [Claude] Priority changes and image uploads on an issue are limited to the person who raised it (UI and API), and the My issues area filter lists only areas the user looks after (uncommitted).
