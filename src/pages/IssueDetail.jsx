@@ -58,7 +58,7 @@ export default function IssueDetail() {
 
   return (
     <div className="space-y-6">
-      {editing ? <IssueEdit issue={issue} userId={user.id} onClose={() => setEditing(false)} onSaved={(next) => { setIssue(next); setEditing(false); }} /> : (
+      {editing ? <IssueEdit issue={issue} onClose={() => setEditing(false)} onSaved={(next) => { setIssue(next); setEditing(false); }} /> : (
       <section className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 break-words text-2xl">{issue.title}</h1>

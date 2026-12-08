@@ -5,7 +5,6 @@ import { requireAuth, requireManager } from '../auth';
 import { prisma } from '../db';
 import { canFix, handlersOf, loadHandlers, visibleIssues, type Handlers } from '../issueAccess';
 import { notify, notifyManagers } from '../notify';
-import { isManagerRole } from '../roles';
 import { rawBody } from '../rawBody';
 import { uploadType } from '../fileTypes';
 
@@ -22,14 +21,18 @@ export const issueCode = (number: number) => `ISS-${String(number).padStart(4, '
 
 type Me = { id: string; role: string };
 
-/** The people looking after the area, and managers, can correct what an issue says. */
-const canEdit = (i: Pick<Issue, 'area' | 'reporterId'>, me: Me, map: Handlers) => isManagerRole(me.role) || (map.get(i.area) ?? []).some((h) => h.id === me.id);
+/** Only the person who raised an issue can correct what it says; the people fixing it just fix it. */
+const canEdit = (i: Pick<Issue, 'reporterId'>, me: Me) => i.reporterId === me.id;
+
+/** Whether this person looks after the area, so an issue there is theirs to fix and not to raise. */
+const looksAfter = (area: string, me: Me, map: Handlers) => (map.get(area) ?? []).some((h) => h.id === me.id);
+const OWN_AREA = 'You look after this area, so you cannot raise an issue in it. Fix the issues others raise instead.';
 
 const issueDto = (i: Issue, me: Me, map: Handlers) => ({
   id: i.id, code: issueCode(i.number), priority: i.priority.toLowerCase(),
   title: i.title, description: i.description, area: i.area,
   handlers: handlersOf(i, map).map((h) => h.name), canFix: canFix(i, me, map), handledByMe: handlersOf(i, map).some((h) => h.id === me.id),
-  canEdit: i.status !== 'CLOSED' && canEdit(i, me, map),
+  canEdit: i.status !== 'CLOSED' && canEdit(i, me),
   status: i.status.toLowerCase(), reporterId: i.reporterId, reporter: i.reporterName,
   fixer: i.fixerName, fixerId: i.fixerId, createdAt: i.createdAt.toISOString(), closedAt: i.closedAt?.toISOString() ?? null,
 });
@@ -148,6 +151,7 @@ issuesRouter.post('/', async (req, res) => {
   if (parsed.data.area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: parsed.data.area } }))) {
     return res.status(400).json({ error: 'Choose where the problem is.' });
   }
+  if (looksAfter(parsed.data.area, me, await loadHandlers())) return res.status(400).json({ error: OWN_AREA });
   const issue = await prisma.issue.create({ data: { ...parsed.data, priority: PRIORITY[parsed.data.priority], reporterId: me.id, reporterName: me.name } });
   await announceIssue(issue, me);
   res.status(201).json({ id: issue.id });
@@ -262,7 +266,7 @@ async function stillOpen(id: string, res: express.Response) {
 
 const editBody = newIssue.extend({ priority });
 
-// Every change is written to the history, and the person who raised it is told.
+// Every change is written to the history.
 issuesRouter.put('/:id', async (req, res) => {
   const parsed = editBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
@@ -270,11 +274,10 @@ issuesRouter.put('/:id', async (req, res) => {
   if (!issue) return;
   const me = req.user!;
   const map = await loadHandlers();
-  if (!canEdit(issue, me, map)) return res.status(403).json({ error: `Only the people looking after ${issue.area}, or a manager, can edit this.` });
+  if (!canEdit(issue, me)) return res.status(403).json({ error: `Only ${issue.reporterName}, who raised this issue, can edit it.` });
   const { title, description, area } = parsed.data;
   const level = PRIORITY[parsed.data.priority];
-  // Priority belongs to the person who raised the issue; handlers and managers can correct the rest.
-  if (level !== issue.priority && issue.reporterId !== me.id) return res.status(403).json({ error: `Only ${issue.reporterName}, who raised this issue, can change the priority.` });
+  if (area !== issue.area && looksAfter(area, me, map)) return res.status(400).json({ error: OWN_AREA });
   if (area !== issue.area && area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: area } }))) return res.status(400).json({ error: 'Choose where the problem is.' });
 
   const changes = [
@@ -290,7 +293,6 @@ issuesRouter.put('/:id', async (req, res) => {
     prisma.issueEvent.create({ data: { issueId: issue.id, kind: 'EDITED', byName: me.name, note: changes.join('\n') } }),
   ]);
   const link = `/issues/${issue.id}`;
-  if (issue.reporterId && issue.reporterId !== me.id) await notify([issue.reporterId], { type: 'issue_edited', title: `${me.name} edited your issue`, body: title, link });
   // Moved to another area: its people get it now.
   if (area !== issue.area) {
     const ids = handlersOf({ area, reporterId: issue.reporterId }, map).map((h) => h.id).filter((id) => id !== me.id);

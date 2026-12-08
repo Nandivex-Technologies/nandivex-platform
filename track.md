@@ -205,3 +205,4 @@
 [2026-12-07 21:28:30 +0530] [Claude] Home "My issues" shows waiting-for-approval issues in yellow (uncommitted).
 [2026-12-07 21:29:59 +0530] [Claude] Fixer can withdraw a fix before it is reviewed (uncommitted).
 [2026-12-08 07:52:17 UTC] [Claude] Priority changes and image uploads on an issue are limited to the person who raised it (UI and API), and the My issues area filter lists only areas the user looks after (uncommitted).
+[2026-12-08 08:09:14 UTC] [Claude] Only the reporter can edit an issue, and people who look after an area can no longer raise or move issues into it (UI and API); handlers just fix and write the fix (uncommitted).

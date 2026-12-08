@@ -43,7 +43,7 @@ export default function IssueNew() {
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
   const ready = draft.area && draft.title.trim().length >= 3 && draft.description.trim().length >= 5;
 
-  useEffect(() => { listIssues().then((d) => setAreas(d.areas)).catch((e) => toast.error(e.message)); }, [toast]);
+  useEffect(() => { listIssues().then((d) => setAreas(d.areas.filter((a) => !d.myAreas.includes(a)))).catch((e) => toast.error(e.message)); }, [toast]);
 
   function pick(e) {
     const { images: added, problem } = pickImages(e.target.files, MAX_IMAGES - images.length);
