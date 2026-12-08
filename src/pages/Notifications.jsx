@@ -20,6 +20,7 @@ function groupOf(iso) {
 const TONES = [
   [/^task/, 'bg-blue-500/10 text-blue-600'],
   [/^issue|^bug/, 'bg-red-500/10 text-red-600'],
+  [/^suggestion/, 'bg-amber-500/10 text-amber-600'],
   [/standup|reminder|meeting/, 'bg-amber-500/15 text-amber-700'],
   [/^product|signin|added/, 'bg-emerald-500/10 text-emerald-600'],
 ];

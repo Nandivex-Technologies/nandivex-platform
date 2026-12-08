@@ -70,3 +70,8 @@ export const listMeetingPeople = () => api('/meetings/people').then((r) => r.peo
 export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
 export const saveMeetingNotes = (id, notes) => api(`/meetings/${id}/notes`, { method: 'PUT', body: { notes } });
 export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });
+
+/** Returns { areas, myAreas, suggestions }. */
+export const listSuggestions = () => api('/suggestions');
+export const createSuggestion = (values) => api('/suggestions', { method: 'POST', body: values });
+export const decideSuggestion = (id, decision) => api(`/suggestions/${id}/decide`, { method: 'POST', body: { decision } });

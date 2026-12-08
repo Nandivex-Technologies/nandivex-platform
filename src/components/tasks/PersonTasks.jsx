@@ -49,46 +49,55 @@ export function ApprovalMeter({ stats }) {
   );
 }
 
+// [status, label, solid colour, tinted tile, number colour]
 const TILES = [
-  ['pending', 'To do', 'bg-blue-500'],
-  ['submitted', 'Under review', 'bg-violet-500'],
-  ['rejected', 'Needs rework', 'bg-amber-500'],
-  ['missed', 'Missed', 'bg-red-500'],
-  ['approved', 'Approved', 'bg-emerald-500'],
+  ['pending', 'To do', 'bg-blue-500', 'from-blue-500/15 to-blue-500/5', 'text-blue-600'],
+  ['submitted', 'Under review', 'bg-violet-500', 'from-violet-500/15 to-violet-500/5', 'text-violet-600'],
+  ['rejected', 'Needs rework', 'bg-amber-500', 'from-amber-500/20 to-amber-500/5', 'text-amber-600'],
+  ['missed', 'Missed', 'bg-red-500', 'from-red-500/15 to-red-500/5', 'text-red-600'],
+  ['approved', 'Approved', 'bg-emerald-500', 'from-emerald-500/15 to-emerald-500/5', 'text-emerald-600'],
 ];
-const SCHEDULED = ['scheduled', 'Scheduled', 'bg-accent'];
+const SCHEDULED = ['scheduled', 'Scheduled', 'bg-accent', 'from-accent/15 to-accent/5', 'text-accent'];
 
-/** The numbers, quietly: total and dedication on top, one thin strip for the split, then a column for each status. */
+/** A dedication ring and the total beside a tinted tile for each status, with one strip showing the split. */
 export function StatsTiles({ stats }) {
   const tiles = stats.scheduled ? [...TILES, SCHEDULED] : TILES;
   const { rate, total } = stats;
   const [text] = levelOf(rate);
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Total tasks</p>
-          <p className="mt-1 font-display text-4xl font-extrabold leading-none tabular-nums">{total}</p>
-        </div>
-        <div className="text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Dedication</p>
-          <p className={`mt-1 font-display text-4xl font-extrabold leading-none tabular-nums ${text}`}>{rate === null ? '–' : `${rate}%`}</p>
-        </div>
-      </div>
-      <div className="grow-x mt-4 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-soft" aria-hidden="true">
-        {tiles.filter(([key]) => stats[key]).map(([key, label, bar]) => <span key={key} className={bar} style={{ flexGrow: stats[key] }} data-tip={`${label}\n${stats[key]} of ${total}`} />)}
-      </div>
-      <dl className={`mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 ${stats.scheduled ? 'lg:grid-cols-6' : 'lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1'}`}>
-        {tiles.map(([key, label, bar]) => (
-          <div key={key} className="bg-surface px-4 py-3 transition hover:bg-soft">
-            <dt className="flex items-center gap-2 text-[13px] text-muted"><span aria-hidden="true" className={`h-2 w-2 flex-none rounded-full ${bar}`} />{label}</dt>
-            <dd className="mt-1.5 flex items-baseline justify-between gap-2">
-              <span className={`font-display text-2xl font-bold tabular-nums ${stats[key] ? '' : 'text-muted'}`}>{stats[key]}</span>
-              <span className="text-[12px] tabular-nums text-muted">{total ? Math.round((stats[key] / total) * 100) : 0}%</span>
-            </dd>
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
+      <div className="flex flex-none items-center justify-center gap-5 rounded-2xl bg-gradient-to-br from-accent/10 to-transparent px-6 py-4">
+        <div className={`relative h-28 w-28 flex-none ${text}`} role="img" aria-label={rate === null ? 'Dedication not known yet' : `Dedication ${rate}%`}>
+          <svg viewBox="0 0 42 42" className="sweep-in h-full w-full" aria-hidden="true">
+            <circle cx="21" cy="21" r="15.915" fill="none" className="stroke-line" strokeWidth="4" />
+            {rate > 0 && <circle cx="21" cy="21" r="15.915" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${rate} ${100 - rate}`} strokeDashoffset="25" />}
+          </svg>
+          <div className="absolute inset-0 grid place-content-center text-center">
+            <p className="font-display text-2xl font-extrabold leading-none tabular-nums">{rate === null ? '–' : `${rate}%`}</p>
+            <p className="mt-1 text-[10px] font-semibold text-muted">Dedication</p>
           </div>
-        ))}
-      </dl>
+        </div>
+        <div>
+          <p className="font-display text-4xl font-extrabold leading-none tabular-nums">{total}</p>
+          <p className="mt-1 text-[12px] text-muted">Total tasks</p>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+        <dl className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]">
+          {tiles.map(([key, label, bar, tint, number]) => (
+            <div key={key} className={`flex flex-col justify-between rounded-2xl bg-gradient-to-br px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-lift ${tint}`}>
+              <dt className="flex items-center gap-2 text-[12px] font-semibold text-muted"><span aria-hidden="true" className={`h-2 w-2 flex-none rounded-full ${bar}`} />{label}</dt>
+              <dd className="mt-2 flex items-baseline justify-between gap-2">
+                <span className={`font-display text-3xl font-extrabold tabular-nums ${number}`}>{stats[key]}</span>
+                <span className="text-[12px] tabular-nums text-muted">{total ? Math.round((stats[key] / total) * 100) : 0}%</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="grow-x flex h-2 gap-0.5 overflow-hidden rounded-full bg-soft" aria-hidden="true">
+          {tiles.filter(([key]) => stats[key]).map(([key, label, bar]) => <span key={key} className={bar} style={{ flexGrow: stats[key] }} data-tip={`${label}\n${stats[key]} of ${total}`} />)}
+        </div>
+      </div>
     </div>
   );
 }
