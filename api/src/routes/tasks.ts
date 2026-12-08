@@ -188,7 +188,7 @@ tasksRouter.post('/', async (req, res) => {
   if (d.prepareSchedule && !scheduledAt) return res.status(400).json({ error: 'Pick an assignment date and time before preparing a schedule.' });
   const assignee = await prisma.user.findUnique({ where: { id: d.assigneeId }, select: { id: true, role: true } });
   if (!assignee) return res.status(400).json({ error: 'That person was not found.' });
-  if (!canHaveTasks(assignee.role)) return res.status(400).json({ error: 'Tasks cannot be given to the Super Admin or an Admin.' });
+  if (!canHaveTasks(assignee.role)) return res.status(400).json({ error: 'Tasks cannot be given to the Super Admin.' });
   const task = await prisma.task.create({
     data: {
       title: d.title,

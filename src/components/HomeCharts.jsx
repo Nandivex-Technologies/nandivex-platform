@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getPayments } from '../lib/paymentsApi.js';
 import { getStandups, listIssues } from '../lib/teamApi.js';
 import { statusOf } from '../lib/taskRules.js';
+import { StatsTiles, taskStats } from './tasks/PersonTasks.jsx';
 
 /* Home page charts for managers, drawn with plain SVG and CSS so no chart library is needed.
    Every value is also written out, so nothing depends on colour alone. */
@@ -285,6 +286,120 @@ ${money(m.value)}`}>
         </>
       )}
     </Card>
+  );
+}
+
+/** Issues this person raised and fixed. A fix counts once the one who raised the issue approves it. */
+function MyIssues({ issues, userId }) {
+  const card = { title: 'My issue contributions', to: '/issues', link: 'All issues' };
+  if (!issues) return <Card {...card}><Empty>Loading…</Empty></Card>;
+  const raised = issues.filter((i) => i.reporterId === userId);
+  const fixed = issues.filter((i) => i.fixerId === userId && i.status === 'closed');
+  const waiting = issues.filter((i) => i.fixerId === userId && i.status === 'review').length;
+  const now = istDate(Date.now());
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1));
+    const key = d.toISOString().slice(0, 7);
+    const inMonth = (iso) => !!iso && dayOf(iso).startsWith(key);
+    return {
+      key,
+      label: d.toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }),
+      raised: raised.filter((x) => inMonth(x.createdAt)).length,
+      fixed: fixed.filter((x) => inMonth(x.closedAt)).length,
+    };
+  });
+  const top = Math.max(...months.flatMap((m) => [m.raised, m.fixed]), 1);
+  const tile = (value, label, bg, text) => (
+    <div className={`rounded-xl px-3 py-3 ${bg}`}><p className={`font-display text-3xl font-extrabold ${text}`}>{value}</p><p className="text-[12px] text-muted">{label}</p></div>
+  );
+  return (
+    <Card {...card}>
+      <div className="grid grid-cols-3 gap-2">
+        {tile(fixed.length, 'Fixed', 'bg-emerald-500/10', 'text-emerald-600')}
+        {tile(raised.length, 'Raised', 'bg-accent/10', 'text-accent')}
+        {tile(waiting, 'In approval', 'bg-amber-500/10', 'text-amber-600')}
+      </div>
+      <ul className="mt-4 flex gap-2">
+        {months.map((m) => (
+          <li key={m.key} className="min-w-0 flex-1" aria-label={`${m.label}: ${m.fixed} fixed, ${m.raised} raised`} data-tip={`${m.label}\n${m.fixed} fixed, ${m.raised} raised`}>
+            <div className="flex h-20 items-end justify-center gap-0.5 border-b border-line">
+              <span className="grow-y w-2.5 rounded-t bg-emerald-600" style={{ height: `${(m.fixed / top) * 100}%` }} />
+              <span className="grow-y w-2.5 rounded-t bg-accent" style={{ height: `${(m.raised / top) * 100}%` }} />
+            </div>
+            <p className="mt-1.5 text-center text-[11px] text-muted">{m.label}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Which of the last 14 days this person wrote a standup. */
+function MyStandups({ data }) {
+  const card = { title: 'My standups', note: 'Last 14 days', to: '/standup', link: 'Open standup' };
+  if (!data?.today) return <Card {...card}><Empty>{data ? 'Could not load.' : 'Loading…'}</Empty></Card>;
+  const written = new Set(data.myDays ?? []);
+  const days = Array.from({ length: 14 }, (_, i) => new Date(Date.parse(data.today) - (13 - i) * 86400000));
+  return (
+    <Card {...card}>
+      <p className="font-display text-3xl font-extrabold text-emerald-600">{written.size}<span className="ml-2 text-sm font-semibold text-muted">{written.size === 1 ? 'day' : 'days'} written</span></p>
+      <ul className="mt-4 grid grid-cols-7 gap-2">
+        {days.map((d) => {
+          const done = written.has(d.toISOString().slice(0, 10));
+          const label = `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}: ${done ? 'written' : 'not written'}`;
+          return <li key={d.getTime()} aria-label={label} data-tip={label} className={`grid h-9 place-items-center rounded-lg text-[12px] font-semibold ${done ? 'bg-emerald-600 text-white' : 'bg-soft text-muted'}`}>{d.getUTCDate()}</li>;
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+/** Work marked done in the standups of the last 14 days, a bar for each day. */
+function MyWork({ data }) {
+  const card = { title: 'Work completed', note: 'From standups, last 14 days', to: '/standup', link: 'Open standup' };
+  if (!data?.myWork) return <Card {...card}><Empty>{data ? 'Could not load.' : 'Loading…'}</Empty></Card>;
+  const done = new Map(data.myWork.map((d) => [d.date, d.done]));
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.parse(data.today) - (13 - i) * 86400000);
+    return { day: d.getUTCDate(), label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }), value: done.get(d.toISOString().slice(0, 10)) ?? 0 };
+  });
+  const total = days.reduce((n, d) => n + d.value, 0);
+  const top = Math.max(...days.map((d) => d.value), 1);
+  return (
+    <Card {...card}>
+      <p className="font-display text-3xl font-extrabold text-emerald-600">{total}<span className="ml-2 text-sm font-semibold text-muted">{total === 1 ? 'piece' : 'pieces'} of work done</span></p>
+      <ul className="mt-4 flex gap-1">
+        {days.map((d) => (
+          <li key={d.label} className="min-w-0 flex-1" aria-label={`${d.label}: ${d.value} done`} data-tip={`${d.label}\n${d.value} done`}>
+            <div className="flex h-24 flex-col items-center justify-end gap-1 border-b border-line">
+              {d.value > 0 && <span className="text-[11px] font-semibold tabular-nums">{d.value}</span>}
+              <span className="grow-y w-full max-w-[28px] rounded-t-md bg-emerald-600" style={{ height: `${(d.value / top) * 75}%` }} />
+            </div>
+            <p className="mt-1.5 text-center text-[11px] text-muted">{d.day}</p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** A person's own work on the home page. Task cards only for those who can be given tasks. */
+export function MyCharts({ userId, tasks, withTasks }) {
+  const [issues, setIssues] = useState(null);
+  const [standup, setStandup] = useState(null);
+  useEffect(() => {
+    listIssues().then((d) => setIssues(d.issues)).catch(() => setIssues([]));
+    getStandups().then(setStandup).catch(() => setStandup({}));
+  }, []);
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+        <MyIssues issues={issues} userId={userId} />
+        <MyStandups data={standup} />
+        <MyWork data={standup} />
+      </div>
+      {withTasks && tasks && <Card title="My tasks" to="/tasks" link="Open my tasks"><StatsTiles stats={taskStats(tasks)} /></Card>}
+    </div>
   );
 }
 

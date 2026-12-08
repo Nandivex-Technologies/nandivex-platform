@@ -13,8 +13,8 @@ export const isManagerRole = (role: string) => MANAGER_KEYS.includes(roleKey(rol
  *  activation codes and the activity log. */
 export const isSuperAdmin = (role: string) => roleKey(role) === 'founder';
 
-/** Tasks are never given to the Super Admin or to an Admin. */
-export const canHaveTasks = (role: string) => !isSuperAdmin(role) && roleKey(role) !== 'admin';
+/** Tasks are never given to the Super Admin. */
+export const canHaveTasks = (role: string) => !isSuperAdmin(role);
 
 /** Built-in roles. They are always in the role list, whether or not anyone has them yet. */
 export const SYSTEM_ROLES = ['Founder', 'Co-Founder', 'Admin'];

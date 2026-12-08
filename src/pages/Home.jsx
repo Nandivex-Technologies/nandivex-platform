@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
-import HomeCharts from '../components/HomeCharts.jsx';
+import HomeCharts, { MyCharts } from '../components/HomeCharts.jsx';
+import { canHaveTasks } from '../data/roles.js';
 import HomeToday, { StandupReminder } from '../components/HomeToday.jsx';
-import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
 import { browseStorage, formatBytes } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
 import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
@@ -150,17 +150,9 @@ export default function Home() {
 
         {company && <HomeCharts tasks={allTasks} />}
 
-        {user && (boss || !company) && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} />}
+        {user && !company && <MyCharts userId={user.id} tasks={myTasks} withTasks={canHaveTasks(user.role)} />}
 
-        {!manager && myTasks && (
-          <section className="rounded-2xl border border-line bg-surface shadow-card">
-            <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
-              <h2 className="text-base">My tasks</h2>
-              <Link to="/tasks" className="btn-line !py-2 text-[13px]">Open my tasks</Link>
-            </div>
-            <div className="p-6 sm:p-8"><StatsTiles stats={taskStats(myTasks)} /></div>
-          </section>
-        )}
+        {user && (boss || !company) && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} />}
 
         {user && !company && <MyStorage />}
 

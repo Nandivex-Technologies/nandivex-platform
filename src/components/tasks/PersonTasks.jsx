@@ -50,27 +50,45 @@ export function ApprovalMeter({ stats }) {
 }
 
 const TILES = [
-  ['total', 'All tasks', 'text-ink', 'border-line bg-soft/50'],
-  ['pending', 'To do', 'text-blue-600', 'border-blue-500/30 bg-blue-500/5'],
-  ['submitted', 'Under review', 'text-amber-700', 'border-amber-500/40 bg-amber-500/5'],
-  ['rejected', 'Needs rework', 'text-orange-600', 'border-orange-500/30 bg-orange-500/5'],
-  ['missed', 'Missed', 'text-red-600', 'border-red-500/30 bg-red-500/5'],
-  ['approved', 'Approved', 'text-emerald-700', 'border-emerald-500/30 bg-emerald-500/5'],
+  ['pending', 'To do', 'bg-blue-500'],
+  ['submitted', 'Under review', 'bg-violet-500'],
+  ['rejected', 'Needs rework', 'bg-amber-500'],
+  ['missed', 'Missed', 'bg-red-500'],
+  ['approved', 'Approved', 'bg-emerald-500'],
 ];
+const SCHEDULED = ['scheduled', 'Scheduled', 'bg-accent'];
 
-/** The numbers as a row of tiles, with the approval rate and overdue count underneath. */
+/** The numbers, quietly: total and dedication on top, one thin strip for the split, then a column for each status. */
 export function StatsTiles({ stats }) {
+  const tiles = stats.scheduled ? [...TILES, SCHEDULED] : TILES;
+  const { rate, total } = stats;
+  const [text] = levelOf(rate);
   return (
     <div>
-      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 ${stats.scheduled ? 'xl:grid-cols-7' : ''}`}>
-        {(stats.scheduled ? [...TILES, ['scheduled', 'Scheduled', 'text-accent-dark', 'border-accent/30 bg-tint/50']] : TILES).map(([key, label, tone, card]) => (
-          <div key={key} className={`rounded-xl border px-4 py-3 ${card}`}>
-            <p className="text-xs text-muted">{label}</p>
-            <p className={`mt-0.5 font-display text-2xl font-extrabold ${tone}`}>{stats[key]}</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Total tasks</p>
+          <p className="mt-1 font-display text-4xl font-extrabold leading-none tabular-nums">{total}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Dedication</p>
+          <p className={`mt-1 font-display text-4xl font-extrabold leading-none tabular-nums ${text}`}>{rate === null ? '–' : `${rate}%`}</p>
+        </div>
+      </div>
+      <div className="grow-x mt-4 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-soft" aria-hidden="true">
+        {tiles.filter(([key]) => stats[key]).map(([key, label, bar]) => <span key={key} className={bar} style={{ flexGrow: stats[key] }} data-tip={`${label}\n${stats[key]} of ${total}`} />)}
+      </div>
+      <dl className={`mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 ${stats.scheduled ? 'lg:grid-cols-6' : 'lg:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1'}`}>
+        {tiles.map(([key, label, bar]) => (
+          <div key={key} className="bg-surface px-4 py-3 transition hover:bg-soft">
+            <dt className="flex items-center gap-2 text-[13px] text-muted"><span aria-hidden="true" className={`h-2 w-2 flex-none rounded-full ${bar}`} />{label}</dt>
+            <dd className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className={`font-display text-2xl font-bold tabular-nums ${stats[key] ? '' : 'text-muted'}`}>{stats[key]}</span>
+              <span className="text-[12px] tabular-nums text-muted">{total ? Math.round((stats[key] / total) * 100) : 0}%</span>
+            </dd>
           </div>
         ))}
-      </div>
-      <div className="mt-4"><ApprovalMeter stats={stats} /></div>
+      </dl>
     </div>
   );
 }

@@ -246,3 +246,17 @@
 [2026-12-08 18:21:44 +0530] [Claude] Platform: sidebar tooltips now show only when the sidebar is collapsed; build passed; not committed.
 [2026-12-08 18:22:27 +0530] [Claude] Platform: added a slim rounded scrollbar across the app; build passed; not committed.
 [2026-12-08 18:23:45 +0530] [Claude] Platform: redesigned the notifications page in full width with an All/New filter and coloured icons; build passed; not committed.
+[2026-12-08 18:27:45 +0530] [Claude] Platform: squash-merged PR #116 (manager home rework, UI polish, notifications page) into main after all checks passed.
+[2026-12-08 18:39:04 +0530] [Claude] Platform: added personal home visuals (tasks, on-time, issue contributions, standup days) for employees and set a local test employee login; build and tests passed; not committed.
+[2026-12-08 18:41:11 +0530] [Claude] Platform: moved personal visuals above the today section and added work-logged and weekly-task charts; build and tests passed; not committed.
+[2026-12-08 18:41:48 +0530] [Claude] Platform: restarted the local API so the new standup fields load on the home page.
+[2026-12-08 18:42:40 +0530] [Claude] Platform: redesigned the work-logged card with a done ring and status tiles; build passed; not committed.
+[2026-12-08 18:44:00 +0530] [Claude] Platform: work-logged card now shows only completed work per day for the last 14 days; build and typecheck passed; not committed.
+[2026-12-08 18:44:50 +0530] [Claude] Platform: added a To do card (open tasks by due date) to the personal home visuals; build passed; not committed.
+[2026-12-08 18:46:54 +0530] [Claude] Platform: Admins can be given tasks again; only the Super Admin is excluded. Build and tests passed; not committed.
+[2026-12-08 18:47:05 +0530] [Claude] Platform: removed the To do card from the home page; build passed; not committed.
+[2026-12-08 18:47:49 +0530] [Claude] Platform: kept only the My tasks donut among personal task visuals on the home page; build passed; not committed.
+[2026-12-08 18:49:17 +0530] [Claude] Platform: redesigned the task stats tiles with a dedication ring, split strip and gradient tiles; build passed; not committed.
+[2026-12-08 18:50:12 +0530] [Claude] Platform: restyled the task stats block into a cleaner, neutral layout; build passed; not committed.
+[2026-12-08 18:50:47 +0530] [Claude] Platform: home page now shows the new task stats block in place of the My tasks donut; build passed; not committed.
+[2026-12-08 18:52:03 +0530] [Claude] Platform: committed the personal home visuals work and opened a pull request.
