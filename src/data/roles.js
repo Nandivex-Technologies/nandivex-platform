@@ -9,8 +9,8 @@ export const isManagerRole = (role) => ['founder', 'co-founder', 'admin'].includ
 /** The Founder is the Super Admin. */
 export const isSuperAdminRole = (role) => key(role) === 'founder';
 
-/** Tasks are never given to the Super Admin or to an Admin. */
-export const canHaveTasks = (role) => !isSuperAdminRole(role) && key(role) !== 'admin';
+/** Tasks are never given to the Super Admin. */
+export const canHaveTasks = (role) => !isSuperAdminRole(role);
 
 /** Highlighted in the employee list. */
 export const isLeadership = (role) => ['founder', 'co-founder'].includes(key(role));

@@ -31,12 +31,14 @@ standupsRouter.get('/', async (req, res) => {
   const asked = String(req.query.date ?? '');
   const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(asDate(asked).getTime()) && asked <= today ? asked : today;
 
-  const [previous, mine, rows, people] = await Promise.all([
+  const [previous, mine, rows, people, recent] = await Promise.all([
     // What they said they would do next, last time.
     prisma.dailyUpdate.findFirst({ where: { userId: me.id, date: { lt: asDate(today) }, plan: { not: null } }, orderBy: { date: 'desc' }, select: { date: true, plan: true } }),
     find(me.id, today),
     prisma.dailyUpdate.findMany({ where: { date: asDate(day)}, include, orderBy: { user: { name: 'asc' } } }),
     prisma.user.findMany({ where: { NOT: { role: { equals: 'Founder', mode: 'insensitive' } } }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    // The days in the last two weeks this person wrote one, for their home page.
+    prisma.dailyUpdate.findMany({ where: { userId: me.id, date: { gte: new Date(asDate(today).getTime() - 13 * 86400000) } }, select: { date: true, items: { select: { status: true } } } }),
   ]);
   const written = new Set(rows.map((r) => r.userId));
   res.json({
@@ -44,6 +46,9 @@ standupsRouter.get('/', async (req, res) => {
     mine: mine ? present(mine) : null,
     previous: previous?.plan ? { date: previous.date.toISOString().slice(0, 10), plan: previous.plan } : null,
     updates: rows.map(present),
+    myDays: recent.map((r) => r.date.toISOString().slice(0, 10)),
+    // Finished work per day. A line left as in progress or blocked is never updated later, so it is not counted.
+    myWork: recent.map((r) => ({ date: r.date.toISOString().slice(0, 10), done: r.items.filter((i) => i.status === 'DONE').length })),
     missing: people.filter((p) => !written.has(p.id)).map((p) => p.name),
   });
 });
