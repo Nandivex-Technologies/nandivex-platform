@@ -244,6 +244,8 @@ export async function sendProductCodeEmail(m: ProductCodeEmail): Promise<void> {
     ...(until ? [`${m.free ? 'Free access until' : m.trial ? 'Trial ends' : 'Paid until'}: ${until}`] : []),
     `Download the app: ${m.downloadUrl}`,
     '',
+    `${app} is an Android app and has no PC version yet. Open this email on your Android phone, tap the download link, install the app and type the code once.`,
+    '',
     note,
     '',
     'Regards,',
@@ -266,7 +268,7 @@ export async function sendProductCodeEmail(m: ProductCodeEmail): Promise<void> {
     introHtml: intro(firstName, esc(lead)),
     cardHtml: card,
     button: { label: `Download ${app}`, url: m.downloadUrl },
-    noteHtml: esc(note),
+    noteHtml: `${esc(`${app} is an Android app and has no PC version yet. Open this email on your Android phone, tap Download ${app}, install the app and type the code once.`)}<br><br>${esc(note)}`,
   });
 
   // The billing address, under the name of the app that was bought.
