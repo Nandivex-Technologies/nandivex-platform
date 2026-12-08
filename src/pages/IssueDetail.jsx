@@ -6,7 +6,7 @@ import IssueStatus, { PriorityTag } from '../components/IssueStatus.jsx';
 import { IssueComments, IssueOwnership } from '../components/IssueWork.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { getIssue, reviewIssue, sendIssueFix, withdrawIssueFix } from '../lib/teamApi.js';
 
@@ -58,7 +58,7 @@ export default function IssueDetail() {
 
   return (
     <div className="space-y-6">
-      {editing ? <IssueEdit issue={issue} onClose={() => setEditing(false)} onSaved={(next) => { setIssue(next); setEditing(false); }} /> : (
+      {editing ? <IssueEdit issue={issue} userId={user.id} onClose={() => setEditing(false)} onSaved={(next) => { setIssue(next); setEditing(false); }} /> : (
       <section className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 break-words text-2xl">{issue.title}</h1>
@@ -69,7 +69,7 @@ export default function IssueDetail() {
       </section>
       )}
 
-      <IssueOwnership issue={issue} userId={user.id} manager={isManager(user)} onChange={setIssue} />
+      <IssueOwnership issue={issue} userId={user.id} onChange={setIssue} />
 
       <IssueImages issue={issue} userId={user.id} onChange={setIssue} />
 

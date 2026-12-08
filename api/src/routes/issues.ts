@@ -48,7 +48,9 @@ issuesRouter.get('/', async (req, res) => {
   const me = req.user!;
   const map = await loadHandlers();
   const rows = await prisma.issue.findMany({ where: visibleIssues(me, map), orderBy: { number: 'desc' }, take: 1000 });
-  res.json({ areas: [...(await listAreas()).map((a) => a.name), OTHER], issues: rows.map((i) => issueDto(i, me, map)) });
+  // The areas this person looks after, for the My issues filter.
+  const myAreas = [...map].filter(([, people]) => people.some((p) => p.id === me.id)).map(([name]) => name).sort();
+  res.json({ areas: [...(await listAreas()).map((a) => a.name), OTHER], myAreas, issues: rows.map((i) => issueDto(i, me, map)) });
 });
 
 // An issue someone has no part in does not exist for them.
@@ -222,8 +224,9 @@ const rawImage = express.raw({ type: (req) => IMAGE_TYPES.has(uploadType(req)), 
 issuesRouter.put('/:id/images', rawImage, async (req, res) => {
   const body = rawBody(req);
   if (!body) return res.status(400).json({ error: 'Choose a PNG, JPG, WebP or GIF image up to 5 MB.' });
-  const issue = await prisma.issue.findUnique({ where: { id: String(req.params.id) }, select: { id: true, status: true, _count: { select: { images: true } } } });
+  const issue = await prisma.issue.findUnique({ where: { id: String(req.params.id) }, select: { id: true, status: true, reporterId: true, reporterName: true, _count: { select: { images: true } } } });
   if (!issue) return res.status(404).json({ error: 'Issue not found.' });
+  if (issue.reporterId !== req.user!.id) return res.status(403).json({ error: `Only ${issue.reporterName}, who raised this issue, can add images.` });
   if (issue.status === 'CLOSED') return res.status(409).json({ error: 'This issue is closed.' });
   if (issue._count.images >= MAX_IMAGES) return res.status(400).json({ error: `An issue can have up to ${MAX_IMAGES} images.` });
   const fileName = String(req.query.name ?? 'image').replace(/[\\/\r\n"]/g, '_').trim().slice(0, 120) || 'image';
@@ -270,6 +273,8 @@ issuesRouter.put('/:id', async (req, res) => {
   if (!canEdit(issue, me, map)) return res.status(403).json({ error: `Only the people looking after ${issue.area}, or a manager, can edit this.` });
   const { title, description, area } = parsed.data;
   const level = PRIORITY[parsed.data.priority];
+  // Priority belongs to the person who raised the issue; handlers and managers can correct the rest.
+  if (level !== issue.priority && issue.reporterId !== me.id) return res.status(403).json({ error: `Only ${issue.reporterName}, who raised this issue, can change the priority.` });
   if (area !== issue.area && area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: area } }))) return res.status(400).json({ error: 'Choose where the problem is.' });
 
   const changes = [
@@ -299,7 +304,7 @@ issuesRouter.put('/:id/priority', async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'Choose a priority.' });
   const issue = await stillOpen(String(req.params.id), res);
   if (!issue) return;
-  if (issue.reporterId !== req.user!.id && !isManagerRole(req.user!.role)) return res.status(403).json({ error: 'Only the person who raised it, or a manager, can change the priority.' });
+  if (issue.reporterId !== req.user!.id) return res.status(403).json({ error: `Only ${issue.reporterName}, who raised this issue, can change the priority.` });
   await prisma.issue.update({ where: { id: issue.id }, data: { priority: PRIORITY[parsed.data.priority] } });
   res.json({ issue: await fullDto(issue.id, req.user!) });
 });

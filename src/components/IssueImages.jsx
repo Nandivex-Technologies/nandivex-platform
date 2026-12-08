@@ -32,7 +32,7 @@ function Thumb({ path, name, onOpen }) {
   );
 }
 
-/** Screenshots on one issue. Anyone may add until it is closed; each person removes only their own. */
+/** Screenshots on one issue. Only the person who raised the issue may add them, until it is closed; each person removes only their own. */
 export default function IssueImages({ issue, userId, onChange }) {
   const toast = useToast();
   const [open, setOpen] = useState(null); // { url, name }
@@ -57,14 +57,14 @@ export default function IssueImages({ issue, userId, onChange }) {
     <section className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg">Images</h2>
-        {!closed && issue.images.length < MAX_IMAGES && (
+        {!closed && issue.reporterId === userId && issue.images.length < MAX_IMAGES && (
           <label className={`btn-line cursor-pointer !py-2 text-[13px] ${busy ? 'pointer-events-none opacity-60' : ''}`}>
             {busy ? 'Please wait…' : 'Add images'}
             <input type="file" accept={IMAGE_TYPES.join(',')} multiple onChange={add} className="sr-only" />
           </label>
         )}
       </div>
-      {!issue.images.length && <p className="text-sm text-muted">No images yet. A screenshot helps to understand the problem.</p>}
+      {!issue.images.length && <p className="text-sm text-muted">No images yet.</p>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {issue.images.map((img) => (
           <li key={img.id} className="min-w-0 space-y-1">

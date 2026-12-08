@@ -32,7 +32,10 @@ export default function Issues() {
 
   const mine = data?.issues.filter((i) => i.handledByMe || i.reporterId === user.id || i.fixerId === user.id) ?? [];
   const scope = !manager ? 'all' : picked ?? (mine.some((i) => i.status !== 'closed') ? 'mine' : 'all');
-  const inArea = (scope === 'mine' ? mine : data?.issues ?? []).filter((i) => !area || i.area === area);
+  // My issues filters only by the areas this person looks after; Admin lists every area.
+  const areaOptions = !data ? [] : scope === 'mine' || !manager ? data.myAreas : [...new Set([...data.areas, ...data.issues.map((i) => i.area)])];
+  const areaFilter = areaOptions.includes(area) ? area : '';
+  const inArea = (scope === 'mine' ? mine : data?.issues ?? []).filter((i) => !areaFilter || i.area === areaFilter);
   // Urgent first, then newest.
   const rank = { urgent: 0, normal: 1, low: 2 };
   const shown = inArea.filter((i) => i.status === tab).sort((a, b) => rank[a.priority] - rank[b.priority]);
@@ -70,9 +73,9 @@ export default function Issues() {
             </button>
           ))}
         </div>
-        {!managing && (
-          <Select value={area} onChange={setArea} aria-label="Filter by area" clearLabel="All areas" placeholder="All areas" className="mb-2 w-full sm:w-56"
-            options={data ? [...new Set([...data.areas, ...data.issues.map((i) => i.area)])].map((a) => ({ value: a, label: a })) : []} />
+        {!managing && areaOptions.length > 0 && (
+          <Select value={areaFilter} onChange={setArea} aria-label="Filter by area" clearLabel="All areas" placeholder="All areas" className="mb-2 w-full sm:w-56"
+            options={areaOptions.map((a) => ({ value: a, label: a }))} />
         )}
       </div>
 
