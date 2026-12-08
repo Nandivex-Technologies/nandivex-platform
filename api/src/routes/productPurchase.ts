@@ -4,23 +4,23 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { config } from '../config';
 import { prisma } from '../db';
-import { heldCode, heldCodes } from '../heldCodes';
+import { heldCodes } from '../heldCodes';
 import { sendProductCodeEmail } from '../mail';
 import { latestApkUrl } from '../apkDownload';
 import { notifyManagers } from '../notify';
 import { purchaseBlock, trialBlock } from '../planRules';
-import { planOf, plansOf } from '../plans';
 import { livePrice } from '../pricing';
 import { productDb } from '../productFirebase';
-import { createCode, markRenewed, normaliseCode, showCode } from '../productLicence';
+import { createCode, showCode } from '../productLicence';
 import { productOf, type Product } from '../products';
 import { emailKey, phoneKey } from '../trialKeys';
 
-/* Buying an app on nandivex.com. One payment buys one paid period: 1 month (validDays, set by managers with the price and any
-   offer) or, for Nandi, 3, 6 or 12 months at fixed prices (plans.ts). It never renews by itself. The website posts the buyer's details here, then opens Razorpay checkout for an order of the price that
-   holds right now. When the payment is confirmed (by the signed reply the checkout gives the browser, or by Razorpay's
-   own webhook, whichever comes first) a new buyer gets an activation code by email, and a buyer who typed their existing
-   code gets that code's paid-until date moved forward. Nothing the browser says is trusted without Razorpay's signature. */
+/* Buying an app on nandivex.com. One payment buys one paid period (validDays, set by managers along with the price and
+   any offer). Nothing renews: each month the person buys again, and every purchase makes a NEW activation code that is
+   emailed to them. The website posts the buyer's details here, then opens Razorpay checkout for an order of the price
+   that holds right now. When the payment is confirmed (by the signed reply the checkout gives the browser, or by
+   Razorpay's own webhook, whichever comes first) the code is made and emailed. Nothing the browser says is trusted
+   without Razorpay's signature. */
 
 const paymentsConfigured = () => Boolean(config.RAZORPAY_KEY_ID && config.RAZORPAY_KEY_SECRET);
 const DAY = 24 * 60 * 60 * 1000;
@@ -50,22 +50,14 @@ async function fulfil(razorpayOrderId: string, paymentId: string): Promise<boole
   const claim = await prisma.nandiOrder.updateMany({ where: { id: row.id, status: 'created' }, data: { status: 'paid', paymentId } });
   if (claim.count === 0) return true; // the other path got there first
   try {
-    let code = row.code ?? row.renewCode;
-    let base = Date.now();
-    if (code) {
-      const snap = await firestore.collection('codes').doc(code).get();
-      if (snap.exists) base = Math.max(base, (snap.data()?.validUntil?.toDate() as Date | undefined)?.getTime() ?? 0);
-      else code = null; // the old code is gone: give a new one instead of losing the payment
-    }
-    const validUntil = new Date(base + row.validDays * DAY);
-    const renewed = Boolean(code);
+    let code = row.code; // set only if an earlier try made the code but failed after it: never make a second one
+    const validUntil = new Date(Date.now() + row.validDays * DAY);
     const contact = { email: row.email, phone: row.phone ?? undefined };
-    if (code) await markRenewed(firestore, code, validUntil, contact);
-    else code = await createCode(firestore, `Website: ${row.name} <${row.email}>`, validUntil, row.name, contact, { plan: 'paid' });
+    if (!code) code = await createCode(firestore, `Website: ${row.name} <${row.email}>`, validUntil, row.name, contact, { plan: 'paid' });
     await prisma.nandiOrder.update({ where: { id: row.id }, data: { code, validUntil } });
-    void notifyManagers({ type: 'product_purchase', title: `${product.name} ${renewed ? 'renewed' : 'bought'}`, body: `${row.name} paid ₹${(row.amountPaise / 100).toLocaleString('en-IN')}`, link: '/admin/payments' });
+    void notifyManagers({ type: 'product_purchase', title: `${product.name} bought`, body: `${row.name} paid ₹${(row.amountPaise / 100).toLocaleString('en-IN')}`, link: '/admin/payments' });
     try {
-      await sendProductCodeEmail({ product: product.name, to: row.email, name: row.name, display: showCode(code, product.prefix), downloadUrl: product.downloadPage, validUntil, renewed });
+      await sendProductCodeEmail({ product: product.name, to: row.email, name: row.name, display: showCode(code, product.prefix), downloadUrl: product.downloadPage, validUntil });
     } catch (err) {
       console.error(`${product.key} code email failed`, err); // the code exists; a manager can read it on the codes page
     }
@@ -82,9 +74,6 @@ const checkoutBody = z.object({
   name: z.string().trim().min(2, 'Enter your name.').max(80, 'That name is too long.'),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(120),
   phone: z.string().trim().max(30).optional().default(''),
-  renewCode: z.string().trim().max(30).optional().default(''),
-  /** How many months to pay for: 1 unless the buyer picked a longer plan. */
-  months: z.coerce.number().int().optional().default(1),
   website: z.string().optional(), // honeypot
 });
 
@@ -136,7 +125,6 @@ export function publicProductRouter(product: Product) {
       mrpPaise: price.mrpPaise,
       offerEndsAt: price.offerEndsAt?.toISOString() ?? null,
       validDays: s.validDays,
-      plans: plansOf(product, s),
       open: paymentsConfigured() && Boolean(product.updatesUrl),
     });
   });
@@ -144,23 +132,14 @@ export function publicProductRouter(product: Product) {
   router.post('/checkout', limiter, express.json({ limit: '10kb' }), async (req, res) => {
     const parsed = checkoutBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
-    const { name, email, phone, renewCode, months, website } = parsed.data;
+    const { name, email, phone, website } = parsed.data;
     if (website) return res.status(400).json({ error: 'Could not start the payment.' });
     const firestore = productDb(product);
     if (!paymentsConfigured() || !product.updatesUrl || !firestore) return res.status(503).json({ error: notOpen });
 
-    let renew: string | null = null;
-    // Checked before any money moves: no second paid plan while one is running, whether found by email or by the code.
+    // Checked before any money moves: no second paid plan while one is running, found by the buyer's email.
     try {
-      const held = await heldCodes(product, firestore, email);
-      if (renewCode) {
-        renew = normaliseCode(renewCode, product.prefix);
-        if (!renew) return res.status(400).json({ error: 'That activation code is not valid.' });
-        const current = (await firestore.collection('codes').doc(renew).get()).data();
-        if (!current) return res.status(400).json({ error: 'That activation code was not found.' });
-        held.push(heldCode(current));
-      }
-      const blocked = purchaseBlock(product.name, held);
+      const blocked = purchaseBlock(product.name, await heldCodes(product, firestore, email));
       if (blocked) return res.status(409).json({ error: blocked });
     } catch (err) {
       console.error(`${product.key} plan check failed`, err);
@@ -168,9 +147,7 @@ export function publicProductRouter(product: Product) {
     }
 
     const s = await productSettings(product);
-    const plan = planOf(product, s, months); // the price is decided here, never by the browser
-    if (!plan) return res.status(400).json({ error: 'Pick a plan from the list.' });
-    const { pricePaise, validDays } = plan;
+    const { pricePaise } = livePrice(s); // the price is decided here, never by the browser
     const r = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
@@ -182,7 +159,7 @@ export function publicProductRouter(product: Product) {
         amount: pricePaise,
         currency: 'INR',
         receipt: `${product.key}_${Date.now().toString(36)}`,
-        notes: { product: product.key, email, months: String(plan.months), ...(renew ? { renew: 'yes' } : {}) },
+        notes: { product: product.key, email },
       }),
     });
     if (!r.ok) {
@@ -191,7 +168,7 @@ export function publicProductRouter(product: Product) {
     }
     const order = (await r.json()) as { id: string };
     await prisma.nandiOrder.create({
-      data: { product: product.key, name, email, phone: phone || null, razorpayOrderId: order.id, amountPaise: pricePaise, validDays, renewCode: renew },
+      data: { product: product.key, name, email, phone: phone || null, razorpayOrderId: order.id, amountPaise: pricePaise, validDays: s.validDays },
     });
     res.status(201).json({ orderId: order.id, amountPaise: pricePaise, keyId: config.RAZORPAY_KEY_ID });
   });

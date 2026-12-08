@@ -207,3 +207,4 @@
 [2026-12-08 07:52:17 UTC] [Claude] Priority changes and image uploads on an issue are limited to the person who raised it (UI and API), and the My issues area filter lists only areas the user looks after (uncommitted).
 [2026-12-08 08:09:14 UTC] [Claude] Only the reporter can edit an issue, and people who look after an area can no longer raise or move issues into it (UI and API); handlers just fix and write the fix (uncommitted).
 [2026-12-08 08:41:15 UTC] [Claude] Added Nandi 1/3/6/12 month plans on the API (server-side plan prices, validity days on code and order, plans in /price) with tests; typecheck and tests pass, not committed.
+[2026-12-08 08:58:26 UTC] [Claude] API: removed 3/6/12 month plans and renew-with-code, every Nandi purchase now creates a new activation code; typecheck and tests pass, not committed.
