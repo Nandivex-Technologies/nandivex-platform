@@ -16,6 +16,15 @@ function groupOf(iso) {
   return GROUPS.find(([, max]) => days < max)[0];
 }
 
+// A colour for each kind of notification, matched on the start of its type, so the list can be scanned quickly.
+const TONES = [
+  [/^task/, 'bg-blue-500/10 text-blue-600'],
+  [/^issue|^bug/, 'bg-red-500/10 text-red-600'],
+  [/standup|reminder|meeting/, 'bg-amber-500/15 text-amber-700'],
+  [/^product|signin|added/, 'bg-emerald-500/10 text-emerald-600'],
+];
+const toneOf = (type) => TONES.find(([match]) => match.test(type))?.[1] ?? 'bg-tint text-accent-dark';
+
 export default function Notifications() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -26,6 +35,7 @@ export default function Notifications() {
   const seeded = useRef(false);
   const [push, setPush] = useState('unsupported');
   const [pushBusy, setPushBusy] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -47,9 +57,9 @@ export default function Notifications() {
 
   const sections = useMemo(() => {
     const out = GROUPS.map(([label]) => ({ label, rows: [] }));
-    (items || []).forEach((n) => out.find((s) => s.label === groupOf(n.createdAt)).rows.push(n));
+    (items || []).filter((n) => !onlyNew || fresh.has(n.id)).forEach((n) => out.find((s) => s.label === groupOf(n.createdAt)).rows.push(n));
     return out.filter((s) => s.rows.length > 0);
-  }, [items]);
+  }, [items, onlyNew, fresh]);
 
   function open(n) {
     if (n.link) navigate(n.link);
@@ -68,21 +78,30 @@ export default function Notifications() {
 
   return (
     <>
-      <div className="mx-auto max-w-2xl">
-        <div className="flex items-center justify-between gap-3">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="grid h-10 w-10 flex-none place-items-center rounded-full text-ink transition hover:bg-soft">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7" /></svg>
+            <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="grid h-10 w-10 flex-none place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7" /></svg>
             </button>
             <h1 className="text-2xl">Notifications</h1>
+          </div>
+          <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-64" role="group" aria-label="Which notifications">
+            {[[false, 'All'], [true, `New${fresh.size ? ` (${fresh.size})` : ''}`]].map(([key, label]) => (
+              <button key={label} type="button" aria-pressed={onlyNew === key} onClick={() => setOnlyNew(key)}
+                className={`flex-1 rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${onlyNew === key ? 'bg-accent text-white' : 'text-muted hover:text-accent'}`}>{label}</button>
+            ))}
           </div>
         </div>
 
         {(push === 'on' || push === 'off' || push === 'denied') && (
-          <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-tint/60 px-4 py-3">
-            <p className="text-[13px] leading-snug text-muted">
-              {push === 'on' ? 'Alerts are on for this device, even when the app is closed.' : push === 'denied' ? 'Alerts are blocked. Allow notifications for this app in your phone or browser settings.' : 'Allow alerts to get notified on this device, even when the app is closed.'}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/20 bg-gradient-to-r from-tint to-surface px-5 py-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-surface text-accent shadow-card"><BellIcon size={18} /></span>
+              <p className="text-[13px] leading-snug text-muted">
+                {push === 'on' ? 'Alerts are on for this device, even when the app is closed.' : push === 'denied' ? 'Alerts are blocked. Allow notifications for this app in your phone or browser settings.' : 'Allow alerts to get notified on this device, even when the app is closed.'}
+              </p>
+            </div>
             {push === 'off' && (
               <button type="button" onClick={togglePush} disabled={pushBusy} className="flex-none rounded-full bg-accent px-4 py-1.5 text-[13px] font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60">
                 Allow alerts
@@ -93,26 +112,30 @@ export default function Notifications() {
 
         {items === null ? (
           <LoadingSkeleton />
-        ) : items.length === 0 ? (
-          <div className="py-20 text-center">
+        ) : sections.length === 0 ? (
+          <div className="rounded-2xl border border-line bg-surface py-20 text-center shadow-card">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-tint text-accent-dark"><BellIcon size={24} /></span>
             <p className="mt-3 font-display text-lg font-bold">You are all caught up</p>
             <p className="mt-1 text-sm text-muted">New notifications show up here.</p>
           </div>
         ) : (
           sections.map((s) => (
-            <section key={s.label} className="mt-7">
-              <h2 className="px-1 font-display text-base font-extrabold">{s.label}</h2>
-              <ul className="mt-2">
+            <section key={s.label}>
+              <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                {s.label}<span className="rounded-full bg-tint px-2 py-0.5 text-[11px] text-accent-dark">{s.rows.length}</span>
+              </h2>
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
                 {s.rows.map((n) => (
                   <li key={n.id}>
-                    <button type="button" onClick={() => open(n)} className={`flex w-full items-center gap-3.5 rounded-2xl px-2 py-3 text-left transition hover:bg-soft/70 sm:px-3 ${fresh.has(n.id) ? 'bg-tint/50' : ''}`}>
-                      <span className="grid h-12 w-12 flex-none place-items-center rounded-full bg-tint text-accent-dark"><NotifIcon type={n.type} size={20} /></span>
-                      <span className="min-w-0 flex-1 text-[15px] leading-snug">
-                        <span className={fresh.has(n.id) ? 'font-bold' : 'font-medium'}>{n.title}</span>
-                        {n.body && <span className="text-muted">{': '}{n.body}</span>}
-                        <span className="ml-1.5 whitespace-nowrap text-muted/80">{ago(n.createdAt)}</span>
+                    <button type="button" onClick={() => open(n)} className={`group relative flex w-full items-center gap-4 px-4 py-3.5 text-left transition hover:bg-soft sm:px-5 ${fresh.has(n.id) ? 'bg-tint/40' : ''} ${n.link ? '' : 'cursor-default'}`}>
+                      {fresh.has(n.id) && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-accent" />}
+                      <span className={`grid h-10 w-10 flex-none place-items-center rounded-xl ${toneOf(n.type)}`}><NotifIcon type={n.type} size={19} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block break-words text-[15px] leading-snug ${fresh.has(n.id) ? 'font-bold' : 'font-semibold'}`}>{n.title}</span>
+                        {n.body && <span className="mt-0.5 block break-words text-[13px] text-muted">{n.body}</span>}
                       </span>
+                      <span className="flex-none whitespace-nowrap text-[12px] text-muted">{ago(n.createdAt)}</span>
+                      {n.link && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="hidden flex-none text-muted transition group-hover:translate-x-0.5 group-hover:text-accent sm:block"><path d="m9 6 6 6-6 6" /></svg>}
                     </button>
                   </li>
                 ))}

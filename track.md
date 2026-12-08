@@ -239,3 +239,10 @@
 [2026-12-08 18:14:53 +0530] [Claude] Platform: modernised the shared tooltip and used it on the home charts; build passed; not committed.
 [2026-12-08 18:15:55 +0530] [Claude] Platform: replaced the 14-day task line chart with weekly given/approved bars; build passed; not committed.
 [2026-12-08 18:16:44 +0530] [Claude] Platform: redesigned the issues-by-area card with totals, a share strip and a top-four list; build passed; not committed.
+[2026-12-08 18:18:28 +0530] [Claude] Platform: added a My work / Admin switch on the home page and moved the standup reminder to the top; build passed; not committed.
+[2026-12-08 18:19:03 +0530] [Claude] Platform: the Admin home view no longer shows the personal standup reminder; build passed; not committed.
+[2026-12-08 18:19:47 +0530] [Claude] Platform: moved the standup reminder below the My work / Admin switch; build passed; not committed.
+[2026-12-08 18:20:50 +0530] [Claude] Platform: added portal-wide entrance animations, control transitions, dialog and chart motion (off for reduced motion) and shortened the page skeleton to 150 ms; build passed; not committed.
+[2026-12-08 18:21:44 +0530] [Claude] Platform: sidebar tooltips now show only when the sidebar is collapsed; build passed; not committed.
+[2026-12-08 18:22:27 +0530] [Claude] Platform: added a slim rounded scrollbar across the app; build passed; not committed.
+[2026-12-08 18:23:45 +0530] [Claude] Platform: redesigned the notifications page in full width with an All/New filter and coloured icons; build passed; not committed.

@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import PageLoading, { PageContentLoading } from './PageLoading.jsx';
 
-const MINIMUM_PAGE_LOADING_MS = 300;
+const MINIMUM_PAGE_LOADING_MS = 150;
 
 export default function PageTransition({ children, workspace = false }) {
   const { pathname } = useLocation();

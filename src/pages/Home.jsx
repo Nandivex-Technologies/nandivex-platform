@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import HomeCharts from '../components/HomeCharts.jsx';
-import HomeToday from '../components/HomeToday.jsx';
+import HomeToday, { StandupReminder } from '../components/HomeToday.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
 import { browseStorage, formatBytes } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
-import { isManager, useSession } from '../lib/session.jsx';
+import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { getContactMessages } from '../lib/contactApi.js';
 import { statusOf } from '../lib/taskRules.js';
 import { listTasks } from '../lib/tasksApi.js';
@@ -84,6 +84,10 @@ function UsageBar({ label, used, total }) {
 export default function Home() {
   const { user } = useSession();
   const manager = isManager(user);
+  // Admins and Co-Founders switch between their own work and the company view. The Super Admin only has the latter.
+  const boss = isSuperAdmin(user);
+  const [params, setParams] = useSearchParams();
+  const company = boss || (manager && params.get('view') === 'admin');
   const [people, setPeople] = useState(null);
   const [myTasks, setMyTasks] = useState(null);
   const [allTasks, setAllTasks] = useState(null);
@@ -123,7 +127,18 @@ export default function Home() {
           </div>
         </section>
 
-        {manager && (
+        {manager && !boss && (
+          <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-72" role="group" aria-label="Which view">
+            {[['mine', 'My work'], ['admin', 'Admin']].map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={company === (key === 'admin')} onClick={() => setParams(key === 'admin' ? { view: 'admin' } : {}, { replace: true })}
+                className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${company === (key === 'admin') ? 'bg-accent text-white' : 'text-muted hover:text-accent'}`}>{label}</button>
+            ))}
+          </div>
+        )}
+
+        {user && !company && <StandupReminder />}
+
+        {company && (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             <Stat label="People" value={people ? people.length : '–'} to="/admin" tone="stable" />
             <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks" tone={overdue ? 'danger' : 'stable'} />
@@ -133,9 +148,9 @@ export default function Home() {
           </div>
         )}
 
-        {manager && <HomeCharts tasks={allTasks} />}
+        {company && <HomeCharts tasks={allTasks} />}
 
-        {user && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} />}
+        {user && (boss || !company) && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} />}
 
         {!manager && myTasks && (
           <section className="rounded-2xl border border-line bg-surface shadow-card">
@@ -147,7 +162,7 @@ export default function Home() {
           </section>
         )}
 
-        {user && !manager && <MyStorage />}
+        {user && !company && <MyStorage />}
 
       </div>
     </>

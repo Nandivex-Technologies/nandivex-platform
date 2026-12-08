@@ -38,7 +38,7 @@ function Donut({ title, parts, items, to, link }) {
     <Card title={title} to={to} link={link}>
       {!total ? <Empty>Nothing yet.</Empty> : (
         <div className="flex flex-wrap items-center justify-center gap-6">
-          <svg viewBox="0 0 42 42" className="h-36 w-36 flex-none" role="img" aria-label={rows.map((r) => `${r.label} ${r.value}`).join(', ')}>
+          <svg viewBox="0 0 42 42" className="sweep-in h-36 w-36 flex-none" role="img" aria-label={rows.map((r) => `${r.label} ${r.value}`).join(', ')}>
             {rows.filter((r) => r.value).map((r) => {
               const share = (r.value / total) * 100;
               const arc = <circle key={r.key} cx="21" cy="21" r="15.915" fill="none" stroke={r.color} strokeWidth="6" strokeDasharray={`${share} ${100 - share}`} strokeDashoffset={25 - used} data-tip={`${r.label}
@@ -82,7 +82,7 @@ function WeeklyTasks({ tasks }) {
   const bar = (value, color) => (
     <span className="flex h-full w-7 flex-col items-center justify-end gap-1">
       <span className="text-[12px] font-semibold tabular-nums">{value}</span>
-      <span className={`w-full rounded-t-md ${color}`} style={{ height: `${Math.max((value / top) * 80, 2)}%` }} />
+      <span className={`grow-y w-full rounded-t-md ${color}`} style={{ height: `${Math.max((value / top) * 80, 2)}%` }} />
     </span>
   );
   return (
@@ -144,7 +144,7 @@ function StandupMeter({ data }) {
       {!total ? <Empty>No one to write yet.</Empty> : (
         <>
           <div className="flex flex-wrap items-center justify-center gap-5">
-            <svg viewBox="0 0 42 42" className="h-36 w-36 flex-none" role="img" aria-label={`${written} of ${total} written`}>
+            <svg viewBox="0 0 42 42" className="sweep-in h-36 w-36 flex-none" role="img" aria-label={`${written} of ${total} written`}>
               <circle cx="21" cy="21" r="15.915" fill="none" className="stroke-line" strokeWidth="4" />
               {pct > 0 && <circle cx="21" cy="21" r="15.915" fill="none" stroke="#059669" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${pct} ${100 - pct}`} strokeDashoffset="25" />}
               <text x="21" y="20" textAnchor="middle" fill="currentColor" fontSize="8" fontWeight="800">{pct}%</text>
@@ -195,7 +195,7 @@ function IssuesByArea({ issues }) {
             <div className="rounded-xl bg-gradient-to-br from-red-500/15 to-red-500/5 px-4 py-3"><p className="font-display text-3xl font-extrabold text-red-600">{open}</p><p className="text-[12px] text-muted">Open</p></div>
             <div className="rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-500/5 px-4 py-3"><p className="font-display text-3xl font-extrabold text-amber-600">{live.length - open}</p><p className="text-[12px] text-muted">Waiting for approval</p></div>
           </div>
-          <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+          <div className="grow-x mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
             {rows.map(([area, value], i) => <span key={area} data-tip={`${area}
 ${value} of ${live.length} issues`} style={{ flexGrow: value, background: AREA_COLORS[i] }} />)}
           </div>
@@ -272,7 +272,7 @@ function SalesChart({ payments }) {
               {months.map((m, i) => (
                 <li key={m.key} className="group relative flex h-full flex-1 items-end justify-center" data-tip={`${m.label}
 ${money(m.value)}`}>
-                  <span className={`relative w-full max-w-[44px] rounded-t-lg transition ${i === 5 ? 'bg-accent' : 'bg-accent/40 group-hover:bg-accent/70'}`} style={{ height: `${(m.value / top) * 100}%` }}>
+                  <span className={`grow-y relative w-full max-w-[44px] rounded-t-lg transition ${i === 5 ? 'bg-accent' : 'bg-accent/40 group-hover:bg-accent/70'}`} style={{ height: `${(m.value / top) * 100}%` }}>
                     {m.value > 0 && <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold tabular-nums">{money(m.value)}</span>}
                   </span>
                 </li>

@@ -46,13 +46,25 @@ function Panel({ title, to, rows, failed, empty }) {
   );
 }
 
+/** Written at the end of the day, so the reminder starts at 5 PM India time. The Super Admin writes none. */
+export function StandupReminder() {
+  const { user } = useSession();
+  const standup = useLoad(() => getStandups());
+  if (isSuperAdmin(user) || !standup.data || standup.data.mine || new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours() < 17) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
+      <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
+      <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>
+    </div>
+  );
+}
+
 /** Today at a glance: standup, tasks to do, meetings, issues in my areas and unread announcements.
     The Super Admin gets no tasks, standup or announcements of their own, so sees the work waiting for review instead.
     `tasks` are the ones given to this person, `allTasks` everyone's (both null while loading). */
 export default function HomeToday({ userId, tasks, allTasks }) {
   const { user } = useSession();
   const boss = isSuperAdmin(user);
-  const standup = useLoad(() => getStandups());
   const meetings = useLoad(() => listMeetings(false));
   const issues = useLoad(() => listIssues());
   const news = useLoad(() => listAnnouncements());
@@ -85,13 +97,6 @@ export default function HomeToday({ userId, tasks, allTasks }) {
 
   return (
     <>
-      {/* Written at the end of the day, so the nudge starts at 5 PM India time. */}
-      {!boss && standup.data && !standup.data.mine && new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours() >= 17 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
-          <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
-          <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>
-        </div>
-      )}
       <div className="grid gap-4 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
         {boss
           ? <Panel title="Waiting for review" to="/tasks" rows={review} empty="Nothing to review." />
