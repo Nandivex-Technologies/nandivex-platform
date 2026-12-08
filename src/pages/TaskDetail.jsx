@@ -6,7 +6,7 @@ import { ItemAdder, ItemList, StatusBadge, TrashIcon } from '../components/tasks
 import TaskComments from '../components/tasks/TaskComments.jsx';
 import TaskEditor from '../components/tasks/TaskEditor.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { canAssign, isManager, useSession } from '../lib/session.jsx';
+import { canAssign, isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fileType, fmtAssignmentTime, fmtDate, fmtDateTime, isOverdue } from '../lib/taskRules.js';
 import { deleteTask, getTask, removeItem, reviewTask, saveItem, submitProof, updateProofNote } from '../lib/tasksApi.js';
 
@@ -81,8 +81,8 @@ export default function TaskDetail() {
   if (!task) return <LoadingSkeleton variant="detail" count={2} />;
 
   const mine = task.assignee.id === user.id;
-  // A manager manages every task. Someone allowed to assign manages only the tasks they gave.
-  const canManage = manager || (canAssign(user) && task.createdBy?.id === user.id);
+  // The Super Admin manages and reviews every task; anyone else allowed to assign, only the tasks they gave.
+  const canManage = isSuperAdmin(user) || (canAssign(user) && task.createdBy?.id === user.id);
   const late = isOverdue(task);
   const canGiveProof = mine && (task.status === 'pending' || task.status === 'rejected');
   const canReview = canManage && !mine && task.status === 'submitted';
@@ -308,7 +308,7 @@ export default function TaskDetail() {
         )}
 
         {canManage && mine && task.status === 'submitted' && (
-          <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">This is your own task, so another Founder, Co-Founder or Admin has to review it.</p>
+          <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">This is your own task, so someone else has to review it.</p>
         )}
 
         <TaskComments key={task.id} task={task} userId={user.id} onAdd={(c) => setTask((t) => ({ ...t, comments: [...t.comments, c] }))} />

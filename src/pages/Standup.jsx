@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Checkbox from '../components/Checkbox.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import Modal from '../components/Modal.jsx';
-import { useToast } from '../components/Toast.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
-import { getStandups, setStandupVisibility } from '../lib/teamApi.js';
+import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
+import { getStandups } from '../lib/teamApi.js';
 
 export const STATUSES = [['DONE', 'Done', 'bg-emerald-500/10 text-emerald-700'], ['IN_PROGRESS', 'In progress', 'bg-amber-500/10 text-amber-700'], ['BLOCKED', 'Blocked', 'bg-red-500/10 text-red-600']];
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6';
@@ -86,29 +84,20 @@ function UpdateCard({ update }) {
 export default function Standup() {
   const { user } = useSession();
   const manager = isManager(user);
-  const toast = useToast();
   const [date, setDate] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   // Managers keep their own update apart from the admin view of the team.
   const [scope, setScope] = useState('team'); // 'mine' | 'team'
-  const own = manager && scope === 'mine';
-  const team = data?.seesTeam && !own;
+  const writes = !isSuperAdmin(user);
+  const own = manager && writes && scope === 'mine';
+  const team = !!data && !own;
   // A day that is over can no longer be written: those without an update missed it.
   const past = data ? data.date < data.today : false;
   const updates = (own ? data?.updates.filter((u) => u.userId === user.id) : data?.updates) ?? [];
 
   const load = useCallback(() => getStandups(date).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message)), [date]);
   useEffect(() => { load(); }, [load]);
-
-  async function share(teamVisible) {
-    try {
-      await setStandupVisibility(teamVisible);
-      await load();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -117,7 +106,7 @@ export default function Standup() {
           <h1 className="text-2xl">Daily standup</h1>
           <p className="mt-1 text-sm text-muted">At the end of the day: what you did, what is next, and what is in the way.</p>
         </div>
-        {data && <Link to="/standup/write" className="btn-solid w-full justify-center sm:w-auto">{data.mine ? 'Edit my update' : 'Write my update'}</Link>}
+        {data && writes && <Link to="/standup/write" className="btn-solid w-full justify-center sm:w-auto">{data.mine ? 'Edit my update' : 'Write my update'}</Link>}
       </div>
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
       {!data && !error && <LoadingSkeleton />}
@@ -126,7 +115,7 @@ export default function Standup() {
           {/* One panel for what to look at: whose, which day, who can see it, and who is yet to write. */}
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
-              {manager ? (
+              {manager && writes ? (
                 <div className="flex w-full rounded-full bg-soft p-1 sm:w-72" role="group" aria-label="Which updates">
                   {[['mine', 'My standup'], ['team', 'Admin: team']].map(([key, label]) => (
                     <button key={key} type="button" aria-pressed={scope === key} onClick={() => setScope(key)}
@@ -135,7 +124,6 @@ export default function Standup() {
                 </div>
               ) : <h2 className="text-base">{team ? 'Team updates' : 'My update'}</h2>}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-                {manager && !own && <Checkbox checked={data.teamVisible} onChange={(e) => share(e.target.checked)}>Everyone can see updates</Checkbox>}
                 <DatePicker value={data.date} onChange={(v) => setDate(v)} max={data.today} className="w-full sm:w-48" />
               </div>
             </div>

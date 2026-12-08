@@ -22,12 +22,11 @@ test('another employee cannot see someone elses personal storage', () => {
   assert.equal(canChange(other, mine), false);
 });
 
-test('managers can look at personal storage but not change it', () => {
-  for (const m of [admin, founder, { id: 'c1', role: 'co-founder' }]) {
-    assert.equal(canView(m, mine), true);
-    assert.equal(canAdd(m, mine), false);
-    assert.equal(canChange(m, mine), false);
-  }
+test('only the Super Admin can look at personal storage, and not change it', () => {
+  assert.equal(canView(founder, mine), true);
+  assert.equal(canAdd(founder, mine), false);
+  assert.equal(canChange(founder, mine), false);
+  for (const m of [admin, { id: 'c1', role: 'co-founder' }]) assert.equal(canView(m, mine), false);
 });
 
 test('everyone sees and adds to shared storage', () => {
@@ -37,8 +36,9 @@ test('everyone sees and adds to shared storage', () => {
   }
 });
 
-test('in shared storage only the adder or a manager may change an item', () => {
+test('in shared storage only the adder or the Super Admin may change an item', () => {
   assert.equal(canChange(employee, shared), true);
   assert.equal(canChange(other, shared), false);
-  assert.equal(canChange(admin, shared), true);
+  assert.equal(canChange(admin, shared), false);
+  assert.equal(canChange(founder, shared), true);
 });

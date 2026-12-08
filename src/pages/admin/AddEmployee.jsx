@@ -1,3 +1,4 @@
+import { roleLabel } from '../../data/roles.js';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Select from '../../components/Select.jsx';
@@ -139,7 +140,7 @@ export default function AddEmployee() {
             <label htmlFor="emp-role" className="mb-1.5 block text-sm font-semibold">Role<Req /></label>
             <Select
               id="emp-role" value={roleChoice} onChange={(v) => onRoleChange({ target: { value: v } })} placeholder="Select a role"
-              options={[...savedRoles.map((r) => ({ value: r, label: r })), { value: OTHER, label: 'Other…' }]}
+              options={[...savedRoles.map((r) => ({ value: r, label: roleLabel(r) })), { value: OTHER, label: 'Other…' }]}
               invalid={!!errors.role && roleChoice !== OTHER} aria-describedby={errors.role && roleChoice !== OTHER ? 'emp-role-err' : undefined}
             />
             {roleChoice !== OTHER && <FieldError id="emp-role-err">{errors.role}</FieldError>}

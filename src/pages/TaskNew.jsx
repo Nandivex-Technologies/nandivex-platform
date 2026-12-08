@@ -4,7 +4,7 @@ import DatePicker from '../components/DatePicker.jsx';
 import AssignmentTiming from '../components/tasks/AssignmentTiming.jsx';
 import AssigneePicker from '../components/tasks/AssigneePicker.jsx';
 import { MaterialEditor } from '../components/tasks/TaskParts.jsx';
-import { isAdminRole } from '../data/roles.js';
+import { canHaveTasks } from '../data/roles.js';
 import { assignmentFields, assignmentTime, fileType, today } from '../lib/taskRules.js';
 import { addFileItem, addLinkItem, confirmTaskSchedule, createTask, listAssignees } from '../lib/tasksApi.js';
 import { useSession } from '../lib/session.jsx';
@@ -33,7 +33,7 @@ export default function TaskNew() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => { listAssignees().then(setPeople).catch(() => setPeople([])); }, []);
-  const everyone = useMemo(() => (people || []).filter((p) => !isAdminRole(p.role)), [people]);
+  const everyone = useMemo(() => (people || []).filter((p) => canHaveTasks(p.role)), [people]);
 
   const set = (k) => (val) => setV((x) => ({ ...x, [k]: val }));
 

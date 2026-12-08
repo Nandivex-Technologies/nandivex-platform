@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, requireManager } from '../auth';
+import { requireAuth, requireSuperAdmin } from '../auth';
 import { prisma } from '../db';
 import { notifyEveryone } from '../notify';
-import { isManagerRole } from '../roles';
+import { isManagerRole, isSuperAdmin } from '../roles';
 
-/* Notices for the whole team. Managers post and remove them and see who has read each one. */
+/* Notices for the whole team. The Super Admin posts and removes them; managers see who has read each one. */
 export const announcementsRouter = Router();
 announcementsRouter.use(requireAuth);
 
-// A manager can take a notice back only for a short while; after that it stays on record.
+// The Super Admin can take a notice back only for a short while; after that it stays on record.
 const DELETE_WINDOW_MS = 2 * 60 * 60 * 1000;
 const canDelete = (createdAt: Date) => Date.now() - createdAt.getTime() < DELETE_WINDOW_MS;
 
@@ -27,7 +27,7 @@ announcementsRouter.get('/', async (req, res) => {
       return {
         id: a.id, title: a.title, body: a.body, by: a.createdByName, at: a.createdAt.toISOString(),
         read: a.createdById === me.id || read.has(me.id),
-        ...(manager ? { canDelete: canDelete(a.createdAt), readBy: others.filter((u) => read.has(u.id)).map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null })), notReadBy: others.filter((u) => !read.has(u.id)).map((u) => u.name) } : {}),
+        ...(manager ? { canDelete: isSuperAdmin(me.role) && canDelete(a.createdAt), readBy: others.filter((u) => read.has(u.id)).map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null })), notReadBy: others.filter((u) => !read.has(u.id)).map((u) => u.name) } : {}),
       };
     }),
   });
@@ -38,7 +38,7 @@ const body = z.object({
   body: z.string().trim().min(1, 'Write the announcement.').max(4000, 'Keep it under 4000 characters.'),
 });
 
-announcementsRouter.post('/', requireManager, async (req, res) => {
+announcementsRouter.post('/', requireSuperAdmin, async (req, res) => {
   const parsed = body.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const me = req.user!;
@@ -55,7 +55,7 @@ announcementsRouter.post('/read', async (req, res) => {
   res.status(204).end();
 });
 
-announcementsRouter.delete('/:id', requireManager, async (req, res) => {
+announcementsRouter.delete('/:id', requireSuperAdmin, async (req, res) => {
   const found = await prisma.announcement.findUnique({ where: { id: String(req.params.id) }, select: { id: true, createdAt: true } });
   if (!found) return res.status(404).json({ error: 'Announcement not found.' });
   if (!canDelete(found.createdAt)) return res.status(409).json({ error: 'An announcement can only be deleted within 2 hours of posting.' });

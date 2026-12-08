@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
+import { isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { cancelMeeting, listMeetings, saveMeetingNotes } from '../lib/teamApi.js';
 
@@ -84,7 +84,7 @@ export default function Meetings() {
           <h1 className="text-2xl">Meetings</h1>
           <p className="mt-1 text-sm text-muted">Schedule, joining link and notes.</p>
         </div>
-        {isManager(user) && <Link to="/meetings/new" className="btn-solid w-full justify-center sm:w-auto">New meeting</Link>}
+        {isSuperAdmin(user) && <Link to="/meetings/new" className="btn-solid w-full justify-center sm:w-auto">New meeting</Link>}
       </div>
       <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-64" role="group" aria-label="Which meetings">
         {[[false, 'Upcoming'], [true, 'Past']].map(([value, label]) => (

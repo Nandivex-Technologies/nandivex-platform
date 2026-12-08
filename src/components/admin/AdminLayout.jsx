@@ -1,10 +1,11 @@
+import { roleLabel } from '../../data/roles.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from '../Avatar.jsx';
 import GlobalSearch from '../GlobalSearch.jsx';
 import AnnouncementButton from '../AnnouncementButton.jsx';
 import NotificationBell from '../NotificationBell.jsx';
-import { homeFor, isManager, useSession } from '../../lib/session.jsx';
+import { homeFor, isManager, isSuperAdmin, useSession } from '../../lib/session.jsx';
 import './shell.css';
 
 /* The workspace keeps the sidebar, top bar, and account menu mounted as pages change. */
@@ -223,6 +224,7 @@ export default function AdminLayout({ children }) {
   const websiteActive = reportsActive || activityActive || contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
 
   const manager = isManager(user);
+  const boss = isSuperAdmin(user);
   const sections = [
     {
       label: 'Workspace',
@@ -250,7 +252,7 @@ export default function AdminLayout({ children }) {
         ],
       },
       { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <NandiIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <VasukiIcon />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
-      { label: 'System', items: [{ to: '/admin/activity', label: 'Activity log', icon: <HistoryIcon />, active: activityActive }, { to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
+      { label: 'System', items: [...(boss ? [{ to: '/admin/activity', label: 'Activity log', icon: <HistoryIcon />, active: activityActive }] : []), { to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];
   const trail = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;
@@ -311,7 +313,7 @@ export default function AdminLayout({ children }) {
                 <span className="shell-menu-who">
                   <strong>{user?.name}</strong>
                   <small>{user?.email}</small>
-                  <em>{user?.role}</em>
+                  <em>{roleLabel(user?.role)}</em>
                 </span>
               </div>
               <Link to="/profile" role="menuitem" className="shell-menu-item">
@@ -328,7 +330,7 @@ export default function AdminLayout({ children }) {
             <Avatar user={user} className="shell-avatar" />
             <span className="shell-meta">
               <strong>{user?.name}</strong>
-              <small>{user?.role}</small>
+              <small>{roleLabel(user?.role)}</small>
             </span>
             <span className={`shell-caret${menuOpen ? ' open' : ''}`}><ChevronIcon /></span>
           </button>

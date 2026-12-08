@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { requireAuth, requireManager } from '../auth';
+import { requireAuth, requireSuperAdmin } from '../auth';
 import { prisma } from '../db';
 import { notify } from '../notify';
-import { isManagerRole } from '../roles';
+import { isManagerRole, isSuperAdmin } from '../roles';
 
 /* Team meetings: when, who, the joining link, the agenda and the notes afterwards.
    Only managers schedule, change or cancel one. It is seen by the people invited and managers,
@@ -23,7 +23,7 @@ export const presentMeeting = (m: Row, me: Me) => ({
   id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), minutes: m.minutes,
   link: m.link ?? '', agenda: m.agenda ?? '', notes: m.notes ?? '', by: m.createdByName, byId: m.createdById,
   attendees: m.attendees.map((a) => ({ id: a.user.id, name: a.user.name })).sort((a, b) => a.name.localeCompare(b.name)),
-  canManage: isManagerRole(me.role),
+  canManage: isSuperAdmin(me.role),
 });
 
 const findVisible = (id: string, me: Me) => prisma.meeting.findFirst({ where: { AND: [{ id }, visibleMeetings(me)] }, include });
@@ -44,7 +44,7 @@ meetingsRouter.get('/', async (req, res) => {
 });
 
 /** Names to invite from. */
-meetingsRouter.get('/people', requireManager, async (_req, res) => {
+meetingsRouter.get('/people', requireSuperAdmin, async (_req, res) => {
   res.json({ people: await prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) });
 });
 
@@ -75,7 +75,7 @@ async function read(input: unknown, me: Me) {
   };
 }
 
-meetingsRouter.post('/', requireManager, async (req, res) => {
+meetingsRouter.post('/', requireSuperAdmin, async (req, res) => {
   const me = req.user!;
   const input = await read(req.body, me);
   if (!input.data) return res.status(400).json({ error: input.error });
@@ -85,7 +85,7 @@ meetingsRouter.post('/', requireManager, async (req, res) => {
   res.status(201).json({ id: saved.id });
 });
 
-meetingsRouter.put('/:id', requireManager, async (req, res) => {
+meetingsRouter.put('/:id', requireSuperAdmin, async (req, res) => {
   const me = req.user!;
   const found = await findVisible(String(req.params.id), me);
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
@@ -113,7 +113,7 @@ meetingsRouter.put('/:id/notes', async (req, res) => {
   res.status(204).end();
 });
 
-meetingsRouter.delete('/:id', requireManager, async (req, res) => {
+meetingsRouter.delete('/:id', requireSuperAdmin, async (req, res) => {
   const me = req.user!;
   const found = await findVisible(String(req.params.id), me);
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });

@@ -9,11 +9,12 @@ export const roleKey = (role: string) => role.trim().toLowerCase();
 /** Roles that may add, reset and remove employees. */
 export const isManagerRole = (role: string) => MANAGER_KEYS.includes(roleKey(role));
 
-/** Founder and Co-Founder. Only they may change these accounts or give these roles. */
-export const isTopRole = (role: string) => roleKey(role) === 'founder' || roleKey(role) === 'co-founder';
+/** The Founder is the Super Admin. Only they manage manager accounts, remove people and see payments,
+ *  activation codes and the activity log. */
+export const isSuperAdmin = (role: string) => roleKey(role) === 'founder';
 
-/** Admins run the platform; tasks are never given to them. */
-export const isAdminRole = (role: string) => roleKey(role) === 'admin';
+/** Tasks are never given to the Super Admin or to an Admin. */
+export const canHaveTasks = (role: string) => !isSuperAdmin(role) && roleKey(role) !== 'admin';
 
 /** Built-in roles. They are always in the role list, whether or not anyone has them yet. */
 export const SYSTEM_ROLES = ['Founder', 'Co-Founder', 'Admin'];

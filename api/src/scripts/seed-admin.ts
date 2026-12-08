@@ -1,4 +1,4 @@
-/* Creates the first admin from SEED_ADMIN_* when there are no users yet. Safe to run on every start. */
+/* Creates the first Super Admin (role Founder) from SEED_ADMIN_* when there are no users yet. Safe to run on every start. */
 import { config } from '../config';
 import { prisma } from '../db';
 import { hashPassword, passwordSchema } from '../password';
@@ -14,12 +14,12 @@ async function main() {
     return;
   }
   const password = passwordSchema.parse(SEED_ADMIN_PASSWORD);
-  await prisma.role.upsert({ where: { nameKey: 'admin' }, update: {}, create: { name: 'Admin', nameKey: 'admin' } });
+  await prisma.role.upsert({ where: { nameKey: 'founder' }, update: {}, create: { name: 'Founder', nameKey: 'founder' } });
   await prisma.user.create({
     data: {
       name: SEED_ADMIN_NAME || 'Admin',
       email: SEED_ADMIN_EMAIL.toLowerCase(),
-      role: 'Admin',
+      role: 'Founder',
       passwordHash: await hashPassword(password),
       mustChangePassword: false,
       status: 'ACTIVE',

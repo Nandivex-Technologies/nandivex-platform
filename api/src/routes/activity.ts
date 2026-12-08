@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { requireAuth, requireManager } from '../auth';
+import { requireAuth, requireSuperAdmin } from '../auth';
 import { prisma } from '../db';
 
 /* What managers and others did that is worth keeping a record of. */
 export const activityRouter = Router();
-activityRouter.use(requireAuth, requireManager);
+activityRouter.use(requireAuth, requireSuperAdmin);
 
 const LABELS: Record<string, string> = {
   reveal_pan: 'viewed the full PAN of',

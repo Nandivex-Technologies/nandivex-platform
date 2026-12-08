@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listRoles } from '../lib/employeesApi.js';
 import Select from './Select.jsx';
+import { roleLabel } from '../data/roles.js';
 
 const OTHER = '__other__';
 export const roleNameOk = (s) => /^[\p{L}\p{N} &/.+()-]{2,40}$/u.test(String(s).trim().replace(/\s+/g, ' '));
@@ -18,7 +19,7 @@ export default function RoleSelect({ id, value, onChange, invalid }) {
       <Select
         id={id} value={custom ? OTHER : value} placeholder="Select a role" invalid={invalid && !custom}
         onChange={(v) => { if (v === OTHER) { setCustom(true); onChange(''); } else { setCustom(false); onChange(v); } }}
-        options={[...options.map((r) => ({ value: r, label: r })), { value: OTHER, label: 'Other…' }]}
+        options={[...options.map((r) => ({ value: r, label: roleLabel(r) })), { value: OTHER, label: 'Other…' }]}
       />
       {custom && (
         <input

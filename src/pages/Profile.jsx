@@ -1,3 +1,4 @@
+import { roleLabel } from '../data/roles.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useBlocker } from 'react-router-dom';
@@ -331,7 +332,7 @@ export default function Profile() {
               <h2 className="truncate text-xl">{user?.name}</h2>
               <p className="mt-1 select-all font-mono text-sm text-muted [overflow-wrap:anywhere]">{employeeId}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark">{meta.role}</span>
+                <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark">{roleLabel(meta.role)}</span>
                 <span className="text-xs text-muted">Member since {memberSince}</span>
               </div>
             </div>

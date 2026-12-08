@@ -208,3 +208,17 @@
 [2026-12-08 08:09:14 UTC] [Claude] Only the reporter can edit an issue, and people who look after an area can no longer raise or move issues into it (UI and API); handlers just fix and write the fix (uncommitted).
 [2026-12-08 08:41:15 UTC] [Claude] Added Nandi 1/3/6/12 month plans on the API (server-side plan prices, validity days on code and order, plans in /price) with tests; typecheck and tests pass, not committed.
 [2026-12-08 08:58:26 UTC] [Claude] API: removed 3/6/12 month plans and renew-with-code, every Nandi purchase now creates a new activation code; typecheck and tests pass, not committed.
+[2026-12-07 21:48:46 +0530] [Claude] Squash-merged PR #108 (issue edit, fix withdraw, yellow rows) after green CI and checked the deploy.
+[2026-12-08 17:39:02 +0530] [Claude] Platform: made Founder the Super Admin (no tasks or standup; only they manage manager accounts, remove people, see payments, activation codes and activity log) on branch feature/super-admin; build, typecheck and tests passed; not committed.
+[2026-12-08 17:40:12 +0530] [Claude] Platform: made support@nandivex.com the Super Admin (new data migration and seed role Founder) and deleted the local test-founder account; not committed.
+[2026-12-08 17:41:33 +0530] [Claude] Platform: show the Founder role as "Super Admin" in the web app; build passed; not committed.
+[2026-12-08 17:42:53 +0530] [Claude] Platform: removed the standup visibility checkbox and setting; everyone now sees all updates; build and typecheck passed; not committed.
+[2026-12-08 17:43:29 +0530] [Claude] Platform: only the Super Admin can create, edit and delete meetings; build and typecheck passed; not committed.
+[2026-12-08 17:45:48 +0530] [Claude] Platform: made PAN/bank reveal, others' personal storage, login history, adding employees, task-assign permission, notification settings and issue areas Super Admin only; build, typecheck and tests passed; not committed.
+[2026-12-08 17:47:01 +0530] [Claude] Reset the local test-admin password and saved it in the git-ignored .env.test-logins file.
+[2026-12-08 17:49:57 +0530] [Claude] Platform: gave Admins and Co-Founders access to notification settings and Products (Nandi, Vasuki, Payments, purchase alerts) again; build, typecheck and tests passed; not committed.
+[2026-12-08 17:53:55 +0530] [Claude] Platform: made password reset, account edits and changing others' shared files Super Admin only; build, typecheck and tests passed; not committed.
+[2026-12-08 17:54:05 +0530] [Claude] Platform: made password reset, account edits and changing others' shared files Super Admin only; build, typecheck and tests passed; not committed.
+[2026-12-08 17:56:36 +0530] [Claude] Platform: only the Super Admin can post and delete announcements; build, typecheck and tests passed; not committed.
+[2026-12-08 17:57:44 +0530] [Claude] Platform: only the Super Admin or the person who gave a task can approve or send it back, and only they are told when proof is handed in; build, typecheck and tests passed; not committed.
+[2026-12-08 17:58:28 +0530] [Claude] Platform: only the Super Admin or the person who gave a task can edit or delete it; build, typecheck and tests passed; not committed.

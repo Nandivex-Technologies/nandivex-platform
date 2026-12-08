@@ -4,7 +4,7 @@ import IssueAreaSettings from '../components/IssueAreaSettings.jsx';
 import IssueStatus, { PriorityTag } from '../components/IssueStatus.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import Select from '../components/Select.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
+import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { listIssues } from '../lib/teamApi.js';
 
@@ -61,7 +61,7 @@ export default function Issues() {
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
         <div className="flex w-full justify-between gap-3 overflow-x-auto sm:w-auto sm:justify-start sm:gap-6" role="tablist" aria-label="Issue status">
-          {[...TABS, ...(scope === 'all' && manager ? [['areas', 'Areas']] : [])].map(([key, label]) => (
+          {[...TABS, ...(scope === 'all' && isSuperAdmin(user) ? [['areas', 'Areas']] : [])].map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
               className={`flex flex-none items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 text-[13px] font-semibold transition sm:gap-2 sm:text-sm ${tab === key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-accent'}`}>
               {label}

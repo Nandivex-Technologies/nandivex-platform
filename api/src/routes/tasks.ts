@@ -8,8 +8,8 @@ import { rawBody } from '../rawBody';
 import { prisma } from '../db';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { getLinkPreview } from '../linkPreview';
-import { notify, notifyManagers } from '../notify';
-import { isAdminRole, isManagerRole } from '../roles';
+import { notify } from '../notify';
+import { canHaveTasks, isManagerRole, isSuperAdmin } from '../roles';
 import { taskAssignmentNotification } from '../taskScheduler';
 
 /* Tasks. Founders, Co-Founders and Admins give a task to anyone. The task is explained with items (text, links,
@@ -25,8 +25,8 @@ const MAX_ITEMS = 20;
 const isManager = (u: User) => isManagerRole(u.role);
 /** Managers always may give tasks; anyone else only when a manager has allowed it. */
 const canAssign = (u: User) => isManager(u) || u.canAssignTasks;
-/** A manager manages every task; someone allowed to assign manages only the tasks they gave. */
-const canManageTask = (u: User, t: Pick<Task, 'createdById'>) => isManager(u) || (u.canAssignTasks && t.createdById === u.id);
+/** The Super Admin manages and reviews every task; anyone else allowed to assign, only the tasks they gave. */
+const canManageTask = (u: User, t: Pick<Task, 'createdById'>) => isSuperAdmin(u.role) || (canAssign(u) && t.createdById === u.id);
 
 type TaskWithPeople = Task & {
   assignee: Pick<User, 'id' | 'name' | 'role' | 'photoUpdatedAt'>;
@@ -160,7 +160,7 @@ function requireManagerHere(req: Request, res: Response): boolean {
 tasksRouter.get('/assignees', async (req, res) => {
   if (!canAssign(req.user!)) return res.status(403).json({ error: 'You are not allowed to assign tasks.' });
   const users = await prisma.user.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, email: true, role: true, photoUpdatedAt: true } });
-  res.json({ people: users.filter((u) => !isAdminRole(u.role)).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null })) });
+  res.json({ people: users.filter((u) => canHaveTasks(u.role)).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null })) });
 });
 
 tasksRouter.get('/', async (req, res) => {
@@ -188,7 +188,7 @@ tasksRouter.post('/', async (req, res) => {
   if (d.prepareSchedule && !scheduledAt) return res.status(400).json({ error: 'Pick an assignment date and time before preparing a schedule.' });
   const assignee = await prisma.user.findUnique({ where: { id: d.assigneeId }, select: { id: true, role: true } });
   if (!assignee) return res.status(400).json({ error: 'That person was not found.' });
-  if (isAdminRole(assignee.role)) return res.status(400).json({ error: 'Tasks cannot be given to an Admin.' });
+  if (!canHaveTasks(assignee.role)) return res.status(400).json({ error: 'Tasks cannot be given to the Super Admin or an Admin.' });
   const task = await prisma.task.create({
     data: {
       title: d.title,
@@ -263,7 +263,7 @@ async function itemScope(req: Request, res: Response, db: Prisma.TransactionClie
   if (!role) { res.status(400).json({ error: 'Say whether this is for the task or for the proof.' }); return null; }
   if (task.status === 'APPROVED') { res.status(409).json({ error: 'This task is already approved.' }); return null; }
   if (role === 'BRIEF') {
-    if (!canManageTask(req.user!, task)) { res.status(403).json({ error: 'Only the person who gave the task, or a manager, can change it.' }); return null; }
+    if (!canManageTask(req.user!, task)) { res.status(403).json({ error: 'Only the person who gave the task, or the Super Admin, can change it.' }); return null; }
     return { taskId: task.id, role, submissionId: null };
   }
   if (task.assigneeId !== req.user!.id) { res.status(403).json({ error: 'Only the person the task is for can change proof.' }); return null; }
@@ -598,14 +598,12 @@ tasksRouter.post('/:id/submit', mutation(async (req, res) => {
     return db.task.update({ where: { id: task.id }, data: { status: 'SUBMITTED', completedAt: null, updatedAt: nextVersion(task) }, include: PEOPLE });
   });
   if (!saved) return;
-  await notifyManagers({ type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` }, req.user!.id);
-  // Someone who was allowed to assign (not a manager) reviews the tasks they gave, so they are told too.
-  if (saved.createdById && saved.createdById !== req.user!.id) {
-    const giver = await prisma.user.findUnique({ where: { id: saved.createdById }, select: { id: true, role: true, canAssignTasks: true } });
-    if (giver?.canAssignTasks && !isManagerRole(giver.role)) {
-      await notify([giver.id], { type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` });
-    }
-  }
+  // Only those who can decide are told: the person who gave the task and the Super Admin.
+  const reviewers = await prisma.user.findMany({
+    where: { id: { not: req.user!.id }, OR: [{ role: { equals: 'Founder', mode: 'insensitive' } }, ...(saved.createdById ? [{ id: saved.createdById }] : [])] },
+    select: { id: true },
+  });
+  await notify(reviewers.map((r) => r.id), { type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` });
   res.json({ task: await fullDto(saved) });
 }));
 
@@ -620,6 +618,7 @@ tasksRouter.post('/:id/review', mutation(async (req, res) => {
   const approved = decision === 'approve';
   const saved = await withTaskLock(req, res, async (db, task) => {
     if (task.assigneeId === req.user!.id) { res.status(403).json({ error: 'Someone else has to review your own task.' }); return null; }
+    if (!canManageTask(req.user!, task)) { res.status(403).json({ error: 'Only the person who gave this task, or the Super Admin, can review it.' }); return null; }
     if (task.status !== 'SUBMITTED') { res.status(409).json({ error: 'There is no proof waiting for a decision.' }); return null; }
     if (task.updatedAt.toISOString() !== reviewVersion) { res.status(409).json({ error: 'The task changed. Check the latest proof before reviewing.' }); return null; }
     const latest = await db.taskSubmission.findFirst({ where: { taskId: task.id }, orderBy: { attempt: 'desc' } });

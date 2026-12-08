@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireManager } from '../auth';
 import { prisma } from '../db';
-import { isAdminRole } from '../roles';
+import { canHaveTasks } from '../roles';
 
 /* How the team is doing on tasks, one row per person. */
 export const reportsRouter = Router();
@@ -21,7 +21,7 @@ reportsRouter.get('/tasks', async (req, res) => {
     }),
   ]);
   const today = istDay(new Date());
-  const people = users.filter((u) => !isAdminRole(u.role)).map((u) => {
+  const people = users.filter((u) => canHaveTasks(u.role)).map((u) => {
     const row = { id: u.id, name: u.name, role: u.role, total: 0, open: 0, review: 0, approved: 0, onTime: 0, late: 0, overdue: 0, sentBack: 0 };
     for (const t of tasks) {
       if (t.assigneeId !== u.id) continue;

@@ -3,7 +3,8 @@ import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Select from '../../components/Select.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { isLeadership } from '../../data/roles.js';
+import { isLeadership, roleLabel } from '../../data/roles.js';
+import { isSuperAdmin, useSession } from '../../lib/session.jsx';
 import { listEmployees } from '../../lib/employeesApi.js';
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -11,7 +12,7 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p)
 
 function RoleBadge({ role }) {
   return (
-    <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${isLeadership(role) ? 'bg-accent text-white' : 'bg-tint text-accent-dark'}`}>{role}</span>
+    <span className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${isLeadership(role) ? 'bg-accent text-white' : 'bg-tint text-accent-dark'}`}>{roleLabel(role)}</span>
   );
 }
 
@@ -61,6 +62,7 @@ export default function Employees() {
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const toast = useToast();
+  const { user } = useSession();
 
   useEffect(() => {
     listEmployees().then(setPeople).catch((err) => { setLoadError(err.message); setPeople([]); });
@@ -101,11 +103,11 @@ export default function Employees() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or Employee ID" aria-label="Search by name or Employee ID" className="field !pl-11" />
         </div>
-        <Select aria-label="Filter by role" value={roleFilter} onChange={setRoleFilter} options={[{ value: 'all', label: 'All roles' }, ...roleOptions.map((r) => ({ value: r, label: r }))]} className="sm:w-[220px]" />
-        <Link to="/admin/employees/new" className="btn-solid sm:ml-auto">
+        <Select aria-label="Filter by role" value={roleFilter} onChange={setRoleFilter} options={[{ value: 'all', label: 'All roles' }, ...roleOptions.map((r) => ({ value: r, label: roleLabel(r) }))]} className="sm:w-[220px]" />
+        {isSuperAdmin(user) && <Link to="/admin/employees/new" className="btn-solid sm:ml-auto">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Add employee
-        </Link>
+        </Link>}
       </div>
 
       <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">

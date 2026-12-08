@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import Select from '../components/Select.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDate } from '../lib/taskRules.js';
 import { getStandups, saveStandup } from '../lib/teamApi.js';
 import { STATUSES } from './Standup.jsx';
@@ -77,9 +78,11 @@ function MyUpdate({ mine, previous }) {
 }
 
 export default function StandupWrite() {
+  const { user } = useSession();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { getStandups().then(setData).catch((e) => setError(e.message)); }, []);
+  if (isSuperAdmin(user)) return <Navigate to="/standup" replace />;
   if (error) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>;
   return data ? <MyUpdate mine={data.mine} previous={data.previous} /> : <LoadingSkeleton />;
 }

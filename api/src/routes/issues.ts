@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import type { Issue, IssueEvent, Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { requireAuth, requireManager } from '../auth';
+import { requireAuth, requireSuperAdmin } from '../auth';
 import { prisma } from '../db';
 import { canFix, handlersOf, loadHandlers, visibleIssues, type Handlers } from '../issueAccess';
 import { notify, notifyManagers } from '../notify';
@@ -76,11 +76,11 @@ async function nameProblem(name: string, exceptId?: string) {
   return same ? 'There is already an area with that name.' : '';
 }
 
-issuesRouter.get('/areas', requireManager, async (_req, res) => {
+issuesRouter.get('/areas', requireSuperAdmin, async (_req, res) => {
   res.json({ areas: await listAreas() });
 });
 
-issuesRouter.post('/areas', requireManager, async (req, res) => {
+issuesRouter.post('/areas', requireSuperAdmin, async (req, res) => {
   const parsed = areaBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const problem = await nameProblem(parsed.data.name);
@@ -89,7 +89,7 @@ issuesRouter.post('/areas', requireManager, async (req, res) => {
   res.status(201).json({ areas: await listAreas() });
 });
 
-issuesRouter.patch('/areas/:areaId', requireManager, async (req, res) => {
+issuesRouter.patch('/areas/:areaId', requireSuperAdmin, async (req, res) => {
   const parsed = areaBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const area = await prisma.issueArea.findUnique({ where: { id: String(req.params.areaId) } });
@@ -103,12 +103,12 @@ issuesRouter.patch('/areas/:areaId', requireManager, async (req, res) => {
   res.json({ areas: await listAreas() });
 });
 
-issuesRouter.delete('/areas/:areaId', requireManager, async (req, res) => {
+issuesRouter.delete('/areas/:areaId', requireSuperAdmin, async (req, res) => {
   await prisma.issueArea.deleteMany({ where: { id: String(req.params.areaId) } });
   res.json({ areas: await listAreas() });
 });
 
-issuesRouter.put('/areas/:areaId/handlers', requireManager, async (req, res) => {
+issuesRouter.put('/areas/:areaId/handlers', requireSuperAdmin, async (req, res) => {
   const parsed = z.object({ userIds: z.array(z.string()).max(100) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid request.' });
   const area = await prisma.issueArea.findUnique({ where: { id: String(req.params.areaId) } });
