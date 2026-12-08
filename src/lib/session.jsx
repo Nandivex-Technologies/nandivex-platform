@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Navigate } from 'react-router-dom';
 import { api } from './api.js';
 import { APP_ENABLED } from './flags.js';
-import { isManagerRole } from '../data/roles.js';
+import { isManagerRole, isSuperAdminRole } from '../data/roles.js';
 import PageLoading from '../components/PageLoading.jsx';
 
 const Ctx = createContext(null);
@@ -49,6 +49,7 @@ export function SessionProvider({ children }) {
 }
 
 export const isManager = (user) => !!user && isManagerRole(user.role);
+export const isSuperAdmin = (user) => !!user && isSuperAdminRole(user.role);
 
 /** May give tasks to others: managers always, anyone else when a manager allowed it. */
 export const canAssign = (user) => !!user && (isManagerRole(user.role) || !!user.canAssignTasks);
@@ -59,11 +60,12 @@ export function homeFor(user) {
 }
 
 /** Route guard. `manager` also requires an admin-level role. */
-export function RequireAuth({ children, manager = false, assigner = false }) {
+export function RequireAuth({ children, manager = false, superAdmin = false, assigner = false }) {
   const { user } = useSession();
   if (user === undefined) return <PageLoading />;
   if (!user) return <Navigate to="/" replace />;
   if (manager && !isManager(user)) return <Navigate to="/home" replace />;
+  if (superAdmin && !isSuperAdmin(user)) return <Navigate to="/home" replace />;
   if (assigner && !canAssign(user)) return <Navigate to="/home" replace />;
   return children;
 }

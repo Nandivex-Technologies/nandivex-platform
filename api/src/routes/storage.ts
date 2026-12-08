@@ -8,7 +8,7 @@ import { rawBody } from '../rawBody';
 import { prisma } from '../db';
 import { notifyManagers } from '../notify';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
-import { isManagerRole } from '../roles';
+import { isManagerRole, isSuperAdmin } from '../roles';
 import { PERSONAL_QUOTA_BYTES, SHARED_QUOTA_BYTES, canAdd, canChange, canView } from '../storageAccess';
 import type { StorageNode, StorageScope } from '../storageAccess';
 
@@ -52,7 +52,7 @@ async function resolvePlace(req: Request, res: Response, input: { folderId?: unk
   if (input.scope === 'personal') {
     const ownerId = typeof input.userId === 'string' && input.userId ? input.userId : me.id;
     if (ownerId !== me.id) {
-      if (!isManagerRole(me.role) || !(await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } }))) {
+      if (!isSuperAdmin(me.role) || !(await prisma.user.findUnique({ where: { id: ownerId }, select: { id: true } }))) {
         res.status(404).json(NOT_FOUND);
         return null;
       }
@@ -157,7 +157,7 @@ storageRouter.get('/overview', wrap(async (req, res) => {
 
 /** Managers: everyone, with how much they keep in their personal space. */
 storageRouter.get('/people', wrap(async (req, res) => {
-  if (!isManagerRole(req.user!.role)) return res.status(403).json({ error: 'You do not have access to this.' });
+  if (!isSuperAdmin(req.user!.role)) return res.status(403).json({ error: 'You do not have access to this.' });
   const [users, sums] = await Promise.all([
     prisma.user.findMany({ select: { id: true, name: true, email: true, role: true, photoUpdatedAt: true }, orderBy: { name: 'asc' } }),
     prisma.storageFile.groupBy({ by: ['ownerId'], where: { scope: 'PERSONAL' }, _sum: { size: true }, _count: true }),

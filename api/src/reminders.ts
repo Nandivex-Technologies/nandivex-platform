@@ -11,7 +11,7 @@ const claim = async (key: string) => (await prisma.reminderSent.createMany({ dat
 async function remindStandup(day: string) {
   if (!(await claim(`standup:${day}`))) return;
   const people = await prisma.user.findMany({
-    where: { status: 'ACTIVE', dailyUpdates: { none: { date: new Date(`${day}T00:00:00Z`) } } },
+    where: { status: 'ACTIVE', NOT: { role: { equals: 'Founder', mode: 'insensitive' } }, dailyUpdates: { none: { date: new Date(`${day}T00:00:00Z`) } } },
     select: { id: true },
   });
   await notify(people.map((p) => p.id), { type: 'standup_reminder', title: "Write today's standup", body: 'You have not written it yet.', link: '/standup/write' });

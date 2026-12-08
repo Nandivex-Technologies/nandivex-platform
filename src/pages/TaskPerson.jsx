@@ -3,7 +3,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { StatsTiles, TaskRows, taskStats, useNavToast } from '../components/tasks/PersonTasks.jsx';
-import { isAdminRole } from '../data/roles.js';
+import { canHaveTasks } from '../data/roles.js';
 import { listEmployees } from '../lib/employeesApi.js';
 import { statusOf } from '../lib/taskRules.js';
 import { listTasks } from '../lib/tasksApi.js';
@@ -27,7 +27,7 @@ export default function TaskPerson() {
     Promise.all([listEmployees(), listTasks()])
       .then(([people, all]) => {
         const p = people.find((x) => x.id === id);
-        if (!p || isAdminRole(p.role)) { setError('Person not found.'); return; }
+        if (!p || !canHaveTasks(p.role)) { setError('Person not found.'); return; }
         setPerson(p);
         setTasks(all.filter((t) => t.assignee.id === id));
       })

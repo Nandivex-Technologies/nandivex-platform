@@ -3,7 +3,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { ApprovalMeter, StatsTiles, TaskRows, taskStats, useNavToast } from '../components/tasks/PersonTasks.jsx';
-import { isAdminRole } from '../data/roles.js';
+import { canHaveTasks } from '../data/roles.js';
 import { listEmployees } from '../lib/employeesApi.js';
 import { canAssign, isManager, useSession } from '../lib/session.jsx';
 import { statusOf } from '../lib/taskRules.js';
@@ -51,7 +51,7 @@ function PeopleView() {
 
   useEffect(() => {
     Promise.all([listEmployees(), listTasks()])
-      .then(([p, t]) => { setPeople(p.filter((x) => !isAdminRole(x.role))); setTasks(t); })
+      .then(([p, t]) => { setPeople(p.filter((x) => canHaveTasks(x.role))); setTasks(t); })
       .catch((err) => setError(err.message));
   }, []);
 
@@ -182,11 +182,11 @@ function ManagerTasks() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'mine' ? 'mine' : 'people';
   const { user } = useSession();
-  const canHaveTasks = !isAdminRole(user?.role || '');
+  const hasOwn = canHaveTasks(user?.role || '');
   const tabs = [['mine', 'My tasks'], ['people', 'Admin: all tasks']];
   return (
     <div className="space-y-6">
-      {canHaveTasks && (
+      {hasOwn && (
         <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-72" role="group" aria-label="Which tasks">
           {tabs.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={view === key} onClick={() => setParams(key === 'mine' ? { view: 'mine' } : {}, { replace: true })}
@@ -194,7 +194,7 @@ function ManagerTasks() {
           ))}
         </div>
       )}
-      {view === 'mine' && canHaveTasks ? <MyTasks /> : <PeopleView />}
+      {view === 'mine' && hasOwn ? <MyTasks /> : <PeopleView />}
     </div>
   );
 }

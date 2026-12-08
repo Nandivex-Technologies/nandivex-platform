@@ -62,7 +62,6 @@ export const searchAll = (q) => api(`/search?q=${encodeURIComponent(q)}`).then((
 // Daily standup
 export const getStandups = (date) => api(`/standups${date ? `?date=${date}` : ''}`);
 export const saveStandup = (values) => api('/standups/today', { method: 'PUT', body: values });
-export const setStandupVisibility = (teamVisible) => api('/standups/visibility', { method: 'PUT', body: { teamVisible } });
 
 // Meetings
 export const listMeetings = (past) => api(`/meetings${past ? '?past=1' : ''}`).then((r) => r.meetings);

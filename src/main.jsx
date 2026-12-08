@@ -129,18 +129,18 @@ function App() {
                 <Route path="/standup" element={<Standup />} />
                 <Route path="/standup/write" element={<StandupWrite />} />
                 <Route path="/meetings" element={<Meetings />} />
-                <Route path="/meetings/new" element={<RequireAuth manager><MeetingEdit /></RequireAuth>} />
-                <Route path="/meetings/:id/edit" element={<RequireAuth manager><MeetingEdit /></RequireAuth>} />
+                <Route path="/meetings/new" element={<RequireAuth superAdmin><MeetingEdit /></RequireAuth>} />
+                <Route path="/meetings/:id/edit" element={<RequireAuth superAdmin><MeetingEdit /></RequireAuth>} />
                 <Route path="/announcements" element={<Announcements />} />
                 <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
-                <Route path="/admin/activity" element={<RequireAuth manager><Activity /></RequireAuth>} />
+                <Route path="/admin/activity" element={<RequireAuth superAdmin><Activity /></RequireAuth>} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><ProductCodes key="nandi" product="nandi" name="Nandi" /></RequireAuth>} />
                 <Route path="/admin/vasuki" element={<RequireAuth manager><ProductCodes key="vasuki" product="vasuki" name="Vasuki" /></RequireAuth>} />
                 <Route path="/admin/support" element={<RequireAuth manager><Support /></RequireAuth>} />
                 <Route path="/admin/contact" element={<RequireAuth manager><ContactMessages /></RequireAuth>} />
-                <Route path="/admin/employees/new" element={<RequireAuth manager><AddEmployee /></RequireAuth>} />
+                <Route path="/admin/employees/new" element={<RequireAuth superAdmin><AddEmployee /></RequireAuth>} />
                 <Route path="/admin/employees/:id" element={<RequireAuth manager><EmployeeProfile /></RequireAuth>} />
               </Route>
             )}

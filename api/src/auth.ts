@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import type { User } from '@prisma/client';
 import { config, isProd } from './config';
 import { prisma } from './db';
-import { isManagerRole } from './roles';
+import { isManagerRole, isSuperAdmin } from './roles';
 
 export const COOKIE = 'nvx_session';
 const SESSION_HOURS = 12;
@@ -92,5 +92,10 @@ export function requireManager(req: Request, res: Response, next: NextFunction) 
   if (!req.user || !isManagerRole(req.user.role)) {
     return res.status(403).json({ error: 'You do not have access to this.' });
   }
+  return next();
+}
+
+export function requireSuperAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.user || !isSuperAdmin(req.user.role)) return res.status(403).json({ error: 'Only the Super Admin can do this.' });
   return next();
 }

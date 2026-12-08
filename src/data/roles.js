@@ -6,8 +6,13 @@ const key = (role) => String(role || '').trim().toLowerCase();
 /** May add, reset and remove employees. */
 export const isManagerRole = (role) => ['founder', 'co-founder', 'admin'].includes(key(role));
 
-/** Admins run the platform; tasks are never given to them. */
-export const isAdminRole = (role) => key(role) === 'admin';
+/** The Founder is the Super Admin. */
+export const isSuperAdminRole = (role) => key(role) === 'founder';
+
+/** Tasks are never given to the Super Admin or to an Admin. */
+export const canHaveTasks = (role) => !isSuperAdminRole(role) && key(role) !== 'admin';
 
 /** Highlighted in the employee list. */
 export const isLeadership = (role) => ['founder', 'co-founder'].includes(key(role));
+/** What the screen shows for a role. The Founder is saved as "Founder" and shown as "Super Admin". */
+export const roleLabel = (role) => (isSuperAdminRole(role) ? 'Super Admin' : role);

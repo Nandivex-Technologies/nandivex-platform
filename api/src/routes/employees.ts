@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth, requireManager, toDto } from '../auth';
+import { requireAuth, requireManager, requireSuperAdmin, toDto } from '../auth';
 import { decryptField } from '../crypto';
 import { prisma } from '../db';
 import { sendLoginEmail } from '../mail';
@@ -8,15 +8,14 @@ import { notify, notifyManagers } from '../notify';
 import { deleteBlobs } from '../blobStore';
 import { generatePassword, hashPassword, passwordSchema } from '../password';
 import { profileDto } from './profile';
-import { MANAGER_ROLE_NAMES, canonicalRole, isManagerRole, isTopRole, roleKey, roleNameSchema } from '../roles';
+import { canonicalRole, isManagerRole, isSuperAdmin, roleKey, roleNameSchema } from '../roles';
 
 export const employeesRouter = Router();
 employeesRouter.use(requireAuth, requireManager);
 
-/** An Admin must not be able to take over a Founder or Co-Founder (reset their password, change their email, remove them)
- *  or hand out those roles. Only Founders and Co-Founders manage each other. */
-const topOnly = { error: 'Only a Founder or Co-Founder can do this.' };
-const mayTouch = (actor: { role: string }, ...roles: string[]) => isTopRole(actor.role) || !roles.some(isTopRole);
+/** Whether this is the only Founder left; without one nobody could manage the admins. */
+const isLastFounder = async (role: string) =>
+  isSuperAdmin(role) && (await prisma.user.count({ where: { role: { equals: 'Founder', mode: 'insensitive' } } })) <= 1;
 
 employeesRouter.get('/', async (_req, res) => {
   const users = await prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
@@ -28,7 +27,7 @@ const loginDto = (e: { id: string; success: boolean; ip: string | null; userAgen
 });
 
 // One person's sign-in history, newest first.
-employeesRouter.get('/:id/logins', async (req, res) => {
+employeesRouter.get('/:id/logins', requireSuperAdmin, async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
   const events = await prisma.loginEvent.findMany({ where: { userId: req.params.id }, orderBy: { createdAt: 'desc' }, take: limit });
   res.json({ logins: events.map(loginDto) });
@@ -41,13 +40,12 @@ const createBody = z.object({
   password: passwordSchema,
 });
 
-employeesRouter.post('/', async (req, res) => {
+employeesRouter.post('/', requireSuperAdmin, async (req, res) => {
   const parsed = createBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the details and try again.' });
   }
   const { name, email, role, password } = parsed.data;
-  if (!mayTouch(req.user!, role)) return res.status(403).json(topOnly);
 
   if (await prisma.user.findUnique({ where: { email } })) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -71,10 +69,9 @@ employeesRouter.post('/', async (req, res) => {
   return res.status(201).json({ employee: toDto(created), emailSent });
 });
 
-employeesRouter.post('/:id/reset-password', async (req, res) => {
+employeesRouter.post('/:id/reset-password', requireSuperAdmin, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
-  if (!mayTouch(req.user!, user.role)) return res.status(403).json(topOnly);
   // Resetting your own password would sign you out with a password only the email knows.
   if (user.id === req.user!.id) return res.status(400).json({ error: 'You cannot reset your own password here.' });
 
@@ -93,22 +90,15 @@ employeesRouter.post('/:id/reset-password', async (req, res) => {
     console.error('Reset email failed', err);
   }
   await notify([user.id], { type: 'password_reset', title: 'Your password was reset', body: 'An admin set a new password for you. It was sent to your email.' });
-  // Only managers reach this route. The password is returned once so the admin can pass it on if the email does not arrive.
+  // Only the Super Admin reaches this route. The password is returned once so they can pass it on if the email does not arrive.
   return res.json({ emailSent, password });
 });
 
-employeesRouter.delete('/:id', async (req, res) => {
+employeesRouter.delete('/:id', requireSuperAdmin, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
   if (user.id === req.user!.id) return res.status(400).json({ error: 'You cannot remove your own account.' });
-  if (!mayTouch(req.user!, user.role)) return res.status(403).json(topOnly);
-
-  if (isManagerRole(user.role)) {
-    const managers = await prisma.user.count({
-      where: { OR: MANAGER_ROLE_NAMES.map((r) => ({ role: { equals: r, mode: 'insensitive' as const } })) },
-    });
-    if (managers <= 1) return res.status(400).json({ error: 'At least one admin must remain.' });
-  }
+  if (await isLastFounder(user.role)) return res.status(400).json({ error: 'At least one Founder must remain.' });
   // Their personal files go with them: the database rows cascade, the stored bytes are removed here.
   const stored = await prisma.storageFile.findMany({ where: { ownerId: user.id }, select: { storageKey: true } });
   await prisma.user.delete({ where: { id: user.id } });
@@ -137,7 +127,7 @@ employeesRouter.get('/:id/photo', async (req, res) => {
 const revealBody = z.object({ field: z.enum(['pan', 'bankAccount']) });
 
 // The full PAN and account number are only sent when a manager asks for them, and each request is recorded.
-employeesRouter.post('/:id/profile/reveal', async (req, res) => {
+employeesRouter.post('/:id/profile/reveal', requireSuperAdmin, async (req, res) => {
   const parsed = revealBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Choose pan or bankAccount.' });
   const profile = await prisma.profile.findUnique({ where: { userId: req.params.id } });
@@ -156,9 +146,9 @@ employeesRouter.post('/:id/profile/reveal', async (req, res) => {
 });
 
 // --- Who may give tasks ----------------------------------------------------------------------
-// Managers always can. A manager can allow anyone else; that person then gives tasks and edits and reviews the ones they gave.
+// Managers always can. The Super Admin can allow anyone else; that person then gives tasks and edits and reviews the ones they gave.
 
-employeesRouter.put('/:id/task-assign', async (req, res) => {
+employeesRouter.put('/:id/task-assign', requireSuperAdmin, async (req, res) => {
   const parsed = z.object({ allowed: z.boolean() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Say whether this person may assign tasks.' });
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
@@ -173,7 +163,7 @@ employeesRouter.put('/:id/task-assign', async (req, res) => {
 });
 
 // --- Account details, for managers -----------------------------------------------------------
-// An admin sets a person's name, email and role. What the person fills in on their own profile (date of birth,
+// The Super Admin sets a person's name, email and role. What the person fills in on their own profile (date of birth,
 // address, PAN, bank details, picture) can only be changed by that person; managers can only read it.
 
 const accountBody = z.object({
@@ -185,8 +175,8 @@ const accountBody = z.object({
 const record = (req: { user?: { id: string } }, targetId: string, action: string) =>
   prisma.auditLog.create({ data: { actorId: req.user!.id, targetId, action } });
 
-// Name, email and role: set by an admin, not editable by the employee.
-employeesRouter.patch('/:id', async (req, res) => {
+// Name, email and role: set by the Super Admin, not editable by the employee.
+employeesRouter.patch('/:id', requireSuperAdmin, async (req, res) => {
   const parsed = accountBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the details and try again.' });
@@ -194,19 +184,12 @@ employeesRouter.patch('/:id', async (req, res) => {
   const { name, email, role } = parsed.data;
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
-  if (!mayTouch(req.user!, user.role, role)) return res.status(403).json(topOnly);
 
   if (email !== user.email) {
     const taken = await prisma.user.findUnique({ where: { email } });
     if (taken) return res.status(409).json({ error: 'An account with this email already exists.' });
   }
-  // Moving the last admin to a role without admin rights would leave nobody in charge.
-  if (isManagerRole(user.role) && !isManagerRole(role)) {
-    const managers = await prisma.user.count({
-      where: { OR: MANAGER_ROLE_NAMES.map((r) => ({ role: { equals: r, mode: 'insensitive' as const } })) },
-    });
-    if (managers <= 1) return res.status(400).json({ error: 'At least one admin must remain.' });
-  }
+  if (!isSuperAdmin(role) && (await isLastFounder(user.role))) return res.status(400).json({ error: 'At least one Founder must remain.' });
 
   const updated = await prisma.$transaction(async (tx) => {
     const saved = await tx.role.upsert({ where: { nameKey: roleKey(role) }, update: {}, create: { name: role, nameKey: roleKey(role) } });

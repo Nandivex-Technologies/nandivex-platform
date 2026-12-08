@@ -1,3 +1,4 @@
+import { canHaveTasks, roleLabel } from '../../data/roles.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Dialog from '../../components/admin/Dialog.jsx';
@@ -9,7 +10,7 @@ import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
 import { getEmployeeProfile, listLogins, removeEmployee, resetPassword, revealSecret, updateEmployee } from '../../lib/employeesApi.js';
 import { TasksCard } from '../../components/tasks/PersonTasks.jsx';
 import { listTasks } from '../../lib/tasksApi.js';
-import { useSession } from '../../lib/session.jsx';
+import { isSuperAdmin, useSession } from '../../lib/session.jsx';
 import { deviceName, fmtWhen } from '../../lib/loginUtils.js';
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -35,6 +36,7 @@ function Item({ label, value, wide = false, mono = false }) {
 
 /** A PAN or account number: masked until a manager chooses to show it. Showing it is recorded on the server. */
 function Secret({ label, saved, last4, load }) {
+  const { user } = useSession();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,9 +53,9 @@ function Secret({ label, saved, last4, load }) {
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="mt-1 flex items-center gap-3">
         <span className="break-all font-mono text-[15px] font-medium">{value || `••••••${last4}`}</span>
-        {value
+        {isSuperAdmin(user) && (value
           ? <button type="button" onClick={() => setValue('')} className="text-[13px] font-semibold text-muted hover:text-accent">Hide</button>
-          : <button type="button" onClick={show} disabled={busy} className="text-[13px] font-semibold text-accent hover:text-accent-dark disabled:opacity-60">{busy ? 'Loading…' : 'Show'}</button>}
+          : <button type="button" onClick={show} disabled={busy} className="text-[13px] font-semibold text-accent hover:text-accent-dark disabled:opacity-60">{busy ? 'Loading…' : 'Show'}</button>)}
       </dd>
       {error && <p className="mt-1 text-[13px] text-red-500">{error}</p>}
     </div>
@@ -194,6 +196,7 @@ export default function EmployeeProfile() {
 
   const closeRemove = useCallback(() => setRemoving(false), []);
   const isMe = me?.id === id;
+  const boss = isSuperAdmin(me);
 
   async function onResend() {
     setBusy(true);
@@ -237,15 +240,15 @@ export default function EmployeeProfile() {
               <h1 className="truncate text-2xl sm:text-3xl">{p.fullName}</h1>
               <p className="mt-1 select-all font-mono text-sm text-muted [overflow-wrap:anywhere]">{p.employeeId}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark">{p.role}</span>
+                <span className="rounded-full bg-tint px-3 py-1 text-xs font-semibold text-accent-dark">{roleLabel(p.role)}</span>
                 <span className="text-xs text-muted">Member since {fmtDate(p.createdAt)}</span>
               </div>
             </div>
           </section>
 
-          {tasks && <TasksCard tasks={tasks} personId={id} canAssign />}
+          {tasks && canHaveTasks(p.role) && <TasksCard tasks={tasks} personId={id} canAssign />}
 
-          <AccountCard key={`${p.fullName}|${p.email}|${p.role}`} id={id} p={p} onSaved={(u) => setP((x) => ({ ...x, fullName: u.name, email: u.email, role: u.role }))} />
+          {boss && <AccountCard key={`${p.fullName}|${p.email}|${p.role}`} id={id} p={p} onSaved={(u) => setP((x) => ({ ...x, fullName: u.name, email: u.email, role: u.role }))} />}
 
           <Card title="Personal">
             <Item label="Date of birth" value={fmtDob(p.dateOfBirth)} />
@@ -268,20 +271,22 @@ export default function EmployeeProfile() {
             <Item label="Branch" value={p.bank.branch} />
           </Card>
 
-          <LoginHistoryCard id={id} />
+          {boss && <LoginHistoryCard id={id} />}
 
-          <section className="rounded-2xl border border-line bg-surface shadow-card">
+          {boss && <section className="rounded-2xl border border-line bg-surface shadow-card">
             <h2 className="border-b border-line px-6 py-4 text-base sm:px-8">Actions</h2>
             <div className="flex flex-col gap-3 p-6 sm:flex-row sm:flex-wrap sm:items-center sm:p-8">
               <button type="button" onClick={onResend} disabled={isMe || busy} className="btn-line">
                 <KeyIcon /> New password
               </button>
-              <button type="button" onClick={() => setRemoving(true)} disabled={isMe || busy} className="btn border-red-500/40 bg-surface text-red-600 hover:border-red-600 hover:bg-red-500/5">
-                <TrashIcon /> Remove employee
-              </button>
+              {boss && (
+                <button type="button" onClick={() => setRemoving(true)} disabled={isMe || busy} className="btn border-red-500/40 bg-surface text-red-600 hover:border-red-600 hover:bg-red-500/5">
+                  <TrashIcon /> Remove employee
+                </button>
+              )}
               {isMe && <p className="text-[13px] text-muted">You cannot reset or remove your own account here.</p>}
             </div>
-          </section>
+          </section>}
         </div>
       )}
 

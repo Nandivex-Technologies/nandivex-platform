@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
+import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
 import { deleteAnnouncement, listAnnouncements, markAnnouncementsRead, postAnnouncement } from '../lib/teamApi.js';
 
@@ -49,7 +49,7 @@ export default function Announcements() {
           <h1 className="text-2xl">Announcements</h1>
           <p className="mt-1 text-sm text-muted">Notices for the whole team.</p>
         </div>
-        {manager && <button type="button" onClick={() => setDraft({ title: '', body: '' })} className="btn-solid w-full sm:w-auto">New announcement</button>}
+        {isSuperAdmin(user) && <button type="button" onClick={() => setDraft({ title: '', body: '' })} className="btn-solid w-full sm:w-auto">New announcement</button>}
       </div>
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
       {!list && !error && <LoadingSkeleton />}

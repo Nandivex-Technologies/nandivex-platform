@@ -104,6 +104,6 @@ export default function MeetingEdit() {
   }, [id]);
 
   if (!id) return <MeetingForm />;
-  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'Only an admin can change this meeting.'}</p>;
+  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'Only the Super Admin can change this meeting.'}</p>;
   return meeting ? <MeetingForm key={meeting.id} meeting={meeting} /> : <LoadingSkeleton />;
 }

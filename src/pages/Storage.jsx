@@ -1,3 +1,4 @@
+import { roleLabel } from '../data/roles.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useSearchParams } from 'react-router-dom';
@@ -5,7 +6,7 @@ import Dialog from '../components/admin/Dialog.jsx';
 import Avatar from '../components/Avatar.jsx';
 import AttachmentPreviewDialog from '../components/tasks/AttachmentPreview.jsx';
 import { useToast } from '../components/Toast.jsx';
-import { isManager, useSession } from '../lib/session.jsx';
+import { isSuperAdmin, useSession } from '../lib/session.jsx';
 import { useNearViewport } from '../lib/useNearViewport.js';
 import {
   MAX_UPLOAD_BYTES, browseStorage, createFolder, deleteFile, deleteFolder, fetchStorageFile, formatBytes,
@@ -372,7 +373,7 @@ function PersonCard({ person: p, onPick }) {
         <Avatar user={p} path={`/employees/${p.id}/photo`} defer className="grid h-12 w-12 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display font-bold text-white ring-4 ring-tint" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-base font-bold">{p.name}</span>
-          <span className="mt-0.5 inline-block max-w-full truncate rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-semibold text-accent-dark">{p.role}</span>
+          <span className="mt-0.5 inline-block max-w-full truncate rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-semibold text-accent-dark">{roleLabel(p.role)}</span>
         </span>
         <span aria-hidden="true" className="text-lg text-muted/60 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span>
       </span>
@@ -413,13 +414,13 @@ function People({ onPick }) {
 
 export default function Storage() {
   const { user } = useSession();
-  const manager = isManager(user);
+  const boss = isSuperAdmin(user);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'mine' ? 'mine' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && manager ? 'people' : 'shared';
+  const tab = params.get('tab') === 'mine' ? 'mine' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && boss ? 'people' : 'shared';
   const folder = params.get('folder') || '';
   const person = tab === 'people' ? params.get('user') || '' : '';
   const go = (next) => setParams(next, { replace: false });
-  const tabs = [['shared', 'Shared', 'Shared'], ['mine', 'My storage', 'Mine'], ['uploads', 'My uploads', 'Uploads'], ...(manager ? [['people', 'Employees', 'People']] : [])];
+  const tabs = [['shared', 'Shared', 'Shared'], ['mine', 'My storage', 'Mine'], ['uploads', 'My uploads', 'Uploads'], ...(boss ? [['people', 'Employees', 'People']] : [])];
 
   return (
     <>
