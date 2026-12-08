@@ -10,6 +10,7 @@ import { activityRouter } from './routes/activity';
 import { announcementsRouter } from './routes/announcements';
 import { authRouter } from './routes/auth';
 import { issuesRouter } from './routes/issues';
+import { suggestionsRouter } from './routes/suggestions';
 import { meetingsRouter } from './routes/meetings';
 import { standupsRouter } from './routes/standups';
 import { searchRouter } from './routes/search';
@@ -90,6 +91,7 @@ export function createApp() {
   app.use('/activity', activityRouter);
   app.use('/reports', reportsRouter);
   app.use('/issues', issuesRouter);
+  app.use('/suggestions', suggestionsRouter);
   app.use('/search', searchRouter);
   app.use('/standups', standupsRouter);
   app.use('/meetings', meetingsRouter);

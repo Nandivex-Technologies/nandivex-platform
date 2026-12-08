@@ -7,6 +7,8 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'task_submitted', audience: 'managers', label: 'Task proof handed in', hint: 'An employee submits proof for a task.' },
   { type: 'task_reply', audience: 'managers', label: 'Task comment', hint: 'Someone comments on a task you gave.' },
   { type: 'issue_new', audience: 'managers', label: 'Issue raised', hint: 'Someone raises a new issue.' },
+  { type: 'suggestion_new', audience: 'employees', label: 'Suggestion to answer', hint: 'Someone shares an idea for an area they look after.' },
+  { type: 'suggestion_accepted', audience: 'employees', label: 'Suggestion accepted', hint: 'Their idea is accepted.' },
   { type: 'shared_file_added', audience: 'managers', label: 'Shared file added', hint: 'Someone adds a file to Shared storage.' },
   { type: 'shared_file_replaced', audience: 'managers', label: 'Shared file replaced', hint: 'Someone replaces a file in Shared storage.' },
   { type: 'contact_message', audience: 'managers', label: 'Website message', hint: 'Someone writes through the contact form.' },

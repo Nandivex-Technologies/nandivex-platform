@@ -42,6 +42,10 @@ function HistoryIcon() {
     </svg>
   );
 }
+function IdeaIcon() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" /></svg>;
+}
+
 function IssueIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
@@ -189,6 +193,8 @@ const CRUMBS = [
   { match: (p) => p === '/issues/new', trail: [{ label: 'Issues', to: '/issues' }, { label: 'New issue' }] },
   { match: (p) => /^\/issues\/[^/]+/.test(p), trail: [{ label: 'Issues', to: '/issues' }, { label: 'Issue' }] },
   { match: (p) => p.startsWith('/issues'), trail: [{ label: 'Issues' }] },
+  { match: (p) => p === '/suggestions/new', trail: [{ label: 'Suggestions', to: '/suggestions' }, { label: 'New suggestion' }] },
+  { match: (p) => p.startsWith('/suggestions'), trail: [{ label: 'Suggestions' }] },
   { match: (p) => p === '/standup/write', trail: [{ label: 'Standup', to: '/standup' }, { label: 'My update' }] },
   { match: (p) => p.startsWith('/standup'), trail: [{ label: 'Standup' }] },
   { match: (p) => p === '/meetings/new', trail: [{ label: 'Meetings', to: '/meetings' }, { label: 'New meeting' }] },
@@ -236,7 +242,7 @@ export default function AdminLayout({ children }) {
         { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
       ],
     },
-    { label: 'Development', items: [{ to: '/issues', label: 'Issues', icon: <IssueIcon />, active: pathname.startsWith('/issues') }] },
+    { label: 'Development', items: [{ to: '/issues', label: 'Issues', icon: <IssueIcon />, active: pathname.startsWith('/issues') }, { to: '/suggestions', label: 'Suggestions', icon: <IdeaIcon />, active: pathname.startsWith('/suggestions') }] },
     ...(manager ? [
       {
         label: 'People',

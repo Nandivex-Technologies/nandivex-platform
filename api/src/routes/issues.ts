@@ -99,6 +99,7 @@ issuesRouter.patch('/areas/:areaId', requireSuperAdmin, async (req, res) => {
   await prisma.$transaction([
     prisma.issueArea.update({ where: { id: area.id }, data: parsed.data }),
     prisma.issue.updateMany({ where: { area: area.name }, data: { area: parsed.data.name } }),
+    prisma.suggestion.updateMany({ where: { area: area.name }, data: { area: parsed.data.name } }),
   ]);
   res.json({ areas: await listAreas() });
 });
