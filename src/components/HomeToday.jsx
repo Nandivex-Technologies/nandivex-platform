@@ -46,11 +46,25 @@ function Panel({ title, to, rows, failed, empty }) {
   );
 }
 
-/** Today at a glance: standup, tasks to do, meetings, issues in my areas and unread announcements.
-    `tasks` are the ones given to this person (null while loading). */
-export default function HomeToday({ userId, tasks }) {
+/** Written at the end of the day, so the reminder starts at 5 PM India time. The Super Admin writes none. */
+export function StandupReminder() {
   const { user } = useSession();
   const standup = useLoad(() => getStandups());
+  if (isSuperAdmin(user) || !standup.data || standup.data.mine || new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours() < 17) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
+      <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
+      <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>
+    </div>
+  );
+}
+
+/** Today at a glance: standup, tasks to do, meetings, issues in my areas and unread announcements.
+    The Super Admin gets no tasks, standup or announcements of their own, so sees the work waiting for review instead.
+    `tasks` are the ones given to this person, `allTasks` everyone's (both null while loading). */
+export default function HomeToday({ userId, tasks, allTasks }) {
+  const { user } = useSession();
+  const boss = isSuperAdmin(user);
   const meetings = useLoad(() => listMeetings(false));
   const issues = useLoad(() => listIssues());
   const news = useLoad(() => listAnnouncements());
@@ -71,26 +85,25 @@ export default function HomeToday({ userId, tasks }) {
     .sort((a, b) => a.status.localeCompare(b.status))
     .map((i) => ({ id: i.id, title: i.title, to: `/issues/${i.id}`, red: i.status === 'open', yellow: i.status === 'review', alert: i.status === 'open', hint: i.status === 'review' ? 'Waiting for approval' : `${i.area} · ${i.code}` }));
 
+  const review = allTasks && allTasks
+    .filter((t) => !t.scheduledAt && statusOf(t) === 'submitted')
+    .map((t) => ({ id: t.id, title: t.title, to: `/tasks/${t.id}`, hint: t.assignee.name }));
+
   const upcoming = meetings.data && meetings.data
-    .filter((m) => m.attendees.some((a) => a.id === userId))
+    .filter((m) => boss || m.attendees.some((a) => a.id === userId))
     .map((m) => ({ id: m.id, title: m.title, to: '/meetings', hint: fmtDateTime(m.startsAt) }));
 
   const unread = news.data && news.data.filter((a) => !a.read).map((a) => ({ id: a.id, title: a.title, to: '/announcements', hint: fmtDate(a.at) }));
 
   return (
     <>
-      {/* Written at the end of the day, so the nudge starts at 5 PM India time. */}
-      {!isSuperAdmin(user) && standup.data && !standup.data.mine && new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours() >= 17 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
-          <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
-          <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>
-        </div>
-      )}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Tasks to do" to="/tasks" rows={todo} empty="Nothing pending. Well done." />
+      <div className="grid gap-4 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+        {boss
+          ? <Panel title="Waiting for review" to="/tasks" rows={review} empty="Nothing to review." />
+          : <Panel title="Tasks to do" to="/tasks" rows={todo} empty="Nothing pending. Well done." />}
         <Panel title="Upcoming meetings" to="/meetings" rows={upcoming} failed={meetings.failed} empty="No meetings scheduled." />
-        <Panel title="My issues" to="/issues" rows={myIssues} failed={issues.failed} empty="No open issues in your areas." />
-        <Panel title="New announcements" to="/announcements" rows={unread} failed={news.failed} empty="You have read everything." />
+        {issues.data?.myAreas.length > 0 && <Panel title="My issues" to="/issues" rows={myIssues} failed={issues.failed} empty="No open issues in your areas." />}
+        {!boss && <Panel title="New announcements" to="/announcements" rows={unread} failed={news.failed} empty="You have read everything." />}
       </div>
     </>
   );

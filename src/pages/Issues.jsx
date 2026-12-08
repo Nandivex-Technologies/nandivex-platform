@@ -31,7 +31,9 @@ export default function Issues() {
   useEffect(() => { if (!managing) listIssues().then(setData).catch((e) => setError(e.message)); }, [managing]);
 
   const mine = data?.issues.filter((i) => i.handledByMe || i.reporterId === user.id || i.fixerId === user.id) ?? [];
-  const scope = !manager ? 'all' : picked ?? (mine.some((i) => i.status !== 'closed') ? 'mine' : 'all');
+  // The My issues view is only for someone who looks after an area.
+  const hasMine = manager && !!data?.myAreas.length;
+  const scope = !hasMine ? 'all' : picked ?? (mine.some((i) => i.status !== 'closed') ? 'mine' : 'all');
   // My issues filters only by the areas this person looks after; Admin lists every area.
   const areaOptions = !data ? [] : scope === 'mine' || !manager ? data.myAreas : [...new Set([...data.areas, ...data.issues.map((i) => i.area)])];
   const areaFilter = areaOptions.includes(area) ? area : '';
@@ -50,7 +52,7 @@ export default function Issues() {
         <Link to="/issues/new" className="btn-solid w-full justify-center sm:w-auto">Raise an issue</Link>
       </div>
 
-      {manager && (
+      {hasMine && (
         <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-72" role="group" aria-label="Which issues">
           {[['mine', 'My issues'], ['all', 'Admin: all issues']].map(([key, label]) => (
             <button key={key} type="button" aria-pressed={scope === key} onClick={() => { setPicked(key); if (key === 'mine' && tab === 'areas') setTab('open'); }}

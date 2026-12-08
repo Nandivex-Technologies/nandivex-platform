@@ -222,3 +222,27 @@
 [2026-12-08 17:56:36 +0530] [Claude] Platform: only the Super Admin can post and delete announcements; build, typecheck and tests passed; not committed.
 [2026-12-08 17:57:44 +0530] [Claude] Platform: only the Super Admin or the person who gave a task can approve or send it back, and only they are told when proof is handed in; build, typecheck and tests passed; not committed.
 [2026-12-08 17:58:28 +0530] [Claude] Platform: only the Super Admin or the person who gave a task can edit or delete it; build, typecheck and tests passed; not committed.
+[2026-12-08 18:01:10 +0530] [Claude] Merged platform PR #115 (Super Admin permissions) after green CI; production deploy started from main.
+[2026-12-08 18:03:46 +0530] [Claude] Platform: Super Admin home page shows tasks waiting for review and all meetings, without own tasks or announcements panels (branch feature/super-admin-home); build passed; not committed.
+[2026-12-08 18:04:39 +0530] [Claude] Platform: the My issues tab and home panel now show only to people assigned to an issue area; build passed; not committed.
+[2026-12-08 18:06:11 +0530] [Claude] Platform: issue areas can no longer be assigned to the Super Admin; build, typecheck and tests passed; not committed.
+[2026-12-08 18:06:53 +0530] [Claude] Platform: added pending standups, open issues, monthly sales and recent activity panels to the Super Admin home page; build passed; not committed.
+[2026-12-08 18:07:31 +0530] [Claude] Platform: moved the manager count cards to the top of the home page; build passed; not committed.
+[2026-12-08 18:08:25 +0530] [Claude] Platform: added task, issue, workload and sales charts to the manager home page; build passed; not committed.
+[2026-12-08 18:09:50 +0530] [Claude] Platform: removed home page panels that repeated the charts and added view-all links to each chart; build passed; not committed.
+[2026-12-08 18:10:23 +0530] [Claude] Platform: removed the open-tasks-by-person chart from the home page; build passed; not committed.
+[2026-12-08 18:10:59 +0530] [Claude] Platform: redesigned the home sales chart and added local-only test payments (ids start with test-pay-); build passed; not committed.
+[2026-12-08 18:11:19 +0530] [Claude] Platform: removed the recent activity panel from the home page; build passed; not committed.
+[2026-12-08 18:11:44 +0530] [Claude] Platform: home page grids now stretch the last card so no empty cells remain; build passed; not committed.
+[2026-12-08 18:13:16 +0530] [Claude] Platform: added trend, on-time gauge, standup meter, issues-by-area and product sales visuals; removed the issue donut, pending list and manager storage block from home; build passed; not committed.
+[2026-12-08 18:14:13 +0530] [Claude] Platform: restyled the home standup card with a ring, counts and avatar stack; build passed; not committed.
+[2026-12-08 18:14:53 +0530] [Claude] Platform: modernised the shared tooltip and used it on the home charts; build passed; not committed.
+[2026-12-08 18:15:55 +0530] [Claude] Platform: replaced the 14-day task line chart with weekly given/approved bars; build passed; not committed.
+[2026-12-08 18:16:44 +0530] [Claude] Platform: redesigned the issues-by-area card with totals, a share strip and a top-four list; build passed; not committed.
+[2026-12-08 18:18:28 +0530] [Claude] Platform: added a My work / Admin switch on the home page and moved the standup reminder to the top; build passed; not committed.
+[2026-12-08 18:19:03 +0530] [Claude] Platform: the Admin home view no longer shows the personal standup reminder; build passed; not committed.
+[2026-12-08 18:19:47 +0530] [Claude] Platform: moved the standup reminder below the My work / Admin switch; build passed; not committed.
+[2026-12-08 18:20:50 +0530] [Claude] Platform: added portal-wide entrance animations, control transitions, dialog and chart motion (off for reduced motion) and shortened the page skeleton to 150 ms; build passed; not committed.
+[2026-12-08 18:21:44 +0530] [Claude] Platform: sidebar tooltips now show only when the sidebar is collapsed; build passed; not committed.
+[2026-12-08 18:22:27 +0530] [Claude] Platform: added a slim rounded scrollbar across the app; build passed; not committed.
+[2026-12-08 18:23:45 +0530] [Claude] Platform: redesigned the notifications page in full width with an All/New filter and coloured icons; build passed; not committed.

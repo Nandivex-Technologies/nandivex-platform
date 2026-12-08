@@ -296,7 +296,7 @@ export default function AdminLayout({ children }) {
             <div key={section.label} className="contents">
               <div className={`shell-label${i > 0 ? ' shell-label-gap' : ''}`}>{section.label}</div>
               {section.items.map((item) => (
-                <Link key={item.to} to={item.to} className={`shell-item${item.active ? ' active' : ''}`} aria-current={item.active ? 'page' : undefined} title={item.label}>
+                <Link key={item.to} to={item.to} className={`shell-item${item.active ? ' active' : ''}`} aria-current={item.active ? 'page' : undefined} title={collapsed ? item.label : undefined}>
                   <span className="shell-ico">{item.icon}</span>
                   <span>{item.label}</span>
                 </Link>
@@ -326,7 +326,7 @@ export default function AdminLayout({ children }) {
               </button>
             </div>
           )}
-          <button type="button" className="shell-chip" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} title={user?.name}>
+          <button type="button" className="shell-chip" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} title={collapsed ? user?.name : undefined}>
             <Avatar user={user} className="shell-avatar" />
             <span className="shell-meta">
               <strong>{user?.name}</strong>

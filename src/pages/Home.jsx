@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
-import HomeToday from '../components/HomeToday.jsx';
+import HomeCharts from '../components/HomeCharts.jsx';
+import HomeToday, { StandupReminder } from '../components/HomeToday.jsx';
 import { StatsTiles, taskStats } from '../components/tasks/PersonTasks.jsx';
-import { browseStorage, formatBytes, getStorageOverview } from '../lib/storageApi.js';
+import { browseStorage, formatBytes } from '../lib/storageApi.js';
 import { listEmployees } from '../lib/employeesApi.js';
-import { isManager, useSession } from '../lib/session.jsx';
+import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { getContactMessages } from '../lib/contactApi.js';
 import { statusOf } from '../lib/taskRules.js';
 import { listTasks } from '../lib/tasksApi.js';
@@ -34,31 +35,6 @@ function Stat({ label, value, to, tone = 'stable', className = '' }) {
   );
   const cls = `block rounded-2xl border p-4 shadow-card sm:p-5 ${t.card} ${className}`;
   return to ? <Link to={to} className={`${cls} transition hover:shadow-lift`}>{body}</Link> : <div className={cls}>{body}</div>;
-}
-
-/** Managers: how full the organization's Shared space is, and how full their own personal space is. */
-function StorageUsage({ userId }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => { getStorageOverview().then(setData).catch((err) => setError(err.message)); }, []);
-  const mine = data ? data.people.find((p) => p.id === userId) : null;
-  // Everyone's personal space together (admins included), out of everyone's personal limit added up.
-  const everyone = data ? data.people.reduce((n, p) => n + p.bytes, 0) : 0;
-  return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line px-6 py-4 sm:px-8">
-        <h2 className="text-base">Storage</h2>
-        <Link to="/storage" className="whitespace-nowrap rounded-full border border-line px-4 py-2 text-[13px] font-semibold text-ink transition hover:border-accent hover:text-accent">Open storage</Link>
-      </div>
-      {error ? <p role="alert" className="p-6 text-[13px] text-red-600">{error}</p> : !data ? <LoadingSkeleton variant="cards" count={3} className="p-6 sm:p-8" /> : (
-        <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2 sm:p-8 lg:grid-cols-3">
-          <UsageBar label="Organization shared" used={data.shared.bytes} total={data.shared.quota} />
-          <UsageBar label="My personal space" used={mine?.bytes ?? 0} total={data.quota} />
-          <UsageBar label="All employees' personal space" used={everyone} total={data.people.length * data.quota} />
-        </div>
-      )}
-    </section>
-  );
 }
 
 /** Everyone: how full the organization's Shared space is, and how full your own personal space is. */
@@ -108,6 +84,10 @@ function UsageBar({ label, used, total }) {
 export default function Home() {
   const { user } = useSession();
   const manager = isManager(user);
+  // Admins and Co-Founders switch between their own work and the company view. The Super Admin only has the latter.
+  const boss = isSuperAdmin(user);
+  const [params, setParams] = useSearchParams();
+  const company = boss || (manager && params.get('view') === 'admin');
   const [people, setPeople] = useState(null);
   const [myTasks, setMyTasks] = useState(null);
   const [allTasks, setAllTasks] = useState(null);
@@ -127,7 +107,7 @@ export default function Home() {
   const away = people ? people.filter((p) => p.status === 'active' && (!p.lastActiveAt || Date.now() - new Date(p.lastActiveAt).getTime() > 12 * 3600 * 1000)).length : '–';
   const taskCount = (statuses) => (allTasks ? allTasks.filter((t) => !t.scheduledAt && statuses.includes(statusOf(t))).length : '–');
 
-  // Tasks given to this person (a manager sees the card only once they have one).
+  // Tasks given to this person.
   useEffect(() => {
     if (!user) return;
     listTasks().then((all) => setMyTasks(all.filter((t) => t.assignee.id === user.id && !t.scheduledAt))).catch(() => setMyTasks([]));
@@ -147,33 +127,43 @@ export default function Home() {
           </div>
         </section>
 
-        {user && <HomeToday userId={user.id} tasks={myTasks} />}
+        {manager && !boss && (
+          <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-72" role="group" aria-label="Which view">
+            {[['mine', 'My work'], ['admin', 'Admin']].map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={company === (key === 'admin')} onClick={() => setParams(key === 'admin' ? { view: 'admin' } : {}, { replace: true })}
+                className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${company === (key === 'admin') ? 'bg-accent text-white' : 'text-muted hover:text-accent'}`}>{label}</button>
+            ))}
+          </div>
+        )}
 
-        {myTasks && (!manager || myTasks.length > 0) && (
+        {user && !company && <StandupReminder />}
+
+        {company && (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+            <Stat label="People" value={people ? people.length : '–'} to="/admin" tone="stable" />
+            <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks" tone={overdue ? 'danger' : 'stable'} />
+            <Stat label="In review" value={taskCount(['submitted'])} to="/tasks" tone={inReview ? 'warn' : 'ok'} />
+            <Stat label="New messages" value={unhandled ?? '–'} to="/admin/contact" tone={unhandled ? 'danger' : 'ok'} />
+            <Stat label="Inactive 12h+" value={away} to="/admin" tone={away ? 'warn' : 'ok'} className="col-span-2 lg:col-span-1" />
+          </div>
+        )}
+
+        {company && <HomeCharts tasks={allTasks} />}
+
+        {user && (boss || !company) && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} />}
+
+        {!manager && myTasks && (
           <section className="rounded-2xl border border-line bg-surface shadow-card">
             <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4 sm:px-8">
               <h2 className="text-base">My tasks</h2>
-              <Link to={manager ? '/tasks?view=mine' : '/tasks'} className="btn-line !py-2 text-[13px]">Open my tasks</Link>
+              <Link to="/tasks" className="btn-line !py-2 text-[13px]">Open my tasks</Link>
             </div>
             <div className="p-6 sm:p-8"><StatsTiles stats={taskStats(myTasks)} /></div>
           </section>
         )}
 
-        {user && !manager && <MyStorage />}
+        {user && !company && <MyStorage />}
 
-        {manager && (
-          <>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-              <Stat label="People" value={people ? people.length : '–'} to="/admin" tone="stable" />
-              <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks" tone={overdue ? 'danger' : 'stable'} />
-              <Stat label="In review" value={taskCount(['submitted'])} to="/tasks" tone={inReview ? 'warn' : 'ok'} />
-              <Stat label="New messages" value={unhandled ?? '–'} to="/admin/contact" tone={unhandled ? 'danger' : 'ok'} />
-              <Stat label="Inactive 12h+" value={away} to="/admin" tone={away ? 'warn' : 'ok'} className="col-span-2 lg:col-span-1" />
-            </div>
-
-            <StorageUsage userId={user?.id} />
-          </>
-        )}
       </div>
     </>
   );
