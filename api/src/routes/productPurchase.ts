@@ -9,14 +9,15 @@ import { sendProductCodeEmail } from '../mail';
 import { latestApkUrl } from '../apkDownload';
 import { notifyManagers } from '../notify';
 import { purchaseBlock, trialBlock } from '../planRules';
+import { planOf, plansOf } from '../plans';
 import { livePrice } from '../pricing';
 import { productDb } from '../productFirebase';
 import { createCode, markRenewed, normaliseCode, showCode } from '../productLicence';
 import { productOf, type Product } from '../products';
 import { emailKey, phoneKey } from '../trialKeys';
 
-/* Buying an app on nandivex.com. One payment buys one paid period (validDays, set by managers along with the price and
-   any offer). The website posts the buyer's details here, then opens Razorpay checkout for an order of the price that
+/* Buying an app on nandivex.com. One payment buys one paid period: 1 month (validDays, set by managers with the price and any
+   offer) or, for Nandi, 3, 6 or 12 months at fixed prices (plans.ts). It never renews by itself. The website posts the buyer's details here, then opens Razorpay checkout for an order of the price that
    holds right now. When the payment is confirmed (by the signed reply the checkout gives the browser, or by Razorpay's
    own webhook, whichever comes first) a new buyer gets an activation code by email, and a buyer who typed their existing
    code gets that code's paid-until date moved forward. Nothing the browser says is trusted without Razorpay's signature. */
@@ -82,6 +83,8 @@ const checkoutBody = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(120),
   phone: z.string().trim().max(30).optional().default(''),
   renewCode: z.string().trim().max(30).optional().default(''),
+  /** How many months to pay for: 1 unless the buyer picked a longer plan. */
+  months: z.coerce.number().int().optional().default(1),
   website: z.string().optional(), // honeypot
 });
 
@@ -133,6 +136,7 @@ export function publicProductRouter(product: Product) {
       mrpPaise: price.mrpPaise,
       offerEndsAt: price.offerEndsAt?.toISOString() ?? null,
       validDays: s.validDays,
+      plans: plansOf(product, s),
       open: paymentsConfigured() && Boolean(product.updatesUrl),
     });
   });
@@ -140,7 +144,7 @@ export function publicProductRouter(product: Product) {
   router.post('/checkout', limiter, express.json({ limit: '10kb' }), async (req, res) => {
     const parsed = checkoutBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
-    const { name, email, phone, renewCode, website } = parsed.data;
+    const { name, email, phone, renewCode, months, website } = parsed.data;
     if (website) return res.status(400).json({ error: 'Could not start the payment.' });
     const firestore = productDb(product);
     if (!paymentsConfigured() || !product.updatesUrl || !firestore) return res.status(503).json({ error: notOpen });
@@ -164,7 +168,9 @@ export function publicProductRouter(product: Product) {
     }
 
     const s = await productSettings(product);
-    const { pricePaise } = livePrice(s);
+    const plan = planOf(product, s, months); // the price is decided here, never by the browser
+    if (!plan) return res.status(400).json({ error: 'Pick a plan from the list.' });
+    const { pricePaise, validDays } = plan;
     const r = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
@@ -176,7 +182,7 @@ export function publicProductRouter(product: Product) {
         amount: pricePaise,
         currency: 'INR',
         receipt: `${product.key}_${Date.now().toString(36)}`,
-        notes: { product: product.key, email, ...(renew ? { renew: 'yes' } : {}) },
+        notes: { product: product.key, email, months: String(plan.months), ...(renew ? { renew: 'yes' } : {}) },
       }),
     });
     if (!r.ok) {
@@ -185,7 +191,7 @@ export function publicProductRouter(product: Product) {
     }
     const order = (await r.json()) as { id: string };
     await prisma.nandiOrder.create({
-      data: { product: product.key, name, email, phone: phone || null, razorpayOrderId: order.id, amountPaise: pricePaise, validDays: s.validDays, renewCode: renew },
+      data: { product: product.key, name, email, phone: phone || null, razorpayOrderId: order.id, amountPaise: pricePaise, validDays, renewCode: renew },
     });
     res.status(201).json({ orderId: order.id, amountPaise: pricePaise, keyId: config.RAZORPAY_KEY_ID });
   });
