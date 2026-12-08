@@ -1,3 +1,4 @@
+import { useSession } from '../lib/session.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import Checkbox from './Checkbox.jsx';
 import Dialog from './admin/Dialog.jsx';
@@ -14,6 +15,8 @@ export default function IssueAreaSettings() {
   const [removing, setRemoving] = useState(null);
   const [assigning, setAssigning] = useState(null); // { id, name, userIds }
   const [people, setPeople] = useState([]);
+  // Only the Super Admin opens this, and issues are never assigned to them.
+  const { user } = useSession();
   const closeAssign = useCallback(() => setAssigning(null), []);
   const [busy, setBusy] = useState(false);
   const closeEdit = useCallback(() => setEditing(null), []);
@@ -78,7 +81,7 @@ export default function IssueAreaSettings() {
         <Dialog title={`Who handles ${assigning.name}?`} description="Only the people you tick get and fix its issues." onClose={closeAssign}>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => setAreaHandlers(assigning.id, assigning.userIds), 'Saved'); }}>
             <div className="max-h-72 space-y-3 overflow-y-auto rounded-xl border border-line p-4">
-              {people.map((p) => (
+              {people.filter((p) => p.id !== user.id).map((p) => (
                 <div key={p.id}><Checkbox checked={assigning.userIds.includes(p.id)} onChange={(e) => setAssigning({ ...assigning, userIds: e.target.checked ? [...assigning.userIds, p.id] : assigning.userIds.filter((id) => id !== p.id) })}>{p.name}</Checkbox></div>
               ))}
             </div>

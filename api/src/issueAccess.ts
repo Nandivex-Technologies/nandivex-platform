@@ -8,8 +8,11 @@ type Me = { id: string; role: string };
 export type Handler = { id: string; name: string };
 export type Handlers = Map<string, Handler[]>;
 
+/** Issues are never assigned to the Super Admin, even if an older setting names them. */
+export const notSuperAdmin = { NOT: { role: { equals: 'Founder', mode: 'insensitive' as const } } };
+
 export async function loadHandlers(): Promise<Handlers> {
-  const areas = await prisma.issueArea.findMany({ select: { name: true, handlers: { select: { id: true, name: true }, orderBy: { name: 'asc' } } } });
+  const areas = await prisma.issueArea.findMany({ select: { name: true, handlers: { where: notSuperAdmin, select: { id: true, name: true }, orderBy: { name: 'asc' } } } });
   return new Map(areas.map((a) => [a.name, a.handlers]));
 }
 

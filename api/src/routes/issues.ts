@@ -3,7 +3,7 @@ import type { Issue, IssueEvent, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { requireAuth, requireSuperAdmin } from '../auth';
 import { prisma } from '../db';
-import { canFix, handlersOf, loadHandlers, visibleIssues, type Handlers } from '../issueAccess';
+import { canFix, handlersOf, loadHandlers, notSuperAdmin, visibleIssues, type Handlers } from '../issueAccess';
 import { notify, notifyManagers } from '../notify';
 import { rawBody } from '../rawBody';
 import { uploadType } from '../fileTypes';
@@ -15,7 +15,7 @@ issuesRouter.use(requireAuth);
 
 // Always offered, so there is somewhere to put anything.
 const OTHER = 'Other';
-const listAreas = () => prisma.issueArea.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, handlers: { select: { id: true, name: true }, orderBy: { name: 'asc' } } } });
+const listAreas = () => prisma.issueArea.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, name: true, handlers: { where: notSuperAdmin, select: { id: true, name: true }, orderBy: { name: 'asc' } } } });
 
 export const issueCode = (number: number) => `ISS-${String(number).padStart(4, '0')}`;
 
@@ -113,7 +113,7 @@ issuesRouter.put('/areas/:areaId/handlers', requireSuperAdmin, async (req, res) 
   if (!parsed.success) return res.status(400).json({ error: 'Invalid request.' });
   const area = await prisma.issueArea.findUnique({ where: { id: String(req.params.areaId) } });
   if (!area) return res.status(404).json({ error: 'Area not found.' });
-  const users = await prisma.user.findMany({ where: { id: { in: parsed.data.userIds } }, select: { id: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: parsed.data.userIds }, ...notSuperAdmin }, select: { id: true } });
   await prisma.issueArea.update({ where: { id: area.id }, data: { handlers: { set: users } } });
   res.json({ areas: await listAreas() });
 });
