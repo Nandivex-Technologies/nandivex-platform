@@ -49,14 +49,14 @@ function UpdateBody({ update, short }) {
   );
 }
 
-/* Every card is the same size; "View more" opens the whole update. */
-function UpdateCard({ update }) {
+/* Cards in a grid are the same size and "View more" opens the whole update. `full` is for a card on its own: everything shows. */
+function UpdateCard({ update, full = false }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const hidden = Math.max(0, update.items.length - SHOWN);
-  const long = hidden > 0 || [update.plan, update.blockers, ...update.items.map((i) => i.title)].some((t) => t.length > 34 || t.includes('\n'));
+  const long = !full && (hidden > 0 || [update.plan, update.blockers, ...update.items.map((i) => i.title)].some((t) => t.length > 34 || t.includes('\n')));
   return (
-    <article className="flex h-[23rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+    <article className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card ${full ? '' : 'h-[23rem]'}`}>
       <header className="flex flex-none items-center gap-3 border-b border-line px-5 py-3.5">
         <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-base font-bold text-accent-dark">{update.name.trim()[0]?.toUpperCase()}</span>
         <div className="min-w-0">
@@ -65,7 +65,7 @@ function UpdateCard({ update }) {
         </div>
       </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-hidden px-5 py-4">
-        <UpdateBody update={update} short />
+        <UpdateBody update={update} short={!full} />
       </div>
       {long && (
         <button type="button" onClick={() => setOpen(true)} className="flex-none px-5 pb-3.5 pt-1 text-left text-[13px] font-semibold text-accent hover:text-accent-dark">
@@ -148,7 +148,7 @@ export default function Standup() {
           </section>
           {updates.length === 0
             ? <p className={`${card} text-center text-sm text-muted`}>No updates for this day.</p>
-            : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{updates.map((u) => <UpdateCard key={u.id} update={u} />)}</div>}
+            : <div className={`grid gap-4 ${own ? '' : 'md:grid-cols-2 xl:grid-cols-3'}`}>{updates.map((u) => <UpdateCard key={u.id} update={u} full={own} />)}</div>}
         </>
       )}
     </div>
