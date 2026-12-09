@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import Modal from '../components/Modal.jsx';
@@ -129,16 +130,23 @@ export default function Standup() {
             </div>
             {team && (
               <div className="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
-                <p className="flex-none text-[13px] font-semibold">
-                  <span className="text-emerald-700">{data.updates.length} submitted</span>
-                  {data.missing.length > 0 && <span className={past ? 'text-red-600' : 'text-amber-700'}> · {data.missing.length} {past ? 'missed' : 'pending'}</span>}
-                </p>
+                <div className="flex flex-none items-center gap-2">
+                  <span className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-1.5">
+                    <span className="font-display text-xl font-extrabold leading-none tabular-nums text-emerald-600">{data.updates.length}</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Submitted</span>
+                  </span>
+                  {data.missing.length > 0 && (
+                    <span className={`flex items-center gap-2 rounded-xl px-3 py-1.5 ${past ? 'bg-red-500/10' : 'bg-amber-500/10'}`}>
+                      <span className={`font-display text-xl font-extrabold leading-none tabular-nums ${past ? 'text-red-600' : 'text-amber-600'}`}>{data.missing.length}</span>
+                      <span className={`text-[11px] font-semibold uppercase tracking-wide ${past ? 'text-red-700' : 'text-amber-700'}`}>{past ? 'Missed' : 'Pending'}</span>
+                    </span>
+                  )}
+                </div>
                 {data.missing.length > 0 && (
                   <ul className="flex min-w-0 flex-wrap gap-2" aria-label={past ? 'Missed' : 'Not submitted'}>
-                    {data.missing.map((name, i) => (
-                      <li key={`${name}-${i}`} className={`flex min-w-0 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 ${past ? 'border-red-500/30 bg-red-500/5' : 'border-amber-500/30 bg-amber-500/5'}`}>
-                        <span aria-hidden="true" className={`grid h-5 w-5 flex-none place-items-center rounded-full text-[10px] font-bold ${past ? 'bg-red-500/15 text-red-600' : 'bg-amber-500/20 text-amber-700'}`}>{name.trim()[0]?.toUpperCase()}</span>
-                        <span className="truncate text-[12px] font-medium">{name}</span>
+                    {(data.missingPeople ?? data.missing.map((name) => ({ name }))).map((p, i) => (
+                      <li key={`${p.id ?? p.name}-${i}`} title={p.name} className={`rounded-full p-0.5 ring-2 ${past ? 'ring-red-500/40' : 'ring-amber-500/40'}`}>
+                        <Avatar user={p} path={`/employees/${p.id}/photo`} defer className={`grid h-9 w-9 place-items-center overflow-hidden rounded-full text-sm font-bold ${past ? 'bg-red-500/15 text-red-600' : 'bg-amber-500/20 text-amber-700'}`} />
                       </li>
                     ))}
                   </ul>

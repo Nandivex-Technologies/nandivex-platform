@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -109,7 +110,13 @@ export default function Meetings() {
             </div>
           </div>
           {m.agenda && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.agenda}</p>}
-          <p className="text-[13px] text-muted">{m.attendees.map((a) => a.name).join(', ')}</p>
+          <ul className="flex flex-wrap items-center" aria-label="Attendees">
+            {m.attendees.map((a) => (
+              <li key={a.id} title={a.name} className="-ml-2 rounded-full ring-2 ring-surface first:ml-0">
+                <Avatar user={a} path={`/employees/${a.id}/photo`} defer className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-accent text-xs font-bold text-white" />
+              </li>
+            ))}
+          </ul>
           <Notes meeting={m} onSaved={load} />
         </article>
       ))}

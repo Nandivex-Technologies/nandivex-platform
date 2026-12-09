@@ -125,14 +125,24 @@ export default function Notifications() {
               <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">
                 {s.label}<span className="rounded-full bg-tint px-2 py-0.5 text-[11px] text-accent-dark">{s.rows.length}</span>
               </h2>
-              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+              <ul className="space-y-2">
                 {s.rows.map((n) => (
                   <li key={n.id}>
-                    <button type="button" onClick={() => open(n)} className={`group relative flex w-full items-center gap-4 px-4 py-3.5 text-left transition hover:bg-soft sm:px-5 ${fresh.has(n.id) ? 'bg-tint/40' : ''} ${n.link ? '' : 'cursor-default'}`}>
-                      {fresh.has(n.id) && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-accent" />}
-                      <span className={`grid h-10 w-10 flex-none place-items-center rounded-xl ${toneOf(n.type)}`}><NotifIcon type={n.type} size={19} /></span>
+                    <button type="button" onClick={() => open(n)} className={`group relative flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left shadow-card transition hover:bg-soft sm:px-5 ${fresh.has(n.id) ? 'border-accent/60 bg-gradient-to-r from-accent/15 via-tint/60 to-surface shadow-[0_6px_22px_-8px] shadow-accent/50' : 'border-line bg-surface'} ${n.link ? '' : 'cursor-default'}`}>
+                      <span className={`relative grid h-10 w-10 flex-none place-items-center rounded-xl ${toneOf(n.type)}`}>
+                        <NotifIcon type={n.type} size={19} />
+                        {fresh.has(n.id) && (
+                          <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-3 w-3">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
+                            <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-surface bg-accent" />
+                          </span>
+                        )}
+                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block break-words text-[15px] leading-snug ${fresh.has(n.id) ? 'font-bold' : 'font-semibold'}`}>{n.title}</span>
+                        <span className={`block break-words text-[15px] leading-snug ${fresh.has(n.id) ? 'font-bold' : 'font-semibold'}`}>
+                          {n.title}
+                          {fresh.has(n.id) && <span className="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-white">New</span>}
+                        </span>
                         {n.body && <span className="mt-0.5 block break-words text-[13px] text-muted">{n.body}</span>}
                       </span>
                       <span className="flex-none whitespace-nowrap text-[12px] text-muted">{ago(n.createdAt)}</span>

@@ -15,6 +15,8 @@ export interface Product {
   /** What the settings row starts with, before a manager changes it. */
   defaults: { pricePaise: number; offerPricePaise?: number; offerEndsAt?: Date };
   firebaseProject: string;
+  /** How long the free trial lasts, counted from when its code is made. */
+  trialDays: number;
   serviceAccountVar: 'NANDI_FIREBASE_SERVICE_ACCOUNT' | 'VASUKI_FIREBASE_SERVICE_ACCOUNT';
   /** The download page sent in the code email. */
   downloadPage: string;
@@ -29,6 +31,7 @@ export const nandi: Product = {
   settingsId: 1,
   defaults: { pricePaise: 19900 },
   firebaseProject: 'nandi-assistant',
+  trialDays: 7,
   serviceAccountVar: 'NANDI_FIREBASE_SERVICE_ACCOUNT',
   downloadPage: config.NANDI_DOWNLOAD_URL,
   updatesUrl: 'https://updates.nandivex.com',
@@ -41,6 +44,7 @@ export const vasuki: Product = {
   settingsId: 2,
   defaults: { pricePaise: 39900, offerPricePaise: 19900, offerEndsAt: new Date('2026-12-31T23:59:59+05:30') },
   firebaseProject: 'vasuki-nandivex',
+  trialDays: 1,
   serviceAccountVar: 'VASUKI_FIREBASE_SERVICE_ACCOUNT',
   downloadPage: config.VASUKI_DOWNLOAD_URL,
   updatesUrl: config.VASUKI_UPDATES_URL,

@@ -293,3 +293,6 @@
 [2026-12-09 12:31:14 IST] [Claude] Tasks: an employee allowed to assign tasks can now see every given task (who gave it to whom) but edit, review and comment only on their own; API list/open rules, Tasks tab and row text updated; typecheck and build pass, not tested in browser, not committed.
 [2026-12-09 12:32:32 IST] [Claude] Tasks: proof can no longer be added or handed in once a task is overdue (API refuses it, task page shows an overdue message instead of the proof form); typecheck and build pass, not tested in browser, not committed.
 [2026-12-09 12:33:04 IST] [Claude] Task page: the Progress card turns red when the task is overdue; build passes, not committed.
+[2026-12-09 12:40:34 IST] [Claude] Merged PR 121 (issue and task page redesign, proof form, assigner view, overdue proof rule) after CI passed.
+[2026-12-09 12:43:10 IST] [Claude] Merged PR 120 (multiple file selection in tasks) after resolving conflicts with PR 121 and CI passed.
+[2026-12-09 18:42:00 IST] [Claude] Nandi free trial is now 7 days (per-product trialDays, Vasuki stays 1); standup pending and meeting attendees show profile photos; notifications as separate cards with NEW badge; dedication ring and standup counts restyled.
