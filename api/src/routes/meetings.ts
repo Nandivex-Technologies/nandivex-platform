@@ -13,7 +13,7 @@ export const meetingsRouter = Router();
 meetingsRouter.use(requireAuth);
 
 type Me = { id: string; name: string; role: string };
-const include = { attendees: { include: { user: { select: { id: true, name: true } } } } };
+const include = { attendees: { include: { user: { select: { id: true, name: true, photoUpdatedAt: true } } } } };
 type Row = Prisma.MeetingGetPayload<{ include: typeof include }>;
 
 export const visibleMeetings = (me: Me): Prisma.MeetingWhereInput =>
@@ -22,7 +22,7 @@ export const visibleMeetings = (me: Me): Prisma.MeetingWhereInput =>
 export const presentMeeting = (m: Row, me: Me) => ({
   id: m.id, title: m.title, startsAt: m.startsAt.toISOString(), minutes: m.minutes,
   link: m.link ?? '', agenda: m.agenda ?? '', notes: m.notes ?? '', by: m.createdByName, byId: m.createdById,
-  attendees: m.attendees.map((a) => ({ id: a.user.id, name: a.user.name })).sort((a, b) => a.name.localeCompare(b.name)),
+  attendees: m.attendees.map((a) => ({ id: a.user.id, name: a.user.name, photoVersion: a.user.photoUpdatedAt?.getTime() ?? null })).sort((a, b) => a.name.localeCompare(b.name)),
   canManage: isSuperAdmin(me.role),
 });
 

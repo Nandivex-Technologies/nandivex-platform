@@ -67,14 +67,14 @@ export function StatsTiles({ stats }) {
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-stretch">
       <div className="flex flex-none items-center justify-center gap-5 rounded-2xl bg-gradient-to-br from-accent/10 to-transparent px-6 py-4">
-        <div className={`relative h-28 w-28 flex-none ${text}`} role="img" aria-label={rate === null ? 'Dedication not known yet' : `Dedication ${rate}%`}>
+        <div className={`relative h-32 w-32 flex-none ${text}`} role="img" aria-label={rate === null ? 'Dedication not known yet' : `Dedication ${rate}%`}>
           <svg viewBox="0 0 42 42" className="sweep-in h-full w-full" aria-hidden="true">
-            <circle cx="21" cy="21" r="15.915" fill="none" className="stroke-line" strokeWidth="4" />
-            {rate > 0 && <circle cx="21" cy="21" r="15.915" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${rate} ${100 - rate}`} strokeDashoffset="25" />}
+            <circle cx="21" cy="21" r="15.915" fill="none" className="stroke-line" strokeWidth="3" />
+            {rate > 0 && <circle cx="21" cy="21" r="15.915" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${rate} ${100 - rate}`} strokeDashoffset="25" />}
           </svg>
           <div className="absolute inset-0 grid place-content-center text-center">
-            <p className="font-display text-2xl font-extrabold leading-none tabular-nums">{rate === null ? '–' : `${rate}%`}</p>
-            <p className="mt-1 text-[10px] font-semibold text-muted">Dedication</p>
+            <p className="font-display text-xl font-extrabold leading-none tabular-nums">{rate === null ? '–' : `${rate}%`}</p>
+            <p className="mt-1 text-[11px] font-semibold text-muted">Dedication</p>
           </div>
         </div>
         <div>

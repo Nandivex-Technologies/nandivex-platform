@@ -79,7 +79,6 @@ const checkoutBody = z.object({
 
 const verifyBody = z.object({ orderId: z.string().max(60), paymentId: z.string().max(60), signature: z.string().max(200) });
 
-const TRIAL_DAYS = 1;
 
 const trialBody = z.object({
   name: z.string().trim().min(2, 'Enter your name.').max(80, 'That name is too long.'),
@@ -216,13 +215,13 @@ export function publicProductRouter(product: Product) {
       const trials = await tx.nandiOrder.findMany({ where: { product: product.key, status: 'trial' }, select: { email: true, phone: true } });
       if (trials.some((t) => emailKey(t.email) === mail || phoneKey(t.phone) === number)) return null;
       return tx.nandiOrder.create({
-        data: { product: product.key, name, email, phone, razorpayOrderId: `trial_${randomUUID()}`, amountPaise: 0, validDays: TRIAL_DAYS, status: 'trial' },
+        data: { product: product.key, name, email, phone, razorpayOrderId: `trial_${randomUUID()}`, amountPaise: 0, validDays: product.trialDays, status: 'trial' },
       });
     });
     if (!order) return res.status(409).json({ error: `A free trial was already used with this email or mobile number. You can buy ${product.name} to continue.` });
 
     try {
-      const validUntil = new Date(Date.now() + TRIAL_DAYS * DAY);
+      const validUntil = new Date(Date.now() + product.trialDays * DAY);
       const code = await createCode(firestore, `Free trial: ${name} <${email}>`, validUntil, name, { email, phone }, { plan: 'trial' });
       await prisma.nandiOrder.update({ where: { id: order.id }, data: { code, validUntil } });
       void notifyManagers({ type: 'product_trial', title: `${product.name} free trial started`, body: name, link: `/admin/${product.key}` });
