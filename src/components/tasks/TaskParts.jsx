@@ -247,33 +247,51 @@ export function ItemList({ taskId, items, onRemove, onEdit, busyId, version }) {
 const TABS = [['text', 'Text'], ['link', 'Link'], ['file', 'File']];
 
 /** Add a piece of text, a link or a file. `onAdd({ kind, text, url, file })` may be async; a thrown error is shown here. */
-export function ItemAdder({ onAdd, disabled = false, hint, item, material = false }) {
+export function ItemAdder({ onAdd, disabled = false, hint, item, material = false, room = 20 }) {
   const [kind, setKind] = useState(item?.kind ?? (material ? 'file' : 'text'));
   const [text, setText] = useState(item?.text ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
   const [description, setDescription] = useState(item?.description ?? '');
-  const [file, setFile] = useState(item?.file ?? null);
+  // Several files can be chosen at once for a new item; each is saved as its own item.
+  const [files, setFiles] = useState(item?.file ? [item.file] : []);
+  const file = files[0] ?? null;
+  const many = !item;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileInput = useRef(null);
   const descriptionId = useId();
 
-  function pick(f) {
-    const problem = f ? fileProblem(f) : '';
-    setError(problem);
-    setFile(problem ? null : f);
-    if (problem && fileInput.current) fileInput.current.value = '';
+  function pick(list) {
+    const chosen = [...(list ?? [])];
+    const fit = chosen.filter((f) => !fileProblem(f));
+    const problem = chosen.map(fileProblem).find(Boolean) ?? '';
+    const allowed = many ? fit.slice(0, Math.max(1, room)) : fit.slice(0, 1);
+    setError(problem || (many && fit.length > allowed.length ? `Only ${allowed.length} more ${allowed.length === 1 ? 'item fits' : 'items fit'}; the rest were left out.` : ''));
+    setFiles(allowed);
+    if (!allowed.length && fileInput.current) fileInput.current.value = '';
   }
 
   async function add() {
     setError('');
     if (kind === 'text' && !text.trim()) return setError('Write something first.');
     if (kind === 'link' && !/^https?:\/\/\S+$/i.test(url.trim())) return setError('Enter a full link that starts with http:// or https://');
-    if (kind === 'file' && !file && !(material && item?.id)) return setError('Choose a file first.');
+    if (kind === 'file' && !files.length && !(material && item?.id)) return setError('Choose a file first.');
     setBusy(true);
     try {
-      await onAdd({ kind, text: text.trim(), url: url.trim(), file: kind === 'file' ? file : null, description: description.trim() });
-      setText(''); setUrl(''); setFile(null);
+      const values = { kind, text: text.trim(), url: url.trim(), description: description.trim() };
+      if (kind === 'file' && files.length > 1) {
+        // One item per file. If one fails, the ones already saved are dropped from the list so nothing is added twice.
+        const left = [...files];
+        try {
+          while (left.length) { await onAdd({ ...values, file: left[0] }); left.shift(); }
+        } catch (err) {
+          setFiles(left);
+          throw err;
+        }
+      } else {
+        await onAdd({ ...values, file: kind === 'file' ? file : null });
+      }
+      setText(''); setUrl(''); setFiles([]);
       setDescription('');
       if (fileInput.current) fileInput.current.value = '';
     } catch (err) {
@@ -300,21 +318,21 @@ export function ItemAdder({ onAdd, disabled = false, hint, item, material = fals
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-accent/40 bg-tint/30 px-4 py-5 transition hover:bg-tint/60 focus-within:ring-2 focus-within:ring-accent"
             onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
-              if (!disabled && !busy && event.dataTransfer.files[0]) pick(event.dataTransfer.files[0]);
+              if (!disabled && !busy && event.dataTransfer.files.length) pick(event.dataTransfer.files);
             }}>
-            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(event) => pick(event.target.files?.[0] ?? null)} aria-label="File" disabled={disabled || busy} className="sr-only" />
+            <input ref={fileInput} type="file" accept={ACCEPT} multiple={many} onChange={(event) => pick(event.target.files)} aria-label="File" disabled={disabled || busy} className="sr-only" />
             <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-accent"><UploadIcon /></span>
             <span className="min-w-0">
-              <span className="block break-words text-sm font-semibold text-ink">{file?.name || item?.fileName || 'Choose a file or drag it here'}</span>
-              <span className="mt-1 block text-xs text-muted">{file ? `${fmtSize(file.size)}. Click to choose a different file` : item?.fileName ? 'Click to replace this file' : 'Images, audio, video, PDFs, documents and ZIP files up to 25 MB'}</span>
+              <span className="block break-words text-sm font-semibold text-ink">{files.length > 1 ? `${files.length} files selected` : file?.name || item?.fileName || (many ? 'Choose files or drag them here' : 'Choose a file or drag it here')}</span>
+              <span className="mt-1 block text-xs text-muted">{files.length > 1 ? files.map((f) => f.name).join(', ') : file ? `${fmtSize(file.size)}. Click to choose a different file` : item?.fileName ? 'Click to replace this file' : 'You can choose several. Images, audio, video, PDFs, documents and ZIP files up to 25 MB each'}</span>
             </span>
           </label>
         )}
         {kind === 'file' && !material && (
           <div>
-            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(event) => pick(event.target.files?.[0] ?? null)} aria-label="File"
+            <input ref={fileInput} type="file" accept={ACCEPT} multiple={many} onChange={(event) => pick(event.target.files)} aria-label="File"
               className="block w-full cursor-pointer rounded-xl border border-line bg-surface text-sm text-muted file:mr-4 file:cursor-pointer file:border-0 file:bg-tint file:px-4 file:py-3 file:text-sm file:font-semibold file:text-accent-dark hover:file:bg-accent/15" />
-            <p className="mt-1.5 text-[13px] text-muted">Image, audio, video, PDF, document or zip. Up to 25 MB.</p>
+            <p className="mt-1.5 text-[13px] text-muted">You can choose several. Image, audio, video, PDF, document or zip. Up to 25 MB each.</p>
           </div>
         )}
         {material && kind !== 'text' && (
@@ -362,7 +380,7 @@ export function MaterialEditor({ taskId, items, setItems, disabled, version }) {
     const key = item?.key ?? crypto.randomUUID();
     const draft = { ...item, ...values, key };
     if (values.file) draft.uploadId ??= crypto.randomUUID();
-    setItems(item ? items.map((entry) => entry.key === key ? draft : entry) : [...items, draft]);
+    setItems((current) => item ? current.map((entry) => entry.key === key ? draft : entry) : [...current, draft]);
     setEditingKey(null);
   }
 
@@ -381,7 +399,7 @@ export function MaterialEditor({ taskId, items, setItems, disabled, version }) {
             <button type="button" className="font-semibold text-accent" onClick={() => setEditingKey(null)}>Cancel item edit</button>
           </div>
         )}
-        <ItemAdder key={item?.key ?? 'new'} item={item} material onAdd={save} disabled={disabled || (!item && full)} hint={!item && full ? 'You can add up to 20 items.' : ''} />
+        <ItemAdder key={item?.key ?? 'new'} item={item} material onAdd={save} room={20 - items.length} disabled={disabled || (!item && full)} hint={!item && full ? 'You can add up to 20 items.' : ''} />
       </div>
     </div>
   );

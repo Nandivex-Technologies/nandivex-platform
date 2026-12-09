@@ -248,7 +248,7 @@ export default function TaskDetail() {
             {s.note && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{s.note}</p>}
             {canEdit && <button type="button" onClick={() => { setEditError(''); setEditingNote({ id: s.id, note: s.note }); }} className="btn-line !py-2 text-[13px]">{s.note ? 'Edit reviewer note' : 'Add reviewer note'}</button>}
             <ItemList taskId={task.id} items={s.items} onEdit={canEdit && editProofItem(s.id)} onRemove={canEdit && s.items.length > 1 && removeProofItem(s.id)} busyId={busyId} version={task.reviewVersion} />
-            {canEdit && <ItemAdder onAdd={saveProofItem(s.id)} disabled={s.items.length >= 20} hint={s.items.length >= 20 ? 'You can add up to 20 items.' : ''} />}
+            {canEdit && <ItemAdder onAdd={saveProofItem(s.id)} room={20 - s.items.length} disabled={s.items.length >= 20} hint={s.items.length >= 20 ? 'You can add up to 20 items.' : ''} />}
             {s.decision && (
               <div className={`rounded-xl border px-4 py-3 text-sm ${s.decision === 'approved' ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-800' : 'border-red-500/30 bg-red-500/5 text-red-700'}`}>
                 <p className="font-semibold">{s.decision === 'approved' ? 'Approved' : 'Sent back'} by {s.reviewedBy || 'a reviewer'}{s.reviewedAt ? `, ${fmtDateTime(s.reviewedAt)}` : ''}</p>
@@ -276,7 +276,7 @@ export default function TaskDetail() {
               </div>
             )}
             <ItemList taskId={task.id} items={task.draft} onRemove={removeProofItem()} onEdit={editProofItem()} busyId={busyId} />
-            <ItemAdder onAdd={saveProofItem()} disabled={task.draft.length >= 20} hint={task.draft.length >= 20 ? 'You can add up to 20 items.' : ''} />
+            <ItemAdder onAdd={saveProofItem()} room={20 - task.draft.length} disabled={task.draft.length >= 20} hint={task.draft.length >= 20 ? 'You can add up to 20 items.' : ''} />
             <div>
               <label htmlFor="proof-note" className="mb-1.5 block text-sm font-semibold">Note for the reviewer</label>
               <textarea id="proof-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} placeholder="Optional" className="field resize-y" />
