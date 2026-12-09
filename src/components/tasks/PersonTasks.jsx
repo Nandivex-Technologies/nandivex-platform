@@ -115,7 +115,7 @@ export function TaskRows({ tasks, showWho = false }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{t.title}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  {showWho ? <span>For {t.assignee.name}</span> : t.createdBy && <span>From {t.createdBy.name}</span>}
+                  {showWho ? <span>For {t.assignee.name}{t.createdBy ? ` · By ${t.createdBy.name}` : ''}</span> : t.createdBy && <span>From {t.createdBy.name}</span>}
                   {t.scheduledAt && <span>{t.scheduleReady === false ? 'Draft for' : 'Scheduled for'} {fmtAssignmentTime(t.scheduledAt)}</span>}
                   {t.dueDate && <span className={late ? 'font-semibold text-red-600' : ''}>{late ? 'Was due' : 'Due'} {fmtDate(t.dueDate)}</span>}
                   {t.completedAt && t.status === 'approved' && <span>Approved {fmtDate(t.completedAt)}</span>}

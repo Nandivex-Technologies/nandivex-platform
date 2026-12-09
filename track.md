@@ -270,3 +270,26 @@
 [2026-12-08 22:47:28 IST] [Claude] Merged PR #119 (full-width My standup card) to main after CI passed.
 [2026-12-09 11:16:52 IST] [Claude] Task materials and proof now accept several files at once (any file type, each saved as its own item) on branch fix/multiple-task-files; not committed.
 [2026-12-09 11:17:15 IST] [Claude] Issue detail page: moved the description into its own Description card; not committed.
+[2026-12-09 11:21:59 IST] [Claude] Issue page: moved Handled by and Priority into the top card and the images into the Description card; checked locally, not committed.
+[2026-12-09 11:23:36 IST] [Claude] Issue page: Send a fix and Comments now share one card with a modern look (fix panel, avatar comment bubbles, inline composer); checked locally, not committed.
+[2026-12-09 11:24:10 IST] [Claude] Issue comment box is now a single-line field with the Send button in the same row; not committed.
+[2026-12-09 11:25:30 IST] [Claude] Task comments now use the same modern chat-style thread as issues via a shared CommentThread component; build passes, not committed.
+[2026-12-09 11:26:14 IST] [Claude] Task page: Description and the proof attempts now share one card; build passes, not committed.
+[2026-12-09 11:27:28 IST] [Claude] Task page: modernised the Description and proof attempts card (icon headings, numbered attempts, status pill on the right, accent decision box); build passes, not committed.
+[2026-12-09 11:30:48 IST] [Claude] Task page: kept the top card as it was and split the Description card into two columns, details and proof attempts on the left and a task progress panel on the right; checked locally, not committed.
+[2026-12-09 11:31:07 IST] [Claude] Task page: the progress panel is now its own card beside the Description card instead of inside it; build passes, not committed.
+[2026-12-09 11:32:56 IST] [Claude] Task page: replaced the step bar with a vertical timeline (task assigned, proof attempts, needs rework, approved); checked locally with test data (since removed), not committed.
+[2026-12-09 12:16:59 IST] [Claude] Task page: moved the sent back / approved reviewer note boxes under the Progress card; build passes, not committed.
+[2026-12-09 12:18:05 IST] [Claude] Task page: removed the coloured borders from the reviewer note and restyled the Progress timeline in a cleaner, more professional look; checked locally with test data (since removed), not committed.
+[2026-12-09 12:18:30 IST] [Claude] Task page: made the Progress card and reviewer note smaller and let the left card stretch to the right column height so no empty space is left; build passes, not committed.
+[2026-12-09 12:20:06 IST] [Claude] Task page: removed the status badge from the Progress card and made its timeline scroll when it grows long; build passes, not committed.
+[2026-12-09 12:21:03 IST] [Claude] Task page: Progress is now a single card on the side and the sent back / approved reviewer notes moved under the Description card at full width; build passes, not committed.
+[2026-12-09 12:21:39 IST] [Claude] Task page: Progress card now stretches to the full height of the Description card; build passes, not committed.
+[2026-12-09 12:23:17 IST] [Claude] Task page: restyled the Description card with small section labels, soft proof attempt panels and cleaner wording; build passes, not committed.
+[2026-12-09 12:24:26 IST] [Claude] Task page: attempts that were sent back for rework (with their files) are no longer shown in the Description card; the timeline and reviewer notes keep that history; build passes, not committed.
+[2026-12-09 12:25:10 IST] [Claude] Task page: Description card shows every attempt's note and files again without attempt headings or status pills; attempt history lives only in the Progress card; build passes, not committed.
+[2026-12-09 12:26:40 IST] [Claude] Task page: split the proof form into two cards, Add your proof (items) and Note for the reviewer (note plus Hand in button); build passes, not committed.
+[2026-12-09 12:28:11 IST] [Claude] Task page: proof form now asks What did you do? (text) first and Add your proof (link or file only, no Text tab) second with the Hand in button; build passes, not committed.
+[2026-12-09 12:31:14 IST] [Claude] Tasks: an employee allowed to assign tasks can now see every given task (who gave it to whom) but edit, review and comment only on their own; API list/open rules, Tasks tab and row text updated; typecheck and build pass, not tested in browser, not committed.
+[2026-12-09 12:32:32 IST] [Claude] Tasks: proof can no longer be added or handed in once a task is overdue (API refuses it, task page shows an overdue message instead of the proof form); typecheck and build pass, not tested in browser, not committed.
+[2026-12-09 12:33:04 IST] [Claude] Task page: the Progress card turns red when the task is overdue; build passes, not committed.
