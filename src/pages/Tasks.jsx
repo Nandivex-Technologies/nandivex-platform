@@ -199,7 +199,7 @@ function ManagerTasks() {
   );
 }
 
-/** Tasks the signed-in person gave to others (for someone a manager allowed to assign). */
+/** Every task given to someone else, for a person a manager allowed to assign: they can edit only the ones they gave. */
 function GivenTasks() {
   const { user } = useSession();
   const [tasks, setTasks] = useState(null);
@@ -208,7 +208,7 @@ function GivenTasks() {
   useEffect(() => {
     let active = true;
     function refresh() {
-      listTasks().then((all) => { if (active) { setTasks(all.filter((t) => t.createdBy?.id === user.id && t.assignee.id !== user.id)); setError(''); } })
+      listTasks().then((all) => { if (active) { setTasks(all.filter((t) => t.assignee.id !== user.id)); setError(''); } })
         .catch((err) => { if (active) setError(err.message); });
     }
     refresh();
@@ -223,7 +223,7 @@ function GivenTasks() {
       {tasks && (
         <div className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-6">
           {tasks.length === 0
-            ? <div className="p-6 text-center"><p className="font-display text-lg font-bold">No tasks given yet</p><p className="mt-1 text-sm text-muted">Tasks you assign to others will show here. You can edit them and review their proof.</p></div>
+            ? <div className="p-6 text-center"><p className="font-display text-lg font-bold">No tasks given yet</p><p className="mt-1 text-sm text-muted">Tasks given to people will show here. You can open all of them, but edit and review only the ones you gave.</p></div>
             : <TaskRows tasks={tasks} showWho />}
         </div>
       )}
@@ -235,7 +235,7 @@ function GivenTasks() {
 function AssignerTasks() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'mine' ? 'mine' : 'given';
-  const tabs = [['given', 'Given by me'], ['mine', 'My tasks']];
+  const tabs = [['given', 'Given tasks'], ['mine', 'My tasks']];
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -65,13 +65,22 @@ export default function IssueDetail() {
           <span className="flex items-center gap-2"><PriorityTag priority={issue.priority} /><IssueStatus status={issue.status} />{issue.canEdit && <button type="button" onClick={() => setEditing(true)} className="btn-line !py-1.5 text-[13px]">Edit</button>}</span>
         </div>
         <p className="text-[13px] text-muted"><span className="mr-2 inline-block rounded-full border border-accent/20 bg-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-accent-dark">{issue.code}</span><span className="font-bold text-ink">{issue.area}</span> · raised by {issue.reporter}, {fmtDateTime(issue.createdAt)}</p>
-        <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{issue.description}</p>
+        <IssueOwnership issue={issue} userId={user.id} onChange={setIssue} embedded />
       </section>
       )}
 
-      <IssueOwnership issue={issue} userId={user.id} onChange={setIssue} />
-
-      <IssueImages issue={issue} userId={user.id} onChange={setIssue} />
+      {editing ? (
+        <>
+          <IssueOwnership issue={issue} userId={user.id} onChange={setIssue} />
+          <IssueImages issue={issue} userId={user.id} onChange={setIssue} />
+        </>
+      ) : (
+        <section className={card}>
+          <h2 className="text-lg">Description</h2>
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{issue.description}</p>
+          <IssueImages issue={issue} userId={user.id} onChange={setIssue} embedded />
+        </section>
+      )}
 
       {issue.events.length > 0 && (
         <section className={card}>
@@ -89,16 +98,6 @@ export default function IssueDetail() {
 
       {issue.status === 'open' && mine && (
         <p className="rounded-2xl border border-line bg-surface px-6 py-4 text-sm text-muted shadow-card">You raised this issue, so someone else has to fix it. You will check the fix.</p>
-      )}
-
-      {issue.status === 'open' && issue.canFix && (
-        <section className={card}>
-          <h2 className="text-lg">Send a fix</h2>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} placeholder="What did you fix, and how can it be checked?" aria-label="What did you fix" className="field resize-y" />
-          <div className="flex justify-end">
-            <button type="button" disabled={busy || note.trim().length < 3} onClick={() => run(() => sendIssueFix(issue.id, note.trim()), 'Sent for approval')} className="btn-solid w-full sm:w-auto">{busy ? 'Sending…' : 'Send for approval'}</button>
-          </div>
-        </section>
       )}
 
       {issue.status === 'review' && mine && (
@@ -124,7 +123,24 @@ export default function IssueDetail() {
         </div>
       )}
 
-      <IssueComments issue={issue} userId={user.id} onChange={setIssue} />
+      <IssueComments issue={issue} userId={user.id} onChange={setIssue} before={issue.status === 'open' && issue.canFix && (
+        <div className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent p-4 sm:p-5">
+          <div className="flex items-start gap-3">
+            <span aria-hidden="true" className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-emerald-600 text-white shadow-card">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg leading-tight">Send a fix</h2>
+              <p className="mt-0.5 text-[13px] text-muted">Say what you fixed so {issue.reporter} can check it and close the issue.</p>
+            </div>
+          </div>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} placeholder="What did you fix, and how can it be checked?" aria-label="What did you fix" className="field mt-4 resize-y bg-surface" />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[12px] tabular-nums text-muted">{note.length} / 2000</span>
+            <button type="button" disabled={busy || note.trim().length < 3} onClick={() => run(() => sendIssueFix(issue.id, note.trim()), 'Sent for approval')} className="btn-solid w-full !bg-emerald-600 !border-emerald-600 hover:!bg-emerald-700 sm:w-auto">{busy ? 'Sending…' : 'Send for approval'}</button>
+          </div>
+        </div>
+      )} />
     </div>
   );
 }
