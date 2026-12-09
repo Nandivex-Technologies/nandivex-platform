@@ -65,8 +65,14 @@ export default function IssueDetail() {
           <span className="flex items-center gap-2"><PriorityTag priority={issue.priority} /><IssueStatus status={issue.status} />{issue.canEdit && <button type="button" onClick={() => setEditing(true)} className="btn-line !py-1.5 text-[13px]">Edit</button>}</span>
         </div>
         <p className="text-[13px] text-muted"><span className="mr-2 inline-block rounded-full border border-accent/20 bg-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-accent-dark">{issue.code}</span><span className="font-bold text-ink">{issue.area}</span> · raised by {issue.reporter}, {fmtDateTime(issue.createdAt)}</p>
-        <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{issue.description}</p>
       </section>
+      )}
+
+      {!editing && (
+        <section className={card}>
+          <h2 className="text-lg">Description</h2>
+          <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{issue.description}</p>
+        </section>
       )}
 
       <IssueOwnership issue={issue} userId={user.id} onChange={setIssue} />

@@ -267,3 +267,6 @@
 [2026-12-08 22:14:17 IST] [Claude] Modernised the task stats block with a dedication ring and tinted status tiles.
 [2026-12-08 22:16:11 IST] [Claude] Merged PR #118 (suggestions and refreshed home cards) to main after CI passed.
 [2026-12-08 22:45:23 IST] [Claude] Made the My standup card full width showing the whole update; not committed.
+[2026-12-08 22:47:28 IST] [Claude] Merged PR #119 (full-width My standup card) to main after CI passed.
+[2026-12-09 11:16:52 IST] [Claude] Task materials and proof now accept several files at once (any file type, each saved as its own item) on branch fix/multiple-task-files; not committed.
+[2026-12-09 11:17:15 IST] [Claude] Issue detail page: moved the description into its own Description card; not committed.
