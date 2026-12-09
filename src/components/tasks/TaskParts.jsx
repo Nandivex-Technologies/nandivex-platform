@@ -247,8 +247,8 @@ export function ItemList({ taskId, items, onRemove, onEdit, busyId, version }) {
 const TABS = [['text', 'Text'], ['link', 'Link'], ['file', 'File']];
 
 /** Add a piece of text, a link or a file. `onAdd({ kind, text, url, file })` may be async; a thrown error is shown here. */
-export function ItemAdder({ onAdd, disabled = false, hint, item, material = false, room = 20 }) {
-  const [kind, setKind] = useState(item?.kind ?? (material ? 'file' : 'text'));
+export function ItemAdder({ onAdd, disabled = false, hint, item, material = false, noText = false, room = 20 }) {
+  const [kind, setKind] = useState(item?.kind ?? (material || noText ? 'file' : 'text'));
   const [text, setText] = useState(item?.text ?? '');
   const [url, setUrl] = useState(item?.url ?? '');
   const [description, setDescription] = useState(item?.description ?? '');
@@ -304,7 +304,7 @@ export function ItemAdder({ onAdd, disabled = false, hint, item, material = fals
   return (
     <div className={material ? 'rounded-2xl border border-line bg-surface p-4 sm:p-5' : 'rounded-xl border border-dashed border-line bg-soft/30 p-4'}>
       {!item && <div className={material ? 'inline-flex gap-1 rounded-xl bg-soft p-1' : 'flex flex-wrap gap-1.5'} role="tablist" aria-label="What to add">
-        {(material ? [TABS[2], TABS[1]] : TABS).map(([key, label]) => (
+        {(material ? [TABS[2], TABS[1]] : noText ? TABS.filter(([key]) => key !== 'text') : TABS).map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={kind === key} onClick={() => { setKind(key); setError(''); }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition ${kind === key ? 'bg-accent text-white' : 'text-muted hover:bg-tint hover:text-accent'}`}>
             {material && (key === 'file' ? <FileIcon /> : <LinkIcon />)}{label}

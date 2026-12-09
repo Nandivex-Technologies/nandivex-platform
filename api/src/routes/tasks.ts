@@ -38,6 +38,9 @@ const PEOPLE = {
 } as const;
 
 const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+/** Past its due date (a due date counts to the end of that day, India time): proof can no longer be given. */
+const pastDue = (t: Pick<Task, 'dueDate'>) => !!t.dueDate && dateOnly(t.dueDate)! < new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const PAST_DUE = 'This task is overdue, so proof can no longer be added. Ask the person who gave it.';
 
 const taskDto = (t: TaskWithPeople) => ({
   id: t.id,
@@ -84,7 +87,7 @@ async function load(req: Request, res: Response, db: Prisma.TransactionClient = 
   const id = String(req.params.id);
   const task = await db.task.findUnique({ where: { id }, include: PEOPLE });
   const me = req.user!;
-  const mayOpen = !!task && (isManager(me) || canManageTask(me, task) || (task.assigneeId === me.id && !task.scheduledAt));
+  const mayOpen = !!task && (isManager(me) || canManageTask(me, task) || (task.assigneeId === me.id && !task.scheduledAt) || (canAssign(me) && !task.scheduledAt));
   // Routes that change the task set this flag first: then only someone who manages it gets through.
   if (!task || !mayOpen || (res.locals.manage && !canManageTask(me, task))) {
     res.status(404).json({ error: 'Task not found.' });
@@ -166,7 +169,8 @@ tasksRouter.get('/assignees', async (req, res) => {
 tasksRouter.get('/', async (req, res) => {
   const me = req.user!;
   const where: Prisma.TaskWhereInput = isManager(me) ? {}
-    : me.canAssignTasks ? { OR: [{ assigneeId: me.id, scheduledAt: null }, { createdById: me.id }] }
+    // Someone allowed to assign sees every task that has been given, and can change only the ones they gave.
+    : me.canAssignTasks ? { OR: [{ scheduledAt: null }, { createdById: me.id }] }
     : { assigneeId: me.id, scheduledAt: null };
   const rows = await prisma.task.findMany({ where, include: PEOPLE, orderBy: { createdAt: 'desc' }, take: 1000 });
   res.json({ tasks: rows.map(taskDto) });
@@ -246,6 +250,8 @@ tasksRouter.post('/:id/comments', mutation(async (req, res) => {
   if (!task) return;
   if (task.status === 'APPROVED') return res.status(409).json({ error: 'This task is already approved.' });
   const me = req.user!;
+  // Someone who is only looking at another person's task cannot comment on it.
+  if (!isManager(me) && !canManageTask(me, task) && task.assigneeId !== me.id) return res.status(403).json({ error: 'You can only view this task.' });
   const comment = await prisma.taskComment.create({ data: { taskId: task.id, authorId: me.id, authorName: me.name, body: parsed.data.body } });
   const message = { title: `${me.name} commented on a task`, body: task.title, link: `/tasks/${task.id}` };
   // A scheduled task has not reached the assignee yet.
@@ -268,6 +274,7 @@ async function itemScope(req: Request, res: Response, db: Prisma.TransactionClie
   }
   if (task.assigneeId !== req.user!.id) { res.status(403).json({ error: 'Only the person the task is for can change proof.' }); return null; }
   if (task.scheduledAt) { res.status(409).json({ error: 'This task has not been assigned yet.' }); return null; }
+  if ((task.status === 'PENDING' || task.status === 'REJECTED') && pastDue(task)) { res.status(409).json({ error: PAST_DUE }); return null; }
   const submissionId = req.query.submissionId;
   if (task.status !== 'SUBMITTED' && submissionId === undefined) return { taskId: task.id, role, submissionId: null };
   if (task.status === 'SUBMITTED' && typeof submissionId === 'string') {
@@ -589,6 +596,7 @@ tasksRouter.post('/:id/submit', mutation(async (req, res) => {
     if (task.assigneeId !== req.user!.id) { res.status(403).json({ error: 'Only the person the task is for can hand in proof.' }); return null; }
     if (task.scheduledAt) { res.status(409).json({ error: 'This task has not been assigned yet.' }); return null; }
     if (task.status !== 'PENDING' && task.status !== 'REJECTED') { res.status(409).json({ error: 'This task is not waiting for proof.' }); return null; }
+    if (pastDue(task)) { res.status(409).json({ error: PAST_DUE }); return null; }
     const draft = await db.taskItem.findMany({ where: { taskId: task.id, role: 'PROOF', submissionId: null }, select: { id: true } });
     if (draft.length === 0) { res.status(400).json({ error: 'Add some proof first: text, a link or a file.' }); return null; }
     const attempts = await db.taskSubmission.count({ where: { taskId: task.id } });
