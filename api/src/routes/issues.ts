@@ -99,7 +99,6 @@ issuesRouter.patch('/areas/:areaId', requireSuperAdmin, async (req, res) => {
   await prisma.$transaction([
     prisma.issueArea.update({ where: { id: area.id }, data: parsed.data }),
     prisma.issue.updateMany({ where: { area: area.name }, data: { area: parsed.data.name } }),
-    prisma.suggestion.updateMany({ where: { area: area.name }, data: { area: parsed.data.name } }),
   ]);
   res.json({ areas: await listAreas() });
 });
@@ -165,6 +164,8 @@ function move(id: string, from: Issue['status'], data: Prisma.IssueUncheckedUpda
   return prisma.$transaction(async (db) => {
     const { count } = await db.issue.updateMany({ where: { id, status: from }, data });
     if (count) await db.issueEvent.create({ data: { issueId: id, ...event } });
+    // Screenshots are only needed while the issue is being worked on; closing it deletes them.
+    if (count && data.status === 'CLOSED') await db.issueImage.deleteMany({ where: { issueId: id } });
     return count > 0;
   });
 }
@@ -172,7 +173,7 @@ function move(id: string, from: Issue['status'], data: Prisma.IssueUncheckedUpda
 const STALE = 'This issue changed. Reload to see the latest version.';
 
 issuesRouter.post('/:id/fix', async (req, res) => {
-  const parsed = z.object({ note: note.min(3, 'Say what you fixed, so it can be checked.') }).safeParse(req.body);
+  const parsed = z.object({ note: note.default('') }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const issue = await prisma.issue.findUnique({ where: { id: String(req.params.id) } });
   if (!issue) return res.status(404).json({ error: 'Issue not found.' });

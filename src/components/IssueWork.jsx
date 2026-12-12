@@ -5,7 +5,7 @@ import CommentThread from './CommentThread.jsx';
 import { addIssueComment, setIssuePriority } from '../lib/teamApi.js';
 import { PRIORITIES } from './IssueStatus.jsx';
 
-const card = 'space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8';
+const card = 'space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-6';
 
 /** Who looks after it and how urgent it is. `embedded` drops the card, for use inside another card. */
 export function IssueOwnership({ issue, userId, onChange, embedded = false }) {

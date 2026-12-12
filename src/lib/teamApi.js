@@ -71,7 +71,3 @@ export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetin
 export const saveMeetingNotes = (id, notes) => api(`/meetings/${id}/notes`, { method: 'PUT', body: { notes } });
 export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });
 
-/** Returns { areas, myAreas, suggestions }. */
-export const listSuggestions = () => api('/suggestions');
-export const createSuggestion = (values) => api('/suggestions', { method: 'POST', body: values });
-export const decideSuggestion = (id, decision) => api(`/suggestions/${id}/decide`, { method: 'POST', body: { decision } });
