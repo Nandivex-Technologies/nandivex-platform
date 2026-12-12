@@ -20,7 +20,7 @@ function Person({ p }) {
   );
 }
 
-function AddPeople({ people, busy, onAdd, onClose }) {
+function AddPeople({ people, subtitle, busy, onAdd, onClose }) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState([]);
   const q = query.trim().toLowerCase();
@@ -28,7 +28,7 @@ function AddPeople({ people, busy, onAdd, onClose }) {
   const pick = (id, on) => setPicked((ids) => (on ? [...ids, id] : ids.filter((x) => x !== id)));
 
   return (
-    <Modal title="Add people" subtitle="Choose who else may assign tasks." onClose={onClose}>
+    <Modal title="Add people" subtitle={subtitle} onClose={onClose}>
       <div className="border-b border-line px-6 py-3">
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or role" aria-label="Search people" autoFocus className="field" />
       </div>
@@ -50,8 +50,15 @@ function AddPeople({ people, busy, onAdd, onClose }) {
   );
 }
 
-/** Managers choose who else may give tasks. */
-export default function TaskPermissionSettings() {
+/** Managers choose who else may give tasks, or (with other props) another piece of work. */
+export default function TaskPermissionSettings({
+  title = 'Who can assign tasks',
+  hint = 'Founders, Co-Founders and Admins always can. People added here edit and review only the tasks they gave.',
+  empty = 'No one else can assign tasks yet.',
+  flag = 'canAssignTasks',
+  save = setTaskAssign,
+  eligible = (p) => !isManagerRole(p.role),
+}) {
   const toast = useToast();
   const [people, setPeople] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -61,7 +68,7 @@ export default function TaskPermissionSettings() {
 
   useEffect(() => {
     listEmployees()
-      .then((all) => setPeople(all.filter((p) => !isManagerRole(p.role))))
+      .then((all) => setPeople(all.filter(eligible)))
       .catch((err) => setError(err.message));
   }, []);
 
@@ -69,8 +76,8 @@ export default function TaskPermissionSettings() {
     setBusy(true);
     try {
       for (const id of ids) {
-        await setTaskAssign(id, allowed);
-        setPeople((list) => list.map((p) => (p.id === id ? { ...p, canAssignTasks: allowed } : p)));
+        await save(id, allowed);
+        setPeople((list) => list.map((p) => (p.id === id ? { ...p, [flag]: allowed } : p)));
       }
       toast.success(allowed ? 'Permission given' : 'Permission removed');
       setAdding(false);
@@ -81,20 +88,20 @@ export default function TaskPermissionSettings() {
     }
   }
 
-  const allowed = people?.filter((p) => p.canAssignTasks) ?? [];
+  const allowed = people?.filter((p) => p[flag]) ?? [];
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
         <div className="min-w-0 flex-1 basis-64">
-          <h2 className="text-base">Who can assign tasks</h2>
-          <p className="mt-1 text-[13px] text-muted">Founders, Co-Founders and Admins always can. People added here edit and review only the tasks they gave.</p>
+          <h2 className="text-base">{title}</h2>
+          <p className="mt-1 text-[13px] text-muted">{hint}</p>
         </div>
         <button type="button" onClick={() => setAdding(true)} disabled={!people || busy} className="btn-solid w-full !py-2 text-[13px] sm:w-auto">Add people</button>
       </header>
       {error && <p role="alert" className="px-5 py-4 text-[13px] text-red-600 sm:px-6">{error}</p>}
       {!people && !error && <p className="px-5 py-6 text-[13px] text-muted sm:px-6">Loading…</p>}
-      {people && !allowed.length && <p className="px-5 py-8 text-center text-[13px] text-muted sm:px-6">No one else can assign tasks yet.</p>}
+      {people && !allowed.length && <p className="px-5 py-8 text-center text-[13px] text-muted sm:px-6">{empty}</p>}
       {allowed.length > 0 && (
         <ul className="grid gap-3 p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-3">
           {allowed.map((p) => (
@@ -105,7 +112,7 @@ export default function TaskPermissionSettings() {
           ))}
         </ul>
       )}
-      {adding && <AddPeople people={people.filter((p) => !p.canAssignTasks)} busy={busy} onAdd={(ids) => setAllowed(ids, true)} onClose={close} />}
+      {adding && <AddPeople people={people.filter((p) => !p[flag])} subtitle={`${title}: choose people.`} busy={busy} onAdd={(ids) => setAllowed(ids, true)} onClose={close} />}
     </section>
   );
 }

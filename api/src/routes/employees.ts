@@ -4,11 +4,13 @@ import { requireAuth, requireManager, requireSuperAdmin, toDto } from '../auth';
 import { decryptField } from '../crypto';
 import { prisma } from '../db';
 import { sendLoginEmail } from '../mail';
+import { templateOf } from '../documentTemplates';
+import { fileName, hasSignature, mismatch, pdfOf } from './documents';
 import { notify, notifyManagers } from '../notify';
 import { deleteBlobs } from '../blobStore';
 import { generatePassword, hashPassword, passwordSchema } from '../password';
 import { profileDto } from './profile';
-import { canonicalRole, isManagerRole, isSuperAdmin, roleKey, roleNameSchema } from '../roles';
+import { canonicalRole, founderWrites, isHrRole, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema } from '../roles';
 
 export const employeesRouter = Router();
 employeesRouter.use(requireAuth, requireManager);
@@ -33,11 +35,15 @@ employeesRouter.get('/:id/logins', requireSuperAdmin, async (req, res) => {
   res.json({ logins: events.map(loginDto) });
 });
 
+// There is one Founder, set up with the system. The app never makes another.
+const ONE_FOUNDER = 'There is already a Founder. Another one cannot be created.';
+
 const createBody = z.object({
   name: z.string().trim().min(2, 'Enter the full name.').max(100),
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
   role: roleNameSchema.transform(canonicalRole),
-  password: passwordSchema,
+  // Left out, one is made here and only the new person sees it, in their email.
+  password: passwordSchema.optional(),
 });
 
 employeesRouter.post('/', requireSuperAdmin, async (req, res) => {
@@ -45,25 +51,64 @@ employeesRouter.post('/', requireSuperAdmin, async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the details and try again.' });
   }
-  const { name, email, role, password } = parsed.data;
+  const { name, email, role } = parsed.data;
+  const password = parsed.data.password ?? generatePassword();
+  if (isSuperAdmin(role)) return res.status(400).json({ error: ONE_FOUNDER });
 
   if (await prisma.user.findUnique({ where: { email } })) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+
+  // Nobody joins before HR has their letters ready.
+  const needed = lettersFor(role);
+  const letters = needed.length ? await prisma.hrDocument.findMany({ where: { userId: null, email, status: 'draft', kind: { in: needed } } }) : [];
+  const missing = needed.filter((kind) => !letters.some((d) => d.kind === kind));
+  if (missing.length) {
+    return res.status(400).json({ error: `Prepare the ${missing.map((k) => templateOf(k)!.label.toLowerCase()).join(' and ')} for ${email} first.` });
+  }
+  // The letters must agree with each other and with the account being made.
+  const differ = mismatch(letters);
+  if (differ) return res.status(400).json({ error: differ });
+  if (letters.some((d) => roleKey((d.fields as Record<string, string>).role ?? '') !== roleKey(role))) {
+    return res.status(400).json({ error: 'The letters were prepared for a different role.' });
+  }
+  const offer = letters.find((d) => d.kind === 'offer');
+  if (offer) {
+    if (offer.name.trim().toLowerCase() !== name.toLowerCase()) return res.status(400).json({ error: `The letters are made out to ${offer.name}. Use the same name.` });
+    if (offer.respondBy && offer.respondBy < new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) return res.status(400).json({ error: 'The offer letter\'s "open till" date has passed. Edit the offer letter.' });
+    if (!(await hasSignature())) return res.status(409).json({ error: "The Founder's signature is not set up on this server yet." });
   }
 
   // Reuse the saved role (any capitalisation) or save the new one, so it appears in the list next time.
   const passwordHash = await hashPassword(password);
   const created = await prisma.$transaction(async (tx) => {
     const saved = await tx.role.upsert({ where: { nameKey: roleKey(role) }, update: {}, create: { name: role, nameKey: roleKey(role) } });
-    return tx.user.create({ data: { name, email, role: saved.name, passwordHash, mustChangePassword: false } });
+    const user = await tx.user.create({ data: { name, email, role: saved.name, passwordHash, mustChangePassword: false, offerPending: Boolean(offer), isHr: isHrRole(saved.name) } });
+    if (offer) {
+      await tx.hrDocument.updateMany({ where: { id: { in: letters.map((d) => d.id) } }, data: { userId: user.id } });
+      await tx.hrDocument.update({ where: { id: offer.id }, data: { status: 'sent', sentAt: new Date() } });
+    }
+    return user;
   });
 
   let emailSent = true;
   try {
-    await sendLoginEmail({ to: email, name, role: created.role, password, mustChangePassword: false, reset: false });
+    const attached = offer ? await prisma.hrDocument.findUniqueOrThrow({ where: { id: offer.id } }) : null;
+    await sendLoginEmail({
+      to: email, name, role: created.role, password, mustChangePassword: false, reset: false,
+      offer: attached ? { title: templateOf(attached.kind)!.title, pdf: await pdfOf(attached), fileName: fileName(attached) } : undefined,
+    });
   } catch (err) {
     emailSent = false;
     console.error('Login email failed', err);
+    // The offer and the sign-in details travel together: without the email, nothing is created.
+    if (offer) {
+      await prisma.$transaction([
+        prisma.hrDocument.updateMany({ where: { id: { in: letters.map((d) => d.id) } }, data: { userId: null, status: 'draft', sentAt: null } }),
+        prisma.user.delete({ where: { id: created.id } }),
+      ]);
+      return res.status(502).json({ error: 'The email could not be sent, so the account was not created. Please try again.' });
+    }
   }
   await notifyManagers({ type: 'employee_added', title: `${created.name} was added`, body: `Role: ${created.role}`, link: `/admin/employees/${created.id}` }, req.user!.id, created.id);
   return res.status(201).json({ employee: toDto(created), emailSent });
@@ -101,6 +146,7 @@ employeesRouter.delete('/:id', requireSuperAdmin, async (req, res) => {
   if (await isLastFounder(user.role)) return res.status(400).json({ error: 'At least one Founder must remain.' });
   // Their personal files go with them: the database rows cascade, the stored bytes are removed here.
   const stored = await prisma.storageFile.findMany({ where: { ownerId: user.id }, select: { storageKey: true } });
+  await prisma.hrDocument.updateMany({ where: { userId: user.id, status: { in: ['draft', 'sent', 'viewed'] } }, data: { status: 'withdrawn' } });
   await prisma.user.delete({ where: { id: user.id } });
   await deleteBlobs(stored.map((f) => f.storageKey)).catch((err) => console.error('Could not remove stored files', err));
   await notifyManagers({ type: 'employee_removed', title: `${user.name} was removed`, body: `Removed by ${req.user!.name}` }, req.user!.id);
@@ -162,6 +208,21 @@ employeesRouter.put('/:id/task-assign', requireSuperAdmin, async (req, res) => {
   return res.json({ employee: toDto(updated) });
 });
 
+// --- HR work ----------------------------------------------------------------------------------
+// A manager chooses who prepares and sends letters.
+
+employeesRouter.put('/:id/hr', async (req, res) => {
+  const parsed = z.object({ allowed: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Say whether this person handles HR.' });
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!user) return res.status(404).json({ error: 'Employee not found.' });
+  if (isSuperAdmin(user.role)) return res.status(400).json({ error: 'The Founder writes letters for HR and admin roles, and is not given HR work.' });
+  if (user.offerPending) return res.status(400).json({ error: 'This person has not accepted their offer yet.' });
+  const updated = await prisma.user.update({ where: { id: user.id }, data: { isHr: parsed.data.allowed } });
+  await record(req, user.id, parsed.data.allowed ? 'give_hr' : 'stop_hr');
+  return res.json({ employee: toDto(updated) });
+});
+
 // --- Account details, for managers -----------------------------------------------------------
 // The Super Admin sets a person's name, email and role. What the person fills in on their own profile (date of birth,
 // address, PAN, bank details, picture) can only be changed by that person; managers can only read it.
@@ -189,6 +250,7 @@ employeesRouter.patch('/:id', requireSuperAdmin, async (req, res) => {
     const taken = await prisma.user.findUnique({ where: { email } });
     if (taken) return res.status(409).json({ error: 'An account with this email already exists.' });
   }
+  if (isSuperAdmin(role) && !isSuperAdmin(user.role)) return res.status(400).json({ error: ONE_FOUNDER });
   if (!isSuperAdmin(role) && (await isLastFounder(user.role))) return res.status(400).json({ error: 'At least one Founder must remain.' });
 
   const updated = await prisma.$transaction(async (tx) => {

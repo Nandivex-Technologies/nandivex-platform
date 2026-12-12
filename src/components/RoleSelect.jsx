@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { listRoles } from '../lib/employeesApi.js';
 import Select from './Select.jsx';
-import { roleLabel } from '../data/roles.js';
+import { isSuperAdminRole, roleLabel } from '../data/roles.js';
 
 const OTHER = '__other__';
 export const roleNameOk = (s) => /^[\p{L}\p{N} &/.+()-]{2,40}$/u.test(String(s).trim().replace(/\s+/g, ' '));
@@ -13,7 +13,9 @@ export default function RoleSelect({ id, value, onChange, invalid }) {
   // If the list cannot load, a role can still be typed through "Other".
   useEffect(() => { listRoles().then(setSaved).catch(() => {}); }, []);
 
-  const options = saved.includes(value) || !value ? saved : [value, ...saved];
+  // There is only one Founder, so that role is not offered to anyone else.
+  const offered = saved.filter((r) => r === value || !isSuperAdminRole(r));
+  const options = offered.includes(value) || !value ? offered : [value, ...offered];
   return (
     <div className="space-y-2">
       <Select

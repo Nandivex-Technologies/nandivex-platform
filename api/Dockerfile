@@ -1,6 +1,7 @@
 # Production image for the NandiVex API. Build context is the api/ folder.
 FROM node:22-alpine
-RUN apk add --no-cache openssl
+# font-carlito: the font HR letters are drawn with.
+RUN apk add --no-cache openssl font-carlito
 WORKDIR /app
 ENV NODE_ENV=production
 
@@ -12,6 +13,7 @@ RUN npm ci --include=dev
 
 COPY tsconfig.json ./
 COPY src ./src
+COPY assets ./assets
 RUN npm run build
 
 USER node

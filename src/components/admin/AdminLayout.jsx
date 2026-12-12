@@ -11,12 +11,17 @@ import './shell.css';
 /* The workspace keeps the sidebar, top bar, and account menu mounted as pages change. */
 
 const SIDEBAR_KEY = 'nandivex.sidebar';
+const FOLDED_KEY = 'nandivex.sidebar.folded';
+
+function readFolded() {
+  try { return JSON.parse(window.localStorage.getItem(FOLDED_KEY)) || []; } catch { return []; }
+}
 
 function readCollapsed() {
   try { return window.localStorage.getItem(SIDEBAR_KEY) === 'collapsed'; } catch { return false; }
 }
 
-const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
 function PeopleIcon() {
   return (
@@ -43,7 +48,7 @@ function HistoryIcon() {
   );
 }
 function IdeaIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" /></svg>;
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z" /></svg>;
 }
 
 function IssueIcon() {
@@ -107,7 +112,7 @@ function HomeIcon() {
 }
 function StandupIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4M13.5 6.5l4 4" />
     </svg>
   );
@@ -115,7 +120,7 @@ function StandupIcon() {
 
 function MeetingIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" />
     </svg>
   );
@@ -158,6 +163,15 @@ function LogoutIcon() {
   );
 }
 
+function DocumentIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
 /** Nandi: the horns and voice bars of its logo, drawn like the other menu icons. */
 function NandiIcon() {
   return (
@@ -182,12 +196,12 @@ function VasukiIcon() {
 const CRUMBS = [
   { match: (p) => p.startsWith('/admin/employees/new'), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Add employee' }] },
   { match: (p) => /^\/admin\/employees\/[^/]+/.test(p), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Details' }] },
-  { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Website' }, { label: 'Contact' }] },
-  { match: (p) => p.startsWith('/admin/support'), trail: [{ label: 'Products' }, { label: 'Support' }] },
-  { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Products' }, { label: 'Payments' }] },
-  { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Products' }, { label: 'Nandi' }] },
-  { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Products' }, { label: 'Vasuki' }] },
-  { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'People' }, { label: 'Reports' }] },
+  { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Business' }, { label: 'Contact' }] },
+  { match: (p) => p.startsWith('/admin/support'), trail: [{ label: 'Business' }, { label: 'Support' }] },
+  { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Business' }, { label: 'Payments' }] },
+  { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Business' }, { label: 'Nandi' }] },
+  { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Business' }, { label: 'Vasuki' }] },
+  { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'Team' }, { label: 'Reports' }] },
   { match: (p) => p.startsWith('/admin/activity'), trail: [{ label: 'System' }, { label: 'Activity log' }] },
   { match: (p) => p.startsWith('/admin'), trail: [{ label: 'Employees' }] },
   { match: (p) => p === '/issues/new', trail: [{ label: 'Issues', to: '/issues' }, { label: 'New issue' }] },
@@ -207,6 +221,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/tasks'), trail: [{ label: 'Tasks' }] },
   { match: (p) => p.startsWith('/settings'), trail: [{ label: 'Settings' }] },
   { match: (p) => p.startsWith('/storage'), trail: [{ label: 'Storage' }] },
+  { match: (p) => p.startsWith('/documents'), trail: [{ label: 'Documents' }] },
   { match: (p) => p.startsWith('/notifications'), trail: [{ label: 'Notifications' }] },
   { match: (p) => p.startsWith('/profile'), trail: [{ label: 'Profile' }] },
   { match: (p) => p.startsWith('/home'), trail: [{ label: 'Home' }] },
@@ -218,6 +233,7 @@ export default function AdminLayout({ children }) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [folded, setFolded] = useState(readFolded);
   const footRef = useRef(null);
   const contactActive = pathname.startsWith('/admin/contact');
   const nandiActive = pathname.startsWith('/admin/nandi');
@@ -231,37 +247,76 @@ export default function AdminLayout({ children }) {
 
   const manager = isManager(user);
   const boss = isSuperAdmin(user);
+  const home = { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') };
+  const documents = { to: '/documents', label: 'Documents', icon: <DocumentIcon />, active: pathname.startsWith('/documents') };
   const sections = [
     {
       label: 'Workspace',
       items: [
-        { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') },
         { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
         { to: '/standup', label: 'Standup', icon: <StandupIcon />, active: pathname.startsWith('/standup') },
         { to: '/meetings', label: 'Meetings', icon: <MeetingIcon />, active: pathname.startsWith('/meetings') },
         { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
+        // Managers reach documents from the Employees page; HR work for others sits here; everyone else opens theirs from Profile.
+        ...(!manager && user.isHr ? [documents] : []),
       ],
     },
-    { label: 'Development', items: [{ to: '/issues', label: 'Issues', icon: <IssueIcon />, active: pathname.startsWith('/issues') }, { to: '/suggestions', label: 'Suggestions', icon: <IdeaIcon />, active: pathname.startsWith('/suggestions') }] },
+    {
+      label: 'Development',
+      items: [
+        { to: '/issues', label: 'Issues', icon: <IssueIcon />, active: pathname.startsWith('/issues') },
+        { to: '/suggestions', label: 'Suggestions', icon: <IdeaIcon />, active: pathname.startsWith('/suggestions') },
+      ],
+    },
     ...(manager ? [
       {
-        label: 'People',
+        label: 'Team',
         items: [
-          { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive },
+          { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: (pathname.startsWith('/admin') && !websiteActive) || pathname.startsWith('/documents') },
           { to: '/admin/reports', label: 'Reports', icon: <ChartIcon />, active: reportsActive },
         ],
       },
       {
-        label: 'Website',
+        label: 'Business',
         items: [
+          { to: '/admin/nandi', label: 'Nandi', icon: <NandiIcon />, active: nandiActive },
+          { to: '/admin/vasuki', label: 'Vasuki', icon: <VasukiIcon />, active: vasukiActive },
+          { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive },
+          { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive },
           { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
         ],
       },
-      { label: 'Products', items: [{ to: '/admin/nandi', label: 'Nandi', icon: <NandiIcon />, active: nandiActive }, { to: '/admin/vasuki', label: 'Vasuki', icon: <VasukiIcon />, active: vasukiActive }, { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive }, { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive }] },
-      { label: 'System', items: [...(boss ? [{ to: '/admin/activity', label: 'Activity log', icon: <HistoryIcon />, active: activityActive }] : []), { to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') }] },
     ] : []),
   ];
-  const trail = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;
+  // Pinned above the account chip, outside the scrolling list.
+  const system = manager ? [
+    ...(boss ? [{ to: '/admin/activity', label: 'Activity log', icon: <HistoryIcon />, active: activityActive }] : []),
+    { to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') },
+  ] : [];
+  const activeSection = sections.find((section) => section.items.some((item) => item.active))?.label;
+
+  function renderItem(item) {
+    return (
+      <Link key={item.to} to={item.to} className={`shell-item${item.active ? ' active' : ''}`} aria-current={item.active ? 'page' : undefined} title={collapsed ? item.label : undefined}>
+        <span className="shell-ico">{item.icon}</span>
+        <span>{item.label}</span>
+      </Link>
+    );
+  }
+
+  function saveFolded(next) {
+    setFolded(next);
+    try { window.localStorage.setItem(FOLDED_KEY, JSON.stringify(next)); } catch { /* not remembered */ }
+  }
+
+  // Opening a page always shows its group, even if the group was folded.
+  useEffect(() => {
+    if (activeSection && folded.includes(activeSection)) saveFolded(folded.filter((label) => label !== activeSection));
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const found = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;
+  // Managers open Documents from the Employees page.
+  const trail = manager && pathname.startsWith('/documents') ? [{ label: 'Employees', to: '/admin' }, ...found] : found;
 
   // A new page closes the mobile drawer and the account menu.
   useEffect(() => { setOpen(false); setMenuOpen(false); }, [pathname]);
@@ -298,18 +353,22 @@ export default function AdminLayout({ children }) {
         </div>
 
         <nav className="shell-nav" aria-label="Main">
-          {sections.map((section, i) => (
-            <div key={section.label} className="contents">
-              <div className={`shell-label${i > 0 ? ' shell-label-gap' : ''}`}>{section.label}</div>
-              {section.items.map((item) => (
-                <Link key={item.to} to={item.to} className={`shell-item${item.active ? ' active' : ''}`} aria-current={item.active ? 'page' : undefined} title={collapsed ? item.label : undefined}>
-                  <span className="shell-ico">{item.icon}</span>
-                  <span>{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          ))}
+          {renderItem(home)}
+          {sections.map((section) => {
+            const shut = folded.includes(section.label);
+            return (
+              <div key={section.label} className="shell-section">
+                <button type="button" className="shell-label" aria-expanded={!shut} onClick={() => saveFolded(shut ? folded.filter((label) => label !== section.label) : [...folded, section.label])}>
+                  <span>{section.label}</span>
+                  <span className={`shell-fold${shut ? '' : ' open'}`}><ChevronIcon size={12} /></span>
+                </button>
+                <div className={`shell-section-items${shut ? ' folded' : ''}`}>{section.items.map(renderItem)}</div>
+              </div>
+            );
+          })}
         </nav>
+
+        {system.length > 0 && <div className="shell-system">{system.map(renderItem)}</div>}
 
         <div className="shell-foot" ref={footRef}>
           {menuOpen && (
@@ -340,7 +399,6 @@ export default function AdminLayout({ children }) {
             </span>
             <span className={`shell-caret${menuOpen ? ' open' : ''}`}><ChevronIcon /></span>
           </button>
-          <small className="shell-copy">© NandiVex Technologies</small>
         </div>
       </aside>
       {open && <div className="shell-scrim" onClick={() => setOpen(false)} />}

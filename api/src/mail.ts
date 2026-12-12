@@ -77,8 +77,9 @@ function renderShell(s: Shell): string {
 const intro = (firstName: string, paragraph: string) =>
   `<p style="margin:0 0 6px;font-size:15px;line-height:1.65">Hello ${esc(firstName)},</p><p style="margin:0;font-size:15px;line-height:1.65;color:#3d3450">${paragraph}</p>`;
 
-async function send(to: string, subject: string, text: string, html: string, from: string = config.MAIL_FROM): Promise<void> {
+async function send(to: string, subject: string, text: string, html: string, from: string = config.MAIL_FROM, attachments?: { filename: string; content: Buffer; contentType: string }[]): Promise<void> {
   await transport.sendMail({
+    attachments,
     from,
     replyTo: config.MAIL_REPLY_TO,
     to,
@@ -97,6 +98,8 @@ interface LoginEmail {
   mustChangePassword: boolean;
   /** true when this is a reset rather than a brand new account. */
   reset: boolean;
+  /** A new joiner's offer letter, sent in the same email. */
+  offer?: { title: string; pdf: Buffer; fileName: string };
 }
 
 /** Sends the sign-in details. Throws if the mail server rejects it, so the caller can tell the admin. */
@@ -110,6 +113,7 @@ export async function sendLoginEmail(m: LoginEmail): Promise<void> {
     ? 'An administrator has set a new password for your account. Use the details below to sign in.'
     : `Your account has been created and you have been added as ${m.role}. Use the details below to sign in.`;
   const leadHtml = m.reset ? esc(lead) : `Your account has been created and you have been added as <strong>${esc(m.role)}</strong>. Use the details below to sign in.`;
+  const offerNote = m.offer ? `Your ${m.offer.title.toLowerCase()} is attached. Sign in to accept or decline it.` : '';
   const change = m.mustChangePassword
     ? 'For your security, you will be asked to choose a new password the first time you sign in.'
     : 'Please keep this password private and do not share it with anyone.';
@@ -118,6 +122,7 @@ export async function sendLoginEmail(m: LoginEmail): Promise<void> {
     `Hello ${firstName},`,
     '',
     lead,
+    ...(offerNote ? ['', offerNote] : []),
     '',
     'SIGN-IN DETAILS',
     `Sign-in page: ${loginUrl}`,
@@ -148,13 +153,14 @@ export async function sendLoginEmail(m: LoginEmail): Promise<void> {
     subject,
     preheader: `Sign in at ${webBase().replace(/^https?:\/\//, '')} with the details in this email.`,
     heading,
-    introHtml: intro(firstName, leadHtml),
+    introHtml: intro(firstName, offerNote ? `${leadHtml}<br><br>${esc(offerNote)}` : leadHtml),
     cardHtml: card,
     button: { label: 'Sign in to your account', url: loginUrl },
     noteHtml: `${esc(change)}<br>Nobody at NandiVex will ever ask you for this password. If you were not expecting this email, please let us know.`,
   });
 
-  await send(m.to, subject, text, html);
+  if (!m.offer) return send(m.to, subject, text, html);
+  await send(m.to, subject, text, html, config.MAIL_FROM_DOCUMENTS, [{ filename: m.offer.fileName, content: m.offer.pdf, contentType: 'application/pdf' }]);
 }
 
 interface ResetLinkEmail {
@@ -273,4 +279,48 @@ export async function sendProductCodeEmail(m: ProductCodeEmail): Promise<void> {
 
   // The billing address, under the name of the app that was bought.
   await send(m.to, subject, text, html, config.MAIL_FROM_BILLING.replace(/^[^<]*</, `${app} <`));
+}
+
+interface DocumentEmail {
+  to: string;
+  name: string;
+  /** The document's heading, e.g. "Offer of Employment". */
+  title: string;
+  reference: string;
+  /** Secret that opens the document without signing in. */
+  token: string;
+  needsResponse: boolean;
+  pdf: Buffer;
+  fileName: string;
+}
+
+/** Sends an HR document as a PDF with a link to read (and accept) it. Throws if the mail server rejects it. */
+export async function sendDocumentEmail(m: DocumentEmail): Promise<void> {
+  const url = `${webBase()}/document/${m.token}`;
+  const firstName = firstNameOf(m.name);
+  const subject = `${m.title} from ${COMPANY} (${m.reference})`;
+  const lead = m.needsResponse
+    ? `Please find your ${m.title.toLowerCase()} attached. Read it, then accept or decline it using the button below.`
+    : `Please find your ${m.title.toLowerCase()} attached. You can also open it using the button below.`;
+  const note = 'This link is personal to you, so please do not forward this email. If you were not expecting it, let us know.';
+
+  const text = [`Hello ${firstName},`, '', lead, '', `Open your document: ${url}`, '', note, '', `Need help? Write to ${HELP_EMAIL}.`, '', 'Regards,', COMPANY].join('\n');
+  const html = renderShell({
+    subject,
+    preheader: lead,
+    heading: m.title,
+    introHtml: intro(firstName, esc(lead)),
+    button: { label: m.needsResponse ? 'Read and respond' : 'Open document', url },
+    noteHtml: esc(note),
+  });
+
+  await transport.sendMail({
+    from: config.MAIL_FROM_DOCUMENTS,
+    replyTo: config.MAIL_REPLY_TO,
+    to: m.to,
+    subject,
+    text,
+    html,
+    attachments: [{ filename: m.fileName, content: m.pdf, contentType: 'application/pdf' }],
+  });
 }

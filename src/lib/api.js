@@ -1,6 +1,8 @@
 /* Tiny fetch wrapper for the NandiVex API. Sends the session cookie and turns failures into Errors
    with a readable message. In dev, /api is proxied to the API container (see vite.config.js). */
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+/** For links the browser opens itself, such as a PDF. */
+export const API_BASE = BASE;
 
 export class ApiError extends Error {
   constructor(message, status) {

@@ -15,6 +15,12 @@ const LABELS: Record<string, string> = {
   download_storage_file: 'downloaded a personal file of',
   contact_set_status: 'changed the status of a website message',
   contact_delete: 'deleted a website message',
+  give_hr: 'gave HR work to',
+  stop_hr: 'took HR work away from',
+  document_create: 'drafted a document for',
+  document_send: 'sent a document to',
+  document_withdraw: 'withdrew a document sent to',
+  document_delete: 'deleted a draft document for',
   bug_report_set_status: 'changed the status of a bug report',
   bug_report_delete: 'deleted a bug report',
 };
