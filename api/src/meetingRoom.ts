@@ -42,7 +42,7 @@ async function ensureRecording(meetingId: string) {
   try {
     const room = roomName(meetingId);
     if ((await egress.listEgress({ roomName: room, active: true })).length) return;
-    const file = new EncodedFileOutput({ fileType: EncodedFileType.MP4, filepath: `/recordings/${randomUUID()}.mp4` });
+    const file = new EncodedFileOutput({ fileType: EncodedFileType.MP4, filepath: `/recordings/${randomUUID()}.mp4`, disableManifest: true });
     const info = await egress.startRoomCompositeEgress(room, { file }, { audioOnly: true, encodingOptions: voice });
     await prisma.meetingRecording.create({ data: { meetingId, egressId: info.egressId } });
   } catch (err) {
