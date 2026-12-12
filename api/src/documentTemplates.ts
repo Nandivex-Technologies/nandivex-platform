@@ -22,14 +22,28 @@ export interface Template {
   /** Whether the person is asked to accept or decline. */
   needsResponse: boolean;
   fields: Field[];
+  /** Documents the person may be asked to bring on joining. The sender picks which; {{documents}} in the body is where they go. */
+  documents?: { key: string; label: string }[];
   body: string;
 }
 
 const UNPAID = 'There is no salary or stipend for the first two (2) months from your joining date, as set out in the company rules and terms. Compensation after this period will be as confirmed to you in writing.';
 
+/** What the joiner may be asked to bring. The sender chooses which ones, if any. */
+export const DOCUMENT_OPTIONS = [
+  { key: 'identity', label: 'Government photo identity and address proof (for example, Aadhaar)' },
+  { key: 'pan', label: 'PAN card' },
+  { key: 'education', label: 'Educational certificates and mark sheets' },
+  { key: 'previous', label: 'Relieving letter and recent salary slips from your previous employer, if any' },
+  { key: 'photos', label: 'Two passport-size photographs' },
+  { key: 'bank', label: 'Bank account details (a cancelled cheque or passbook copy)' },
+];
+export const DOCUMENTS_HEADING = 'Documents to bring on joining';
+
 const location: Field = { key: 'location', label: 'Work location', type: 'select', default: 'Remote', options: ['Remote', 'Hybrid', 'On-site'] };
 
 const reportingTo: Field = { key: 'reportingTo', label: 'Reporting to', type: 'text', default: 'Chandra Prakash Tiwari, Founder' };
+const responsibilities: Field = { key: 'responsibilities', label: 'Responsibilities (one on each line, optional)', type: 'textarea', optional: true };
 const address: Field = { key: 'address', label: 'Candidate address (optional)', type: 'textarea', optional: true };
 const compensation: Field = { key: 'compensation', label: 'Compensation (add the CTC here if it is decided)', type: 'textarea', default: UNPAID };
 const probation: Field = { key: 'probation', label: 'Probation period', type: 'text', default: '3 months' };
@@ -52,8 +66,10 @@ export const TEMPLATES: Template[] = [
       probation,
       noticePeriod,
       compensation,
+      responsibilities,
       address,
     ],
+    documents: DOCUMENT_OPTIONS,
     body: `To,
 {{name}}
 {{address}}
@@ -73,6 +89,8 @@ Compensation: {{compensation}}
 Probation: {{probation}}
 Notice period: {{noticePeriod}}
 
+{{responsibilities}}
+
 Terms and conditions
 • Confidentiality: keep all company, client and user information confidential, during and after your time with us, and share it only with written permission.
 • Ownership of work: code, designs, documents, inventions and other work you create for the company belong to NandiVex Technologies.
@@ -86,13 +104,7 @@ Terms and conditions
 • Misconduct: the company may end the employment without notice for misconduct or a serious breach of these terms.
 • Policies: follow the company's rules and policies as updated from time to time.
 
-Documents to bring on joining
-• Government photo identity and address proof (for example, Aadhaar)
-• PAN card
-• Educational certificates and mark sheets
-• Relieving letter and recent salary slips from your previous employer, if any
-• Two passport-size photographs
-• Bank account details (a cancelled cheque or passbook copy)
+{{documents}}
 
 Acceptance of this offer
 This offer is open till {{validTill}} and lapses if it is not accepted by then. To accept, please read this letter on the NandiVex portal or through the link in the email that carried it, agree to the terms and conditions, and choose Accept. The offer is subject to verification of the information and documents you provide.
@@ -112,6 +124,7 @@ We look forward to welcoming you to the team.`,
       probation,
       noticePeriod,
       compensation,
+      responsibilities,
       address,
     ],
     body: `To,
@@ -135,6 +148,8 @@ Notice period: {{noticePeriod}}
 
 Duties
 You will carry out the work assigned to you with care, honesty and professionalism, and report to {{reportingTo}}, or to any other person the company names.
+
+{{responsibilities}}
 
 Place of work
 Your work location is {{location}}. The company may change it when the work requires.
@@ -171,6 +186,27 @@ export function termsOf(body: string) {
   const end = lines.findIndex((l, i) => i > start && !l.trim());
   const rules = lines.slice(start + 1, end < 0 ? undefined : end).join('\n').trim();
   return rules.includes('•') ? rules : '';
+}
+
+/** The documents a letter asks the person to bring: the "•" lines under the "Documents to bring on joining" heading. */
+export function documentsOf(body: string) {
+  const lines = body.replace(/\r/g, '').split('\n');
+  const start = lines.findIndex((l) => l.trim().toLowerCase() === DOCUMENTS_HEADING.toLowerCase());
+  if (start < 0) return [] as string[];
+  const end = lines.findIndex((l, i) => i > start && !l.trim());
+  return lines.slice(start + 1, end < 0 ? undefined : end).map((l) => l.trim()).filter((l) => l.startsWith('•')).map((l) => l.slice(1).trim());
+}
+
+/** The built-in terms and conditions, used until the company saves its own in the settings. */
+export const DEFAULT_TERMS = termsOf(TEMPLATES[0].body);
+
+/** The letter with its terms and conditions (the lines under that heading) swapped for these. */
+export function withTerms(body: string, terms: string) {
+  const lines = body.split('\n');
+  const start = lines.findIndex((l) => l.trim().toLowerCase() === 'terms and conditions');
+  if (start < 0) return body;
+  const end = lines.findIndex((l, i) => i > start && !l.trim());
+  return [...lines.slice(0, start + 1), terms, ...(end < 0 ? [] : lines.slice(end))].join('\n');
 }
 
 export const templateOf = (kind: string) => TEMPLATES.find((t) => t.kind === kind);

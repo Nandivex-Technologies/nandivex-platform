@@ -775,3 +775,12 @@ model HrDocument {
   @@index([userId])
   @@index([email])
 }
+
+// Settings for the HR letters. There is only ever one row (id 1).
+model HrSettings {
+  id          Int      @id @default(1)
+  // The terms and conditions every new letter starts with. Empty means the built-in wording.
+  terms       String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}

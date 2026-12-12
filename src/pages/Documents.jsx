@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Checkbox from '../components/Checkbox.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import AnswerLetter from '../components/AnswerLetter.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
@@ -27,15 +28,53 @@ function StatusPill({ doc }) {
   return <span className={`inline-flex flex-none rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{label}</span>;
 }
 
+const DOCUMENTS_HEADING = 'Documents to bring on joining';
+const pickedKeys = (value) => (value ?? '').split(',').filter(Boolean);
+
+/** The "Documents to bring on joining" section for the chosen documents; '' when none are chosen. */
+function documentsBlock(template, value) {
+  const chosen = (template.documents ?? []).filter((d) => pickedKeys(value).includes(d.key));
+  return chosen.length ? [DOCUMENTS_HEADING, ...chosen.map((d) => `• ${d.label}`)].join('\n') : '';
+}
+
+/** Puts a new documents section into a letter the sender has already reworded: where the old one was, or before "Acceptance". */
+function swapDocuments(body, block) {
+  const lines = body.split('\n');
+  const start = lines.findIndex((l) => l.trim().toLowerCase() === DOCUMENTS_HEADING.toLowerCase());
+  if (start >= 0) {
+    const end = lines.findIndex((l, i) => i > start && !l.trim());
+    const stop = end < 0 ? lines.length : end;
+    // Without a section the blank line after it goes too, so no double gap is left.
+    const rest = lines.slice(stop + (block ? 0 : 1));
+    return [...lines.slice(0, start), ...(block ? [block] : []), ...rest].join('\n');
+  }
+  if (!block) return body;
+  const at = lines.findIndex((l) => /^acceptance/i.test(l.trim()));
+  return at < 0 ? `${body.replace(/\s+$/, '')}\n\n${block}` : [...lines.slice(0, at), block, '', ...lines.slice(at)].join('\n');
+}
+
+/** The "Responsibilities" section from one responsibility on each line; '' when none are written. */
+function responsibilitiesBlock(value) {
+  const items = (value ?? '').split('\n').map((l) => l.replace(/^[•*-]\s*/, '').trim()).filter(Boolean);
+  return items.length ? ['Responsibilities', ...items.map((t) => `• ${t}`)].join('\n') : '';
+}
+
 /** The template wording with the form's values put in. A value not typed yet stays as {{key}}. */
 function fill(template, values) {
   const dates = new Set(template.fields.filter((f) => f.type === 'date').map((f) => f.key));
   const optional = new Set(template.fields.filter((f) => f.optional).map((f) => f.key));
   // A line holding only an optional value that was left empty (the address) is dropped.
-  const kept = template.body.split('\n').filter((line) => {
+  // The {{documents}} line becomes the list of chosen documents, or goes with the blank line after it when none are chosen.
+  // The {{responsibilities}} line works the same way, from the lines the sender wrote.
+  const blocks = { documents: documentsBlock(template, values.documents), responsibilities: responsibilitiesBlock(values.responsibilities) };
+  const lines = template.body.split('\n');
+  const kept = lines.filter((line, i) => {
     const only = /^\{\{(\w+)\}\}$/.exec(line.trim());
+    if (only && only[1] in blocks) return Boolean(blocks[only[1]]);
+    const before = /^\{\{(\w+)\}\}$/.exec((lines[i - 1] ?? '').trim());
+    if (!lines[i].trim() && before && before[1] in blocks && !blocks[before[1]]) return false;
     return !(only && optional.has(only[1]) && !(values[only[1]] || '').trim());
-  }).join('\n');
+  }).join('\n').replace('{{documents}}', blocks.documents).replace('{{responsibilities}}', blocks.responsibilities);
   return kept.replace(/\{\{(\w+)\}\}/g, (match, key) => {
     const value = (values[key] || '').trim();
     if (!value) return match;
@@ -43,16 +82,50 @@ function fill(template, values) {
   });
 }
 
+const TERMS_HEADING = 'terms and conditions';
+const MAX_BODY = 12000;
+
+/** A letter is kept as one text. For editing it is shown as two: the wording, and the rules under the "Terms and conditions" heading. */
+function splitTerms(body) {
+  const lines = body.split('\n');
+  const start = lines.findIndex((l) => l.trim().toLowerCase() === TERMS_HEADING);
+  if (start < 0) return { main: body, terms: '' };
+  const end = lines.findIndex((l, i) => i > start && !l.trim());
+  const stop = end < 0 ? lines.length : end;
+  return { main: [...lines.slice(0, start + 1), ...lines.slice(stop)].join('\n'), terms: lines.slice(start + 1, stop).join('\n') };
+}
+
+/** The other way: the rules go back under the heading, or at the end if the heading was removed. */
+function joinTerms(main, terms) {
+  // One block of lines: a blank line would end the terms early, so blank lines are left out.
+  const clean = terms.split('\n').filter((l) => l.trim()).join('\n');
+  if (!clean) return main;
+  const lines = main.split('\n');
+  const start = lines.findIndex((l) => l.trim().toLowerCase() === TERMS_HEADING);
+  if (start < 0) return `${main.replace(/\s+$/, '')}\n\nTerms and conditions\n${clean}`;
+  return [...lines.slice(0, start + 1), clean, ...lines.slice(start + 1)].join('\n');
+}
+
 const Label = ({ children }) => <span className="mb-1.5 block text-sm font-semibold">{children}</span>;
 
 function Editor({ doc, seed, templates, people, roles, onSaved, onCancel }) {
   const { user } = useSession();
   const toast = useToast();
-  const defaults = (kind) => Object.fromEntries(templates.find((t) => t.kind === kind).fields.map((f) => [f.key, f.default ?? '']));
+  const defaults = (kind) => {
+    const t = templates.find((x) => x.kind === kind);
+    // Every document is asked for until the sender chooses otherwise.
+    return { ...Object.fromEntries(t.fields.map((f) => [f.key, f.default ?? ''])), ...(t.documents ? { documents: t.documents.map((d) => d.key).join(',') } : {}) };
+  };
   const [kind, setKind] = useState(doc?.kind ?? seed?.kind ?? templates[0].kind);
   const [personId, setPersonId] = useState(doc?.userId ?? '');
   const [fields, setFields] = useState(() => {
     const start = doc?.fields ?? { ...defaults(seed?.kind ?? templates[0].kind), ...seed?.fields };
+    // A draft made before the documents could be chosen: read them from its wording.
+    const own = doc && templates.find((t) => t.kind === doc.kind);
+    if (own?.documents && start.documents === undefined) {
+      const listed = new Set(doc.body.split('\n').map((l) => l.replace(/^•\s*/, '').trim()));
+      start.documents = own.documents.filter((d) => listed.has(d.label)).map((d) => d.key).join(',');
+    }
     // Drafts made before the two were one field may carry only a designation.
     return start.role || !start.designation ? start : { ...start, role: roles.find((r) => r.toLowerCase() === start.designation.toLowerCase()) ?? (isSuperAdmin(user) ? '' : start.designation) };
   });
@@ -64,6 +137,8 @@ function Editor({ doc, seed, templates, people, roles, onSaved, onCancel }) {
     const saved = doc && templates.find((t) => t.kind === doc.kind);
     return !doc || (saved && fill(saved, { ...doc.fields, name: doc.name }) === doc.body) ? null : doc.body;
   });
+  // What is typed in the terms box, so a new line at its end stays; null while it simply follows the letter.
+  const [termsDraft, setTermsDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   // What the preview is drawing, taken when the button is pressed; null while it is closed.
   const [shown, setShown] = useState(null);
@@ -83,15 +158,29 @@ function Editor({ doc, seed, templates, people, roles, onSaved, onCancel }) {
   // One field: the role is also the designation in the letter. Someone on the portal already has theirs.
   const role = ((joining ? fields.role : person?.role) ?? '').trim();
   const body = wording ?? fill(template, { ...fields, designation: role, name });
+  const { main, terms: letterTerms } = splitTerms(body);
+  const terms = termsDraft ?? letterTerms;
+  // The terms a new letter starts with (from the settings), for this person.
+  const defaultTerms = splitTerms(fill(template, { ...fields, designation: role, name })).terms;
   const set = (key, value) => setFields((f) => ({ ...f, [key]: value }));
+  // Documents to bring: a switch for whether any are asked for, and which. The letter follows, or is edited in place if reworded.
+  const picked = pickedKeys(fields.documents);
+  const [lastPicked, setLastPicked] = useState(() => (pickedKeys(fields.documents).length ? pickedKeys(fields.documents) : (templates.find((t) => t.kind === kind)?.documents ?? []).map((d) => d.key)));
+  function chooseDocuments(keys) {
+    const value = keys.join(',');
+    set('documents', value);
+    if (keys.length) setLastPicked(keys);
+    if (wording !== null) setWording(swapDocuments(body, documentsBlock(template, value)));
+  }
 
   function changeKind(next) {
     setKind(next);
     setWording(null);
+    setTermsDraft(null);
     setFields((f) => ({ ...defaults(next), ...Object.fromEntries(Object.entries(f).filter(([key, value]) => value && ['location', 'role'].includes(key))) }));
   }
 
-  const values = () => ({ ...Object.fromEntries(template.fields.map((f) => [f.key, fields[f.key] ?? ''])), role, designation: role });
+  const values = () => ({ ...Object.fromEntries(template.fields.map((f) => [f.key, fields[f.key] ?? ''])), ...(template.documents ? { documents: fields.documents ?? '' } : {}), role, designation: role });
 
   function preview() {
     const what = { kind, name: name.trim(), fields: values(), body };
@@ -165,13 +254,48 @@ function Editor({ doc, seed, templates, people, roles, onSaved, onCancel }) {
         )))}
       </div>
 
+      {template.documents && (
+        <fieldset className="space-y-3 rounded-xl border border-line p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <legend className="text-sm font-semibold">Documents to bring on joining</legend>
+              <p className="mt-0.5 text-[13px] text-muted">{picked.length ? 'The letter lists these, and the email reminds the person to keep them ready.' : 'Off: the letter and the email do not ask for any documents.'}</p>
+            </div>
+            <button type="button" role="switch" aria-checked={picked.length > 0} aria-label="Ask for documents" onClick={() => chooseDocuments(picked.length ? [] : lastPicked)}
+              className={`relative h-6 w-11 flex-none rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${picked.length ? 'bg-accent' : 'bg-line'}`}>
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${picked.length ? 'left-[22px]' : 'left-0.5'}`} />
+            </button>
+          </div>
+          {picked.length > 0 && (
+            <div className="grid gap-2.5 border-t border-line pt-3 sm:grid-cols-2">
+              {template.documents.map((d) => (
+                <Checkbox key={d.key} checked={picked.includes(d.key)} onChange={(e) => {
+                  const next = template.documents.map((x) => x.key).filter((k) => (k === d.key ? e.target.checked : picked.includes(k)));
+                  // Unticking the last one switches the section off.
+                  chooseDocuments(next);
+                }}>{d.label}</Checkbox>
+              ))}
+            </div>
+          )}
+        </fieldset>
+      )}
+
       <label className="block">
         <span className="mb-1.5 flex items-center justify-between gap-3 text-sm font-semibold">
           Letter wording
-          {wording !== null && <button type="button" onClick={() => setWording(null)} className="text-[13px] font-semibold text-accent hover:underline">Reset to template</button>}
+          {wording !== null && <button type="button" onClick={() => { setWording(null); setTermsDraft(null); }} className="text-[13px] font-semibold text-accent hover:underline">Reset to template</button>}
         </span>
-        <textarea value={body} onChange={(e) => setWording(e.target.value)} rows={18} maxLength={12000} className="field resize-y leading-relaxed" />
-        <span className="mt-1.5 block text-[13px] text-muted">{wording === null ? 'Follows the details above. Once you type here, the details stop updating it.' : 'You changed the wording, so the details above no longer update it.'}</span>
+        <textarea value={main} onChange={(e) => setWording(joinTerms(e.target.value, terms))} rows={14} maxLength={Math.max(0, MAX_BODY - terms.length)} className="field resize-y leading-relaxed" />
+        <span className="mt-1.5 block text-[13px] text-muted">{wording === null ? 'Follows the details above. Once you type here, the details stop updating it.' : 'You changed the wording, so the details above no longer update it.'} The “Terms and conditions” heading marks where the terms below go.</span>
+      </label>
+
+      <label className="block">
+        <span className="mb-1.5 flex items-center justify-between gap-3 text-sm font-semibold">
+          Terms and conditions
+          {terms.trim() !== defaultTerms.trim() && <button type="button" onClick={() => { setTermsDraft(null); if (wording !== null) setWording(joinTerms(main, defaultTerms)); }} className="text-[13px] font-semibold text-accent hover:underline">Use the default terms</button>}
+        </span>
+        <textarea value={terms} onChange={(e) => { setTermsDraft(e.target.value); setWording(joinTerms(main, e.target.value)); }} rows={11} maxLength={Math.max(0, MAX_BODY - main.length)} className="field resize-y leading-relaxed" />
+        <span className="mt-1.5 block text-[13px] text-muted">One term on each line, starting with •. The person agrees to exactly this text when they accept the letter. Changing it here changes this letter only; the default terms are kept under Default terms.</span>
       </label>
 
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
@@ -347,7 +471,12 @@ function ManageDocuments({ embedded = false }) {
           {embedded ? <h2 className="text-lg">Manage letters</h2> : <h1 className="text-2xl">HR letters</h1>}
           <p className="mt-1 text-sm text-muted">{boss ? 'Letters for HR and admin roles are yours to write. HR writes the rest.' : writes ? 'Letters for employees and interns. The Founder writes for HR and admin roles.' : 'Letters are written by HR, and by the Founder for HR and admin roles.'}</p>
         </div>
-        {writes && <button type="button" className="btn-solid" disabled={!list} onClick={() => { setSeed(null); setEditing(null); }}>New document</button>}
+        {writes && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Link to="/documents/terms" className="btn-line">Default terms</Link>
+            <button type="button" className="btn-solid" disabled={!list} onClick={() => { setSeed(null); setEditing(null); }}>New document</button>
+          </div>
+        )}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {!list && !error && <LoadingSkeleton />}
