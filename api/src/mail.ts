@@ -290,6 +290,8 @@ interface DocumentEmail {
   /** Secret that opens the document without signing in. */
   token: string;
   needsResponse: boolean;
+  /** Documents the person is asked to bring on joining, if the letter lists any. */
+  bring?: string[];
   pdf: Buffer;
   fileName: string;
 }
@@ -302,14 +304,15 @@ export async function sendDocumentEmail(m: DocumentEmail): Promise<void> {
   const lead = m.needsResponse
     ? `Please find your ${m.title.toLowerCase()} attached. Read it, then accept or decline it using the button below.`
     : `Please find your ${m.title.toLowerCase()} attached. You can also open it using the button below.`;
+  const bring = m.bring ?? [];
   const note = 'This link is personal to you, so please do not forward this email. If you were not expecting it, let us know.';
 
-  const text = [`Hello ${firstName},`, '', lead, '', `Open your document: ${url}`, '', note, '', `Need help? Write to ${HELP_EMAIL}.`, '', 'Regards,', COMPANY].join('\n');
+  const text = [`Hello ${firstName},`, '', lead, '', `Open your document: ${url}`, ...(bring.length ? ['', 'Please keep these ready to bring on your joining day:', ...bring.map((b) => `- ${b}`)] : []), '', note, '', `Need help? Write to ${HELP_EMAIL}.`, '', 'Regards,', COMPANY].join('\n');
   const html = renderShell({
     subject,
     preheader: lead,
     heading: m.title,
-    introHtml: intro(firstName, esc(lead)),
+    introHtml: intro(firstName, esc(lead)) + (bring.length ? `<p style="margin:16px 0 6px;font-weight:600">Please keep these ready to bring on your joining day:</p><ul style="margin:0;padding-left:20px">${bring.map((b) => `<li style="margin:3px 0">${esc(b)}</li>`).join('')}</ul>` : ''),
     button: { label: m.needsResponse ? 'Read and respond' : 'Open document', url },
     noteHtml: esc(note),
   });

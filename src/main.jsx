@@ -57,6 +57,7 @@ const Activity = APP_ENABLED ? lazy(() => import('./pages/admin/Activity.jsx')) 
 const Storage = APP_ENABLED ? lazy(() => import('./pages/Storage.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 const Documents = APP_ENABLED ? lazy(() => import('./pages/Documents.jsx')) : null;
+const DocumentTerms = APP_ENABLED ? lazy(() => import('./pages/DocumentTerms.jsx')) : null;
 const DocumentLink = APP_ENABLED ? lazy(() => import('./pages/DocumentLink.jsx')) : null;
 
 /* The tab title follows the page. index.html only carries a neutral fallback, so signed-in pages never say "Sign in". */
@@ -70,6 +71,7 @@ const TITLES = [
   ['/tasks/new', 'New task'],
   ['/tasks', 'Tasks'],
   ['/storage', 'Storage'],
+  ['/documents/terms', 'Default terms'],
   ['/documents', 'Documents'],
   ['/document', 'Your document'],
   ['/announcements', 'Announcements'],
@@ -129,6 +131,7 @@ function App() {
                 <Route path="/settings" element={<RequireAuth manager><Settings /></RequireAuth>} />
                 <Route path="/storage" element={<Storage />} />
                 <Route path="/documents" element={<Documents />} />
+                <Route path="/documents/terms" element={<DocumentTerms />} />
                 <Route path="/issues" element={<Issues />} />
                 <Route path="/issues/new" element={<IssueNew />} />
                 <Route path="/issues/:id" element={<IssueDetail />} />

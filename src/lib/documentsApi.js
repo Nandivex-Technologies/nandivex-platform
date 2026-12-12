@@ -35,3 +35,8 @@ export const answerMine = (id, body) => api(`/documents/${id}/respond`, { method
 /* The emailed link: no sign-in needed. */
 export const openDocumentLink = async (token) => (await api(`/document-links/${encodeURIComponent(token)}`)).document;
 export const answerDocument = async (token, body) => (await api(`/document-links/${encodeURIComponent(token)}/respond`, { method: 'POST', body })).document;
+
+/** The terms and conditions new letters start from: { terms, custom, builtIn }. */
+export const getTerms = () => api('/documents/terms');
+export const saveTerms = (terms) => api('/documents/terms', { method: 'PUT', body: { terms } });
+export const resetTerms = () => api('/documents/terms', { method: 'DELETE' });

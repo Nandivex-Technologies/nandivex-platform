@@ -7,7 +7,7 @@ import { clearSession, requireAuth, requireHr } from '../auth';
 import { getBlob } from '../blobStore';
 import { prisma } from '../db';
 import { renderLetter } from '../documentPdf';
-import { TEMPLATES, templateOf, termsOf } from '../documentTemplates';
+import { DEFAULT_TERMS, documentsOf, TEMPLATES, templateOf, termsOf, withTerms } from '../documentTemplates';
 import { sendDocumentEmail } from '../mail';
 import { notify, notifyManagers } from '../notify';
 import { founderWrites, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema } from '../roles';
@@ -160,7 +160,7 @@ async function deliver(doc: HrDocument, email: string) {
   const next = await prisma.hrDocument.update({ where: { id: doc.id }, data: { email, tokenHash: hash(token), status: 'sent', sentAt: new Date() } });
   const template = templateOf(next.kind)!;
   try {
-    await sendDocumentEmail({ to: next.email, name: next.name, title: template.title, reference: reference(next), token, needsResponse: template.needsResponse, pdf: await pdfOf(next), fileName: fileName(next) });
+    await sendDocumentEmail({ to: next.email, name: next.name, title: template.title, reference: reference(next), token, needsResponse: template.needsResponse, bring: documentsOf(next.body), pdf: await pdfOf(next), fileName: fileName(next) });
   } catch (err) {
     console.error('document email failed', err);
     await prisma.hrDocument.update({ where: { id: doc.id }, data: { tokenHash: doc.tokenHash, status: doc.status, sentAt: doc.sentAt } });
@@ -303,7 +303,37 @@ documentsRouter.get('/joiners', async (_req, res) => {
   res.json({ joiners: list });
 });
 
-documentsRouter.get('/templates', (_req, res) => res.json({ templates: TEMPLATES }));
+const savedTerms = async () => (await prisma.hrSettings.findUnique({ where: { id: 1 } }))?.terms ?? null;
+
+// New letters start from these terms. A letter keeps the terms it was written with, so changing them here never touches a draft or a sent letter.
+documentsRouter.get('/templates', async (_req, res) => {
+  const terms = await savedTerms();
+  res.json({ templates: terms ? TEMPLATES.map((t) => ({ ...t, body: withTerms(t.body, terms) })) : TEMPLATES });
+});
+
+documentsRouter.get('/terms', async (_req, res) => {
+  const saved = await savedTerms();
+  res.json({ terms: saved ?? DEFAULT_TERMS, custom: Boolean(saved), builtIn: DEFAULT_TERMS });
+});
+
+const termsBody = z.object({ terms: z.string().trim().min(1, 'Write the terms.').max(6000, 'Keep the terms under 6000 characters.') });
+
+documentsRouter.put('/terms', async (req, res) => {
+  const parsed = termsBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  // One block of lines: a blank line would end the terms early.
+  const terms = parsed.data.terms.replace(/\r/g, '').split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+  if (!terms.split('\n').every((l) => l.startsWith('•'))) return res.status(400).json({ error: 'Start every line with •, one term on each line.' });
+  const stray = [...terms.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).find((k) => !['probation', 'noticePeriod'].includes(k));
+  if (stray) return res.status(400).json({ error: `{{${stray}}} cannot be used here. Only {{probation}} and {{noticePeriod}} can.` });
+  await prisma.hrSettings.upsert({ where: { id: 1 }, create: { id: 1, terms, updatedById: req.user!.id }, update: { terms, updatedById: req.user!.id } });
+  res.json({ terms, custom: true, builtIn: DEFAULT_TERMS });
+});
+
+documentsRouter.delete('/terms', async (req, res) => {
+  await prisma.hrSettings.upsert({ where: { id: 1 }, create: { id: 1, terms: null, updatedById: req.user!.id }, update: { terms: null, updatedById: req.user!.id } });
+  res.json({ terms: DEFAULT_TERMS, custom: false, builtIn: DEFAULT_TERMS });
+});
 
 documentsRouter.get('/', async (req, res) => {
   const rows = await prisma.hrDocument.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 });
