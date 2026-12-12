@@ -16,23 +16,6 @@
   color-scheme: light;
 }
 
-/* The small arrow beside the microphone and camera buttons. */
-.meeting-room .meeting-devices .lk-button {
-  margin-left: -10px;
-  height: 22px;
-  width: 22px;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid rgb(var(--c-line));
-  border-radius: 999px;
-  background: rgb(var(--c-surface));
-  color: rgb(var(--c-ink));
-  box-shadow: 0 1px 3px rgba(27, 20, 38, 0.12);
-  align-self: flex-end;
-}
-.meeting-room .meeting-devices .lk-button::after { margin: -3px 0 0; }
-.meeting-room .meeting-devices { align-self: flex-end; }
-
 .meeting-room[data-lk-theme='default'] .meeting-leave {
   display: inline-flex;
   height: 48px;
@@ -48,7 +31,7 @@
 }
 .meeting-room[data-lk-theme='default'] .meeting-leave:hover { background: #b91c1c; }
 @media (max-width: 639px) {
-  .meeting-room[data-lk-theme='default'] .meeting-leave { height: 44px; padding: 0 14px; }
+  .meeting-room[data-lk-theme='default'] .meeting-leave { height: 40px; padding: 0 11px; }
 }
 
 /* Signal strength, top right of each person. */
@@ -76,7 +59,14 @@
 /* A person's card while their camera is off. */
 .meeting-room .meeting-tile { background: radial-gradient(90% 90% at 50% 40%, rgb(var(--c-surface)) 0%, rgb(var(--c-tint)) 100%); }
 
-/* Phones: no room for the device arrows; the join screen chooses devices. */
-@media (max-width: 639px) {
-  .meeting-room .meeting-devices { display: none; }
+/* A reaction rising from the bottom of the meeting. */
+.meeting-room .meeting-float { animation: meeting-rise 3.4s ease-out forwards; }
+@keyframes meeting-rise {
+  0% { transform: translateY(20px) scale(0.6); opacity: 0; }
+  12% { transform: translateY(-20px) scale(1.1); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(-52vh) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-room .meeting-float { animation: none; }
 }

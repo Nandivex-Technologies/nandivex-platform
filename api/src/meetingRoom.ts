@@ -3,7 +3,7 @@ import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import express, { Router } from 'express';
 import {
-  AudioCodec, EgressClient, EgressStatus, EncodedFileOutput, EncodedFileType, EncodingOptions, RoomServiceClient, TrackType, WebhookReceiver,
+  AudioCodec, EgressClient, EgressStatus, EncodedFileOutput, EncodedFileType, EncodingOptions, RoomServiceClient, TrackSource, TrackType, WebhookReceiver,
 } from 'livekit-server-sdk';
 import { newKey, putBlob } from './blobStore';
 import { config } from './config';
@@ -28,6 +28,23 @@ const isRecorder = (p?: { identity: string; permission?: { hidden: boolean } }) 
 /** Disconnects everyone. A room that was never opened is not an error. */
 export async function closeRoom(meetingId: string) {
   await rooms?.deleteRoom(roomName(meetingId)).catch(() => {});
+}
+
+/** Mutes the microphone of one person, or of everyone but `except`. */
+export async function muteRoom(meetingId: string, identity: string | null, except: string) {
+  if (!rooms) return;
+  const room = roomName(meetingId);
+  const people = await rooms.listParticipants(room).catch(() => []);
+  for (const p of people) {
+    if (identity ? p.identity !== identity : p.identity === except || isRecorder(p)) continue;
+    for (const t of p.tracks) {
+      if (t.source === TrackSource.MICROPHONE && !t.muted) await rooms.mutePublishedTrack(room, p.identity, t.sid, true).catch(() => {});
+    }
+  }
+}
+
+export async function removeFromRoom(meetingId: string, identity: string) {
+  await rooms?.removeParticipant(roomName(meetingId), identity).catch(() => {});
 }
 
 // Speech needs less than music, so ask for 64 kbps AAC. The recorder may still write more (about 120 kbps, ~55 MB an hour, in local tests).
@@ -98,6 +115,20 @@ export async function settleRecordings() {
   }
 }
 
+/** Everyone still marked as inside leaves now: the meeting is over. */
+export async function closeVisits(meetingId: string, at = new Date()) {
+  await prisma.meetingVisit.updateMany({ where: { meetingId, leftAt: null }, data: { leftAt: at } });
+}
+
+/** Keeps the attendance: one row for each connection, opened when it joins and closed when it leaves. */
+async function recordVisit(meetingId: string, p: { sid: string; identity: string; name: string; joinedAt: bigint }, at: Date, left: boolean) {
+  const joinedAt = p.joinedAt ? new Date(Number(p.joinedAt) * 1000) : at;
+  const visit = { meetingId, sid: p.sid, userId: p.identity, name: p.name || 'Guest', joinedAt };
+  // The two events can arrive in either order.
+  await prisma.meetingVisit.upsert({ where: { sid: p.sid }, create: { ...visit, leftAt: left ? at : null }, update: {} });
+  if (left) await prisma.meetingVisit.updateMany({ where: { sid: p.sid, leftAt: null }, data: { leftAt: at } });
+}
+
 export const livekitWebhookRouter = Router();
 
 livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), async (req, res) => {
@@ -107,10 +138,15 @@ livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), asy
   if (!event) return res.status(401).json({ error: 'Bad request.' });
 
   const meetingId = meetingIdOf(event.room?.name ?? '');
+  const at = event.createdAt ? new Date(Number(event.createdAt) * 1000) : new Date();
   // Nobody stays in a meeting that is over.
   if (event.event === 'participant_joined' && meetingId && !isRecorder(event.participant)) {
     const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true } });
     if (!meeting || meeting.endedAt) await closeRoom(meetingId);
+    else if (event.participant) await recordVisit(meetingId, event.participant, at, false);
+  }
+  if (event.event === 'participant_left' && meetingId && event.participant && !isRecorder(event.participant)) {
+    if (await prisma.meeting.count({ where: { id: meetingId } })) await recordVisit(meetingId, event.participant, at, true);
   }
   // Recording starts with the first sound (a microphone, or a screen shared with its audio), so a room someone only
   // looked into stays unrecorded.
@@ -121,6 +157,7 @@ livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), asy
   // Everyone left. Before the start time this is only someone who looked in early.
   if (event.event === 'room_finished' && meetingId) {
     await prisma.meeting.updateMany({ where: { id: meetingId, endedAt: null, startsAt: { lte: new Date() } }, data: { endedAt: new Date() } });
+    await closeVisits(meetingId, at);
   }
   if (event.event === 'egress_ended' && event.egressInfo && recordingOn) {
     const file = event.egressInfo.fileResults[0];

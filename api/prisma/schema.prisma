@@ -723,9 +723,25 @@ model Meeting {
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   recordings    MeetingRecording[]
+  visits        MeetingVisit[]
   attendees     MeetingAttendee[]
 
   @@index([startsAt])
+}
+
+// One stay in a portal meeting: someone who leaves and comes back has two.
+model MeetingVisit {
+  id        String    @id @default(uuid())
+  meetingId String
+  meeting   Meeting   @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  // LiveKit's id for this one connection.
+  sid       String    @unique
+  userId    String
+  name      String
+  joinedAt  DateTime
+  leftAt    DateTime?
+
+  @@index([meetingId])
 }
 
 // The sound of a meeting held in the portal. Its organiser, Admins and the Super Admin may hear it.

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { LiveKitRoom } from '@livekit/components-react';
 import { DisconnectReason, VideoPresets } from 'livekit-client';
 import '@livekit/components-styles';
@@ -15,6 +15,13 @@ import { noiseContext, noiseFilterSupported } from '../lib/noiseFilter.js';
 import { useSession } from '../lib/session.jsx';
 import { endMeeting, getMeeting, joinMeeting } from '../lib/teamApi.js';
 import { useWakeLock } from '../lib/useWakeLock.js';
+
+// Which meeting this tab is in, so that a refresh goes straight back into it.
+const LIVE = 'nv-meeting-live';
+const live = {
+  get: () => { try { return sessionStorage.getItem(LIVE); } catch { return null; } },
+  set: (id) => { try { if (id) sessionStorage.setItem(LIVE, id); else sessionStorage.removeItem(LIVE); } catch { /* private mode */ } },
+};
 
 /** /meetings/:id/room: a check of camera and microphone, then the portal's own video meeting, over the whole window. */
 export default function MeetingRoom() {
@@ -33,19 +40,46 @@ export default function MeetingRoom() {
 
   useEffect(() => {
     getMeeting(id).then((m) => {
-      if (!m.canJoin) setError(m.joinNote || 'You cannot join this meeting.');
-      else setMeeting(m);
+      if (!m.canJoin) { live.set(null); setError(m.joinNote || 'You cannot join this meeting.'); } else setMeeting(m);
     }).catch((e) => setError(e.message));
   }, [id]);
   const closeDialog = useCallback(() => setEnding(false), []);
   useWakeLock(!!pass);
 
+  // Leaving is always asked first: the Leave button, the browser's Back and closing or refreshing the tab.
+  const leaving = useRef(false);
+  const [asking, setAsking] = useState(false);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => !!pass && !leaving.current && currentLocation.pathname !== nextLocation.pathname);
+  const stay = useCallback(() => { setAsking(false); if (blocker.state === 'blocked') blocker.reset(); }, [blocker]);
+  function leave() {
+    leaving.current = true;
+    live.set(null);
+    setAsking(false);
+    if (blocker.state === 'blocked') blocker.proceed();
+    else navigate('/meetings', { replace: true });
+  }
+  useEffect(() => {
+    if (!pass) return undefined;
+    const warn = (e) => { if (!leaving.current) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pass]);
+
+  const rejoined = useRef(false);
+  useEffect(() => {
+    if (!meeting || rejoined.current) return;
+    rejoined.current = true;
+    if (live.get() === id) join();
+  }, [meeting]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function join() {
     setJoining(true);
     // Started from this click, so the browser allows the noise filter's audio.
-    if (prefs.noise && noiseFilterSupported) noiseContext();
+    if (noiseFilterSupported) noiseContext();
     try {
+      leaving.current = false;
       setPass(await joinMeeting(id));
+      live.set(id);
     } catch (err) {
       toast.error(err.message);
       setJoining(false);
@@ -53,9 +87,19 @@ export default function MeetingRoom() {
   }
 
   function left(reason) {
+    // A refresh or a closed tab disconnects too; that must not move the page, or the refresh would lose the meeting.
+    if (leaving.current || reason === DisconnectReason.CLIENT_INITIATED) return;
     if (reason === DisconnectReason.ROOM_DELETED) toast.success('The meeting has ended.');
     else if (reason === DisconnectReason.DUPLICATE_IDENTITY) toast.error('You joined this meeting from another tab or device, so this one was closed.');
     else if (reason === DisconnectReason.PARTICIPANT_REMOVED) toast.error('You were removed from the meeting.');
+    else {
+      toast.error('The connection was lost. Join again.');
+      setPass(null);
+      setJoining(false);
+      return;
+    }
+    leaving.current = true;
+    live.set(null);
     navigate('/meetings', { replace: true });
   }
 
@@ -74,7 +118,8 @@ export default function MeetingRoom() {
 
   // Fixed for the whole call: changing devices inside the room goes through the device menus.
   const roomOptions = useMemo(() => ({
-    adaptiveStream: true,
+    // pixelDensity: sharp pictures on high resolution screens too.
+    adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
     // The browser's own echo, noise and volume control is always on; the noise filter works on top of it.
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true },
@@ -104,8 +149,18 @@ export default function MeetingRoom() {
           onDisconnected={left} onError={(e) => toast.error(e.message)}
           onMediaDeviceFailure={() => toast.error('Could not use the camera or microphone. Allow it in the browser and try again.')}
           className="flex h-full flex-col">
-          <MeetingStage pass={pass} noise={prefs.noise} setNoise={(noise) => setPrefs({ ...prefs, noise })} onEnd={() => setEnding(true)} />
+          <MeetingStage meetingId={id} pass={pass} onEnd={() => setEnding(true)} onLeave={() => setAsking(true)} />
         </LiveKitRoom>
+      )}
+      {(asking || blocker.state === 'blocked') && (
+        <div className="text-ink">
+          <Dialog title="Leave the meeting?" description="The meeting goes on without you. You can join again while it is running." onClose={stay}>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={stay} className="btn-line">Stay</button>
+              <button type="button" onClick={leave} className="btn border-red-600 bg-red-600 text-white hover:bg-red-700">Leave</button>
+            </div>
+          </Dialog>
+        </div>
       )}
       {ending && (
         <div className="text-ink">

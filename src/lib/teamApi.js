@@ -71,6 +71,8 @@ export const getMeeting = (id) => api(`/meetings/${id}`).then((r) => r.meeting);
 export const meetingRoomStatus = () => api('/meetings/room-status').then((r) => r.enabled);
 export const joinMeeting = (id) => api(`/meetings/${id}/join`, { method: 'POST' });
 export const endMeeting = (id) => api(`/meetings/${id}/end`, { method: 'POST' });
+export const muteInMeeting = (id, identity) => api(`/meetings/${id}/mute`, { method: 'POST', body: { identity } });
+export const removeFromMeeting = (id, identity) => api(`/meetings/${id}/remove`, { method: 'POST', body: { identity } });
 export const meetingRecording = (id, recordingId) => apiBlob(`/meetings/${id}/recordings/${recordingId}`);
 export const listMeetingPeople = () => api('/meetings/people').then((r) => r.people);
 export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
