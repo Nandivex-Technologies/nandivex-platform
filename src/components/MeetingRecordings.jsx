@@ -42,11 +42,11 @@ function Recording({ meetingId, r, label, title }) {
   );
 }
 
-/** A meeting's recordings. The server sends them only to the organiser, Admins and the Super Admin. */
+/** A meeting's recordings. The server sends them only to the organiser, Admins, Co-Founders and the Super Admin. */
 export default function MeetingRecordings({ meetingId, recordings, title }) {
   return (
     <div className="rounded-xl border border-line px-4 py-3">
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Audio recording · organiser, Admins and Super Admin only</p>
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Audio recording · organiser, Admins, Co-Founders and Super Admin only</p>
       <ul className="space-y-3">
         {recordings.map((r, i) => <Recording key={r.id} meetingId={meetingId} r={r} label={recordings.length > 1 ? `Part ${i + 1}` : 'Meeting'} title={title} />)}
       </ul>

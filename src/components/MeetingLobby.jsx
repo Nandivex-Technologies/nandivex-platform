@@ -170,7 +170,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
               </label>
             )}
             {meeting.recorded && (
-              <p className="flex items-start gap-2 text-[12px] text-muted"><span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />The sound of this meeting is recorded. Only the organiser, Admins and the Super Admin can listen to it.</p>
+              <p className="flex items-start gap-2 text-[12px] text-muted"><span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />The sound of this meeting is recorded. Only the organiser, Admins, Co-Founders and the Super Admin can listen to it.</p>
             )}
             <button type="button" onClick={onJoin} disabled={joining} className="btn-solid hidden w-full justify-center !py-3.5 text-[15px] lg:flex">{joining ? 'Joining…' : 'Join now'}</button>
           </div>

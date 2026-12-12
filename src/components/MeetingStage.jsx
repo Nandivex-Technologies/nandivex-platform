@@ -249,7 +249,7 @@ export default function MeetingStage({ pass, noise, setNoise, onEnd }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {recording && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-600" role="status" title={pass.recorded ? 'Recorded for the organiser, Admins and the Super Admin' : undefined}><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />Recording audio</span>}
+          {recording && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-600" role="status" title={pass.recorded ? 'Recorded for the organiser, Admins, Co-Founders and the Super Admin' : undefined}><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />Recording audio</span>}
           {pass.canEnd && <button type="button" onClick={onEnd} className="rounded-full bg-red-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-red-700">End meeting</button>}
         </div>
       </header>
