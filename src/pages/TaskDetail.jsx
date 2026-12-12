@@ -376,7 +376,7 @@ export default function TaskDetail() {
             footer={
               <>
                 <p className="text-[13px] text-muted">{task.draft.length === 0 ? 'Add at least one link or file to hand in.' : `${task.draft.length} item${task.draft.length > 1 ? 's' : ''} ready.`}</p>
-                <button type="button" onClick={submit} disabled={busy || task.draft.length === 0} className="btn-solid sm:ml-auto">{busy ? 'Handing in…' : 'Hand in for review'}</button>
+                <button type="button" onClick={submit} disabled={busy || task.draft.length === 0} className="btn-solid sm:ml-auto">{busy ? 'Submitting…' : 'Submit for review'}</button>
               </>
             }
           >
@@ -399,7 +399,7 @@ export default function TaskDetail() {
             hint="Check the proof above. Approve it, or send it back and say what is missing."
             footer={
               <>
-                <button type="button" onClick={() => decide('reject')} disabled={busy} className="btn-line !border-red-500/50 !text-red-600 hover:!bg-red-500/10">Send back</button>
+                <button type="button" onClick={() => decide('reject')} disabled={busy} className="btn-line !border-red-500/50 !text-red-600 hover:!bg-red-500/10">Request changes</button>
                 <button type="button" onClick={() => decide('approve')} disabled={busy} className="btn-solid sm:ml-auto">Approve</button>
               </>
             }

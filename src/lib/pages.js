@@ -1,0 +1,21 @@
+/* One place for what each signed-in page is called. The sidebar and the breadcrumb both read from here,
+   so a page never has two names. Change a name here and it changes everywhere. */
+export const PAGE = {
+  home: { label: 'Home', to: '/home' },
+  tasks: { label: 'Tasks', to: '/tasks' },
+  issues: { label: 'Issues', to: '/issues' },
+  standup: { label: 'Daily standup', to: '/standup' },
+  meetings: { label: 'Meetings', to: '/meetings' },
+  suggestions: { label: 'Suggestions', to: '/suggestions' },
+  storage: { label: 'Storage', to: '/storage' },
+  documents: { label: 'HR letters', to: '/documents' },
+  employees: { label: 'Employees', to: '/admin' },
+  reports: { label: 'Reports', to: '/admin/reports' },
+  nandi: { label: 'Nandi', to: '/admin/nandi' },
+  vasuki: { label: 'Vasuki', to: '/admin/vasuki' },
+  support: { label: 'Support', to: '/admin/support' },
+  payments: { label: 'Payments', to: '/admin/payments' },
+  contact: { label: 'Website enquiries', to: '/admin/contact' },
+  activity: { label: 'Activity log', to: '/admin/activity' },
+  settings: { label: 'Workspace settings', to: '/settings' },
+};

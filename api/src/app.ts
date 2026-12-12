@@ -45,7 +45,7 @@ export function createApp() {
     message: { error: 'Too many requests. Please wait a moment and try again.' },
   }));
   // Public endpoints for the marketing website (nandivex.com): no cookies, and only the website's origins may call them.
-  app.use('/public/contact', cors({ origin: publicOrigins, methods: ['POST'] }), publicContactRouter);
+  app.use('/public/contact', cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicContactRouter);
   // Bug reports come from inside the apps, not from a browser, so no CORS origin is allowed.
   for (const product of Object.values(products)) app.use(`/public/${product.key}/bug-reports`, publicBugReportRouter(product));
   for (const product of Object.values(products)) app.use(`/public/${product.key}`, cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicProductRouter(product));

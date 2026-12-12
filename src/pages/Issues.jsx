@@ -49,7 +49,7 @@ export default function Issues() {
           <h1 className="text-2xl">Issues</h1>
           <p className="mt-1 text-sm text-muted">Anyone can raise one. The people looking after that area fix it, and only the person who raised it can approve.</p>
         </div>
-        <Link to="/issues/new" className="btn-solid w-full justify-center sm:w-auto">Raise an issue</Link>
+        <Link to="/issues/new" className="btn-solid w-full justify-center sm:w-auto">Report issue</Link>
       </div>
 
       {hasMine && (

@@ -244,11 +244,20 @@ model ContactMessage {
   company   String?
   topic     String?
   budget    String?
+  source    String?
   message   String
   status    ContactStatus @default(NEW)
   createdAt DateTime      @default(now())
 
   @@index([status, createdAt])
+}
+
+// The "How did you hear about us?" choices on the website's contact form. Founder, Co-Founder and Admin manage them.
+model ContactSource {
+  id        String   @id @default(uuid())
+  label     String   @unique
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
 }
 
 // PENDING: waiting for the assignee's proof. SUBMITTED: proof is waiting for a manager. REJECTED: the manager sent it

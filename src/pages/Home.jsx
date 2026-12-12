@@ -129,7 +129,7 @@ export default function Home() {
 
         {manager && !boss && (
           <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-72" role="group" aria-label="Which view">
-            {[['mine', 'My work'], ['admin', 'Admin']].map(([key, label]) => (
+            {[['mine', 'My work'], ['admin', 'Team overview']].map(([key, label]) => (
               <button key={key} type="button" aria-pressed={company === (key === 'admin')} onClick={() => setParams(key === 'admin' ? { view: 'admin' } : {}, { replace: true })}
                 className={`flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${company === (key === 'admin') ? 'bg-accent text-white' : 'text-muted hover:text-accent'}`}>{label}</button>
             ))}
@@ -141,18 +141,18 @@ export default function Home() {
         {company && (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             <Stat label="People" value={people ? people.length : '–'} to="/admin" tone="stable" />
-            <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks" tone={overdue ? 'danger' : 'stable'} />
-            <Stat label="In review" value={taskCount(['submitted'])} to="/tasks" tone={inReview ? 'warn' : 'ok'} />
+            <Stat label="Open tasks" value={taskCount(['pending', 'rejected', 'missed'])} to="/tasks?view=people&status=open" tone={overdue ? 'danger' : 'stable'} />
+            <Stat label="Awaiting review" value={taskCount(['submitted'])} to="/tasks?view=people&status=submitted" tone={inReview ? 'warn' : 'ok'} />
             <Stat label="New messages" value={unhandled ?? '–'} to="/admin/contact" tone={unhandled ? 'danger' : 'ok'} />
             <Stat label="Inactive 12h+" value={away} to="/admin" tone={away ? 'warn' : 'ok'} className="col-span-2 lg:col-span-1" />
           </div>
         )}
 
+        {user && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} team={company} />}
+
         {company && <HomeCharts tasks={allTasks} />}
 
         {user && !company && <MyCharts userId={user.id} tasks={myTasks} withTasks={canHaveTasks(user.role)} />}
-
-        {user && (boss || !company) && <HomeToday userId={user.id} tasks={myTasks} allTasks={allTasks} />}
 
         {user && !company && <MyStorage />}
 
