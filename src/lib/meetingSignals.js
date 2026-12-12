@@ -8,7 +8,7 @@ import { RoomEvent } from 'livekit-client';
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '👏', '🎉'];
 export const EMOJIS = [...REACTIONS, '😀', '😊', '😍', '🤔', '😅', '😎', '😢', '😡', '🙏', '👌', '🙌', '💯', '🔥', '✅', '❌', '👋', '🤝', '💪', '⭐', '🚀', '☕', '🎯', '👀', '💡'];
 
-export function useMeetingSignals() {
+export function useMeetingSignals(hostId) {
   const room = useRoomContext();
   const [hands, setHands] = useState({}); // identity -> when the hand went up
   const [floating, setFloating] = useState([]);
@@ -47,12 +47,16 @@ export function useMeetingSignals() {
     if (data.type === 'hand') {
       hand(from.identity, !!data.up);
       if (data.up) notice(`${from.name || 'Someone'} raised a hand ✋`);
+    } else if (data.type === 'lower' && from.identity === hostId) {
+      // The host asked for all hands down.
+      myHand.current = false;
+      setHands({});
     } else if (data.type === 'emoji' && EMOJIS.includes(data.emoji)) {
       float(data.emoji, from.name || 'Guest');
     } else if (data.type === 'react' && typeof data.messageId === 'string' && EMOJIS.includes(data.emoji)) {
       mark(data.messageId, data.emoji, from.identity, !!data.on);
     }
-  }, []);
+  }, [hostId]);
   const { send } = useDataChannel('nv', receive);
   const sender = useRef(send);
   sender.current = send;
@@ -79,6 +83,11 @@ export function useMeetingSignals() {
       myHand.current = up;
       hand(me().identity, up);
       publish({ type: 'hand', up });
+    },
+    lowerAll() {
+      myHand.current = false;
+      setHands({});
+      publish({ type: 'lower' });
     },
     emoji(emoji) {
       float(emoji, 'You');

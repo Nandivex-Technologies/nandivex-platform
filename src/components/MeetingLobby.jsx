@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMediaDevices, usePreviewTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import Avatar from './Avatar.jsx';
 import Icon from './meetingIcons.jsx';
+import Select from './Select.jsx';
 
 const IST = { timeZone: 'Asia/Kolkata' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { ...IST, weekday: 'long', day: 'numeric', month: 'long' });
@@ -45,15 +46,13 @@ function MicLevel({ track }) {
 function DeviceSelect({ kind, icon, label, value, onChange, disabled }) {
   const devices = useMediaDevices({ kind });
   if (!devices.length) return null;
+  const options = [{ value: 'default', label: 'Default' },
+    ...devices.filter((d) => d.deviceId && d.deviceId !== 'default').map((d, i) => ({ value: d.deviceId, label: d.label || `${label} ${i + 1}` }))];
   return (
-    <label className="block min-w-0">
+    <div className="min-w-0">
       <span className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-muted"><Icon name={icon} size={14} />{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled}
-        className="w-full truncate rounded-xl border border-line bg-surface px-3 py-2.5 text-[16px] sm:text-[13.5px] text-ink outline-none focus:border-accent focus:ring-4 focus:ring-accent/15 disabled:opacity-50 [color-scheme:light] [&>option]:bg-white [&>option]:text-ink">
-        <option value="">Default</option>
-        {devices.filter((d) => d.deviceId && d.deviceId !== 'default').map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `${label} ${i + 1}`}</option>)}
-      </select>
-    </label>
+      <Select aria-label={label} value={value || 'default'} options={options} onChange={(v) => onChange(v === 'default' ? '' : v)} disabled={disabled} />
+    </div>
   );
 }
 
@@ -65,7 +64,9 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
     audio: prefs.mic ? { deviceId: prefs.audioDevice || undefined } : false,
     video: prefs.cam ? { deviceId: prefs.videoDevice || undefined } : false,
   }), [prefs.mic, prefs.cam, prefs.audioDevice, prefs.videoDevice]);
-  const tracks = usePreviewTracks(options, () => setProblem('Could not use the camera or microphone. Allow them for this site in the browser, then try again.'));
+  // The same function every time: a new one makes usePreviewTracks close and reopen the camera on each render.
+  const failed = useCallback(() => setProblem('Could not use the camera or microphone. Allow them for this site in the browser, then try again.'), []);
+  const tracks = usePreviewTracks(options, failed);
   const video = tracks?.find((t) => t.kind === Track.Kind.Video);
   const audio = tracks?.find((t) => t.kind === Track.Kind.Audio);
   const videoEl = useRef(null);

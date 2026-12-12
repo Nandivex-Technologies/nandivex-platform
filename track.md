@@ -308,3 +308,6 @@
 [2026-12-12 23:36:48 IST] [Claude] Co-Founders need no meeting approval and can approve like Admins (also hear recordings).
 [2026-12-13 00:12:16 IST] [Claude] Meetings upgrades (sharp screen share, noise filter always on, rejoin after refresh, leave confirm, host first, chat emoji and reactions, raise hand, pin, full screen, host mute/remove); tested locally, not committed or deployed.
 [2026-12-13 00:15:44 IST] [Claude] Meetings attendance report (join, leave, absent) after a meeting ends; tested locally, not committed or deployed.
+[2026-12-13 00:21:34 IST] [Claude] Merged PR #132 (meeting upgrades and attendance) and deployed to app.nandivex.com; API health and migration checked.
+[2026-12-13 00:47:42 IST] [Claude] Meetings polish (lobby camera restart fix, delete dialog text, no outside link, time now, early join only for organiser and managers, invite photos, custom device dropdowns, new icons and emoji, hand and signal colours); tested locally, not committed or deployed.
+[2026-12-13 00:55:02 IST] [Claude] Meetings layout (tiles resize with the number of people, pin, full screen and back, layout choice, floating window, hide own video, hold Space to talk, lower all hands, join notices at top); tested locally, not committed or deployed.

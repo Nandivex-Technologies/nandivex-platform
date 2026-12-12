@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
 import Checkbox from '../components/Checkbox.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
@@ -7,14 +8,15 @@ import TimePicker from '../components/TimePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useSession } from '../lib/session.jsx';
 import { isMeetingApprover } from '../data/roles.js';
-import { getMeeting, listMeetingPeople, meetingRoomStatus, saveMeeting } from '../lib/teamApi.js';
+import { getMeeting, listMeetingPeople, saveMeeting } from '../lib/teamApi.js';
 
 // Meeting times are entered and shown in the picker as India time.
 const ist = (d) => new Date(d.getTime() + 5.5 * 3600 * 1000).toISOString();
 const ymd = (d) => ist(d).slice(0, 10);
 
 function toDraft(meeting) {
-  if (!meeting) return { title: '', date: '', time: '', link: '', agenda: '', attendeeIds: [] };
+  // A new meeting starts at today and the time now.
+  if (!meeting) return { title: '', date: ymd(new Date()), time: ist(new Date()).slice(11, 16), link: '', agenda: '', attendeeIds: [] };
   const at = new Date(meeting.startsAt);
   return { id: meeting.id, title: meeting.title, date: ymd(at), time: ist(at).slice(11, 16), link: meeting.link, agenda: meeting.agenda, attendeeIds: meeting.attendees.map((a) => a.id) };
 }
@@ -27,9 +29,6 @@ function MeetingForm({ meeting }) {
   const [people, setPeople] = useState(null);
   const [busy, setBusy] = useState(false);
   const manager = isMeetingApprover(user.role);
-  // With the portal's own room, the outside link is optional.
-  const [rooms, setRooms] = useState(false);
-  useEffect(() => { meetingRoomStatus().then(setRooms).catch(() => {}); }, []);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   // The organiser is always invited, so they are not in the list.
   const organiser = meeting?.byId ?? user.id;
@@ -37,7 +36,7 @@ function MeetingForm({ meeting }) {
 
   const others = draft.attendeeIds.filter((id) => id !== organiser);
   const everyone = people?.length > 0 && people.every((p) => others.includes(p.id));
-  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && (rooms || draft.link.trim()) && others.length > 0;
+  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && others.length > 0;
 
   async function submit(e) {
     e.preventDefault();
@@ -68,11 +67,6 @@ function MeetingForm({ meeting }) {
             <div><span className="mb-1.5 block text-sm font-semibold">Time</span><TimePicker value={draft.time} onChange={(time) => set({ time })} label="Meeting time" /></div>
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">Joining link {rooms && <span className="font-normal text-muted">(optional)</span>}</span>
-            <input type="url" required={!rooms} value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://meet.google.com/…" className="field" />
-            {rooms && <span className="mt-1.5 block text-[12.5px] text-muted">Leave it empty to meet here in the portal. Add a link only for an outside app.</span>}
-          </label>
-          <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Agenda <span className="font-normal text-muted">(optional)</span></span>
             <textarea value={draft.agenda} onChange={(e) => set({ agenda: e.target.value })} rows={3} maxLength={2000} className="field resize-y" />
           </label>
@@ -81,10 +75,18 @@ function MeetingForm({ meeting }) {
             {!people ? <LoadingSkeleton variant="cards" count={2} /> : (
               <div className="space-y-3 rounded-xl border border-line p-4">
                 <Checkbox checked={everyone} onChange={(e) => set({ attendeeIds: e.target.checked ? people.map((p) => p.id) : [] })}><span className="font-semibold">Everyone</span></Checkbox>
-                <div className="grid gap-2.5 border-t border-line pt-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {people.map((p) => (
-                    <Checkbox key={p.id} checked={others.includes(p.id)} onChange={(e) => set({ attendeeIds: e.target.checked ? [...others, p.id] : others.filter((id) => id !== p.id) })}>{p.name}</Checkbox>
-                  ))}
+                <div className="grid gap-2.5 border-t border-line pt-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {people.map((p) => {
+                    const on = others.includes(p.id);
+                    return (
+                      <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 transition focus-within:ring-4 focus-within:ring-accent/20 ${on ? 'border-accent bg-tint' : 'border-line hover:border-accent/50 hover:bg-soft'}`}>
+                        <input type="checkbox" className="sr-only" checked={on} onChange={(e) => set({ attendeeIds: e.target.checked ? [...others, p.id] : others.filter((id) => id !== p.id) })} />
+                        <Avatar user={p} path={`/employees/${p.id}/photo`} defer className="grid h-10 w-10 flex-none place-items-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-accent-dark text-[13px] font-bold text-white" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
+                        <span aria-hidden="true" className={`grid h-5 w-5 flex-none place-items-center rounded-full border text-[12px] font-bold ${on ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-transparent'}`}>✓</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             )}

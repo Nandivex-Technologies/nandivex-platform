@@ -100,7 +100,7 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
               )}
               {!past && m.status === 'approved' && m.link && <a href={m.link} target="_blank" rel="noreferrer noopener" className="btn-solid !py-2 text-[13px]">Join meeting</a>}
               {m.canJoin && <Link to={`/meetings/${m.id}/room`} className="btn-solid !py-2 text-[13px]">Join meeting</Link>}
-              {!past && m.status === 'approved' && m.inPortal && !m.canJoin && !m.ended && new Date(m.startsAt) > Date.now() && <span className="text-[12.5px] text-muted">Join opens 15 min before</span>}
+              {!past && m.status === 'approved' && m.inPortal && !m.canJoin && !m.ended && new Date(m.startsAt) > Date.now() && <span className="text-[12.5px] text-muted">{m.joinNote}</span>}
               {m.canManage && !past && <Link to={`/meetings/${m.id}/edit`} className="btn-line !py-2 text-[13px]">Edit</Link>}
               {m.canDelete && <button type="button" onClick={onCancel} className="btn-line !py-2 text-[13px] !text-red-600">{past ? 'Delete' : 'Cancel meeting'}</button>}
             </div>
@@ -126,6 +126,13 @@ export default function Meetings() {
 
   const load = useCallback(() => listMeetings(past).then((m) => { setList(m); setError(''); }).catch((e) => setError(e.message)), [past]);
   useEffect(() => { setList(null); load(); }, [load]);
+  // Shows the Join button by itself when the next meeting opens.
+  useEffect(() => {
+    const waits = (list ?? []).map((m) => Date.parse(m.opensAt) - Date.now()).filter((ms) => ms > 0);
+    if (!waits.length) return undefined;
+    const timer = setTimeout(load, Math.min(...waits, 3600_000) + 1000);
+    return () => clearTimeout(timer);
+  }, [list, load]);
 
   async function remove() {
     setBusy(true);
@@ -190,7 +197,7 @@ export default function Meetings() {
         </Dialog>
       )}
       {removing && (
-        <Dialog title={past ? 'Delete this meeting?' : 'Cancel this meeting?'} description={`"${removing.title}" will be removed${removing.recordings?.length ? ', along with its recording' : ''}{past ? '.' : ', and the people invited will be told.'}`} onClose={closeRemove}>
+        <Dialog title={past ? 'Delete this meeting?' : 'Cancel this meeting?'} description={`"${removing.title}" will be removed${removing.recordings?.length ? ', along with its recording' : ''}${past ? '.' : ', and the people invited will be told.'}`} onClose={closeRemove}>
           <div className="flex justify-end gap-3">
             <button type="button" onClick={closeRemove} className="btn-line">Keep</button>
             <button type="button" onClick={remove} disabled={busy} className="btn border-red-600 bg-red-600 text-white hover:bg-red-700">{busy ? 'Removing…' : past ? 'Delete' : 'Cancel meeting'}</button>

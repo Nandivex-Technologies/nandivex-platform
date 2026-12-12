@@ -7,7 +7,7 @@ import { deleteBlobs, getBlob } from '../blobStore';
 import { config } from '../config';
 import { prisma } from '../db';
 import { closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
-import { attendance, roomOpen } from '../meetingRules';
+import { attendance, ROOM_OPENS_MS, roomOpen } from '../meetingRules';
 import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
 
@@ -44,13 +44,18 @@ const mayHear = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover
 const mayDelete = (m: Row, me: Me) => mayChange(m, me) && (!m.recordings.length || mayRun(m, me));
 const attendeesOf = (m: Row) => m.attendees.map((a) => ({ id: a.user.id, name: a.user.name, photoVersion: a.user.photoUpdatedAt?.getTime() ?? null })).sort((a, b) => a.name.localeCompare(b.name));
 /** A meeting without an outside link is held in the portal's own room. Only the people invited may enter it. */
+/** The organiser and managers may come in early; everyone else from the time set. */
+const mayComeEarly = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
+const opensAt = (m: Row, me: Me) => new Date(m.startsAt.getTime() - (mayComeEarly(m, me) ? ROOM_OPENS_MS : 0));
+const istTime = (d: Date) => d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).toUpperCase();
 /** Why this person cannot enter the meeting's room right now, or null when they can. */
 const joinProblem = (m: Row, me: Me) => {
   if (!roomsOn || m.link) return 'This meeting is held in an outside app.';
   if (m.status !== 'approved') return 'This meeting is not approved yet.';
   if (!m.attendees.some((a) => a.userId === me.id)) return 'You are not invited to this meeting.';
   if (m.endedAt) return 'This meeting has ended.';
-  if (!roomOpen(m.startsAt, m.minutes)) return Date.now() < m.startsAt.getTime() ? 'You can join from 15 minutes before the start.' : 'This meeting has ended.';
+  if (Date.now() < opensAt(m, me).getTime()) return `You can join at ${istTime(opensAt(m, me))} IST.`;
+  if (!roomOpen(m.startsAt, m.minutes)) return 'This meeting has ended.';
   return null;
 };
 const mayJoin = (m: Row, me: Me) => !joinProblem(m, me);
@@ -64,6 +69,7 @@ export const presentMeeting = (m: Row, me: Me) => ({
   // Held in the portal (no outside link), and whether this person can enter right now.
   inPortal: roomsOn && !m.link,
   canJoin: mayJoin(m, me),
+  opensAt: opensAt(m, me).toISOString(),
   joinNote: roomsOn && !m.link ? joinProblem(m, me) ?? '' : '',
   ended: !!m.endedAt,
   recorded: recordingOn && roomsOn && !m.link,
@@ -109,7 +115,8 @@ meetingsRouter.get('/room-status', (_req, res) => {
 
 /** Names to invite from. */
 meetingsRouter.get('/people', async (_req, res) => {
-  res.json({ people: await prisma.user.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }) });
+  const people = await prisma.user.findMany({ select: { id: true, name: true, photoUpdatedAt: true }, orderBy: { name: 'asc' } });
+  res.json({ people: people.map((p) => ({ id: p.id, name: p.name, photoVersion: p.photoUpdatedAt?.getTime() ?? null })) });
 });
 
 meetingsRouter.get('/:id', async (req, res) => {

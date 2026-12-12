@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useIsMuted, useIsSpeaking } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import Avatar from './Avatar.jsx';
+import Emoji, { withEmoji } from './Emoji.jsx';
 import Icon from './meetingIcons.jsx';
 import { lit } from './MeetingControls.jsx';
 import { EMOJIS, REACTIONS } from '../lib/meetingSignals.js';
@@ -11,7 +12,7 @@ const heading = 'px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-mu
 const small = 'grid h-8 w-8 flex-none place-items-center rounded-full text-muted hover:bg-tint';
 
 /** A person who is in the room. The host and Super Admin can mute or remove the others. */
-function Here({ participant, person, host, handUp, moderate }) {
+function Here({ participant, person, host, handUp, moderate, pinned, onPin }) {
   const speaking = useIsSpeaking(participant);
   const muted = useIsMuted({ participant, source: Track.Source.Microphone });
   const [asking, setAsking] = useState(false);
@@ -24,7 +25,10 @@ function Here({ participant, person, host, handUp, moderate }) {
         {host && <span className="font-semibold text-accent"> (Host)</span>}
         {participant.isLocal && <span className="text-muted"> (you)</span>}
       </span>
-      {handUp && <span title="Hand raised">✋</span>}
+      {handUp && <span title="Hand raised"><Emoji e="✋" size={22} /></span>}
+      {!asking && onPin && (
+        <button type="button" onClick={onPin} aria-pressed={pinned} aria-label={pinned ? `Unpin ${name}` : `Pin ${name}`} title={pinned ? 'Unpin' : 'Pin to the big view'} className={`${small} ${pinned ? '!bg-accent !text-white' : ''}`}><Icon name="pin" size={15} /></button>
+      )}
       {asking ? (
         <>
           <button type="button" onClick={() => { setAsking(false); moderate.remove(participant.identity); }} className="rounded-full bg-red-600 px-3 py-1 text-[12px] font-semibold text-white">Remove</button>
@@ -42,7 +46,7 @@ function Here({ participant, person, host, handUp, moderate }) {
   );
 }
 
-export function People({ participants, attendees, hostId, hands, moderate }) {
+export function People({ participants, attendees, hostId, hands, moderate, pinned, onPin }) {
   const here = new Set(participants.map((p) => p.identity));
   const waiting = attendees.filter((a) => !here.has(a.id)).sort((a, b) => (b.id === hostId) - (a.id === hostId));
   return (
@@ -52,7 +56,7 @@ export function People({ participants, attendees, hostId, hands, moderate }) {
           <p className={heading}>In the meeting · {participants.length}</p>
           {moderate && participants.length > 1 && <button type="button" onClick={() => moderate.mute()} className="rounded-full px-2 pb-1 text-[12px] font-semibold text-accent hover:underline">Mute all</button>}
         </div>
-        <ul>{participants.map((p) => <Here key={p.identity} participant={p} person={attendees.find((a) => a.id === p.identity)} host={p.identity === hostId} handUp={!!hands[p.identity]} moderate={moderate} />)}</ul>
+        <ul>{participants.map((p) => <Here key={p.identity} participant={p} person={attendees.find((a) => a.id === p.identity)} host={p.identity === hostId} handUp={!!hands[p.identity]} moderate={moderate} pinned={pinned === p.identity} onPin={participants.length > 1 ? () => onPin(p.identity) : undefined} />)}</ul>
       </div>
       {waiting.length > 0 && (
         <div>
@@ -74,7 +78,7 @@ export function People({ participants, attendees, hostId, hands, moderate }) {
 function EmojiGrid({ emojis, onPick, className }) {
   return (
     <div className={className}>
-      {emojis.map((e) => <button key={e} type="button" onClick={() => onPick(e)} aria-label={e} className="grid h-8 w-8 place-items-center rounded-lg text-[18px] hover:bg-soft">{e}</button>)}
+      {emojis.map((e) => <button key={e} type="button" onClick={() => onPick(e)} aria-label={e} className="grid h-9 w-9 place-items-center rounded-lg transition hover:scale-125 hover:bg-soft"><Emoji e={e} size={24} /></button>)}
     </div>
   );
 }
@@ -86,7 +90,7 @@ function Message({ message, hostId, reactions, onReact, me }) {
     <li className={`group ${mine ? 'text-right' : ''}`}>
       <p className="text-[11px] text-muted">{mine ? 'You' : message.from?.name}{message.from?.identity === hostId && ' (Host)'}</p>
       <div className={`mt-0.5 flex items-center gap-1 ${mine ? 'flex-row-reverse' : ''}`}>
-        <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left text-[13.5px] ${mine ? 'bg-accent text-white' : 'bg-soft'}`}>{message.message}</p>
+        <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left text-[13.5px] ${mine ? 'bg-accent text-white' : 'bg-soft'}`}>{withEmoji(message.message)}</p>
         <button type="button" onClick={() => setPicking((v) => !v)} aria-label="React to this message" aria-expanded={picking}
           className={`${small} opacity-0 focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100`}><Icon name="smile" size={16} /></button>
       </div>
@@ -95,7 +99,7 @@ function Message({ message, hostId, reactions, onReact, me }) {
         <div className={`mt-1 flex flex-wrap gap-1 ${mine ? 'justify-end' : ''}`}>
           {Object.entries(reactions).map(([emoji, who]) => (
             <button key={emoji} type="button" onClick={() => onReact(message.id, emoji)} aria-pressed={who.includes(me)}
-              className={`rounded-full border px-2 py-0.5 text-[12px] ${who.includes(me) ? 'border-accent bg-tint' : 'border-line bg-surface'}`}>{emoji} {who.length}</button>
+              className={`rounded-full border px-2 py-0.5 text-[12px] ${who.includes(me) ? 'border-accent bg-tint' : 'border-line bg-surface'}`}><Emoji e={emoji} size={16} /> {who.length}</button>
           ))}
         </div>
       )}
