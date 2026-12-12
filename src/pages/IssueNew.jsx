@@ -74,7 +74,7 @@ export default function IssueNew() {
   return (
     <form noValidate onSubmit={submit} className="space-y-5 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8">
       <header>
-        <h1 className="text-2xl">Raise an issue</h1>
+        <h1 className="text-2xl">Report issue</h1>
         <p className="mt-1 text-sm text-muted">Say where the problem is and what happens.</p>
       </header>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
@@ -111,7 +111,7 @@ export default function IssueNew() {
       </div>
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/issues" className="btn-line justify-center">Cancel</Link>
-        <button type="submit" disabled={busy || !ready} className="btn-solid">{busy ? 'Raising…' : 'Raise issue'}</button>
+        <button type="submit" disabled={busy || !ready} className="btn-solid">{busy ? 'Reporting…' : 'Report issue'}</button>
       </div>
       {open && (
         <Modal title={open.name} wide onClose={close}>

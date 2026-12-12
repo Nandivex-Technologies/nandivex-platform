@@ -329,7 +329,7 @@ export default function ProductCodes({ product, name }) {
                         </button>
                         {c.revokedAt ? (
                           <button type="button" onClick={() => setRemoving({ ...c, mode: 'unrevoke' })} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-emerald-700 transition hover:bg-emerald-500/10 disabled:opacity-40">
-                            Unrevoke
+                            Restore code
                           </button>
                         ) : (
                           <button type="button" onClick={() => setRemoving({ ...c, mode: 'revoke' })} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10 disabled:opacity-40">
@@ -348,7 +348,7 @@ export default function ProductCodes({ product, name }) {
 
       {removing && (
         <Dialog
-          title={removing.mode === 'delete' ? 'Delete this code?' : removing.mode === 'unrevoke' ? 'Unrevoke this code?' : 'Revoke this code?'}
+          title={removing.mode === 'delete' ? 'Delete this code?' : removing.mode === 'unrevoke' ? 'Restore access code?' : 'Revoke this code?'}
           description={removing.mode === 'unrevoke'
             ? `${removing.display} works again. The plan is not changed, it still ends on ${dateOf(removing.validUntil)}. The person enters the same code on their phone again.`
             : removing.mode === 'delete'
@@ -360,7 +360,7 @@ export default function ProductCodes({ product, name }) {
         >
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button type="button" onClick={close} className="btn-line">Cancel</button>
-            <button type="button" onClick={confirmRemove} disabled={busy} className={`btn text-white ${removing.mode === 'unrevoke' ? 'border-emerald-600 bg-emerald-600 hover:bg-emerald-700' : 'border-red-600 bg-red-600 hover:bg-red-700'}`}>{busy ? 'Working…' : removing.mode === 'delete' ? 'Delete forever' : removing.mode === 'unrevoke' ? 'Unrevoke' : 'Revoke'}</button>
+            <button type="button" onClick={confirmRemove} disabled={busy} className={`btn text-white ${removing.mode === 'unrevoke' ? 'border-emerald-600 bg-emerald-600 hover:bg-emerald-700' : 'border-red-600 bg-red-600 hover:bg-red-700'}`}>{busy ? 'Working…' : removing.mode === 'delete' ? 'Delete forever' : removing.mode === 'unrevoke' ? 'Restore code' : 'Revoke'}</button>
           </div>
         </Dialog>
       )}

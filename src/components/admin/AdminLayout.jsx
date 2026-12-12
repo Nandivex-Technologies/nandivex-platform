@@ -6,6 +6,7 @@ import GlobalSearch from '../GlobalSearch.jsx';
 import AnnouncementButton from '../AnnouncementButton.jsx';
 import NotificationBell from '../NotificationBell.jsx';
 import { homeFor, isManager, isSuperAdmin, useSession } from '../../lib/session.jsx';
+import { PAGE } from '../../lib/pages.js';
 import './shell.css';
 
 /* The workspace keeps the sidebar, top bar, and account menu mounted as pages change. */
@@ -194,37 +195,37 @@ function VasukiIcon() {
 
 /** Breadcrumb trail per page. Items with `to` link back. */
 const CRUMBS = [
-  { match: (p) => p.startsWith('/admin/employees/new'), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Add employee' }] },
-  { match: (p) => /^\/admin\/employees\/[^/]+/.test(p), trail: [{ label: 'Employees', to: '/admin' }, { label: 'Details' }] },
-  { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Business' }, { label: 'Contact' }] },
-  { match: (p) => p.startsWith('/admin/support'), trail: [{ label: 'Business' }, { label: 'Support' }] },
-  { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Business' }, { label: 'Payments' }] },
-  { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Business' }, { label: 'Nandi' }] },
-  { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Business' }, { label: 'Vasuki' }] },
-  { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'Team' }, { label: 'Reports' }] },
-  { match: (p) => p.startsWith('/admin/activity'), trail: [{ label: 'System' }, { label: 'Activity log' }] },
-  { match: (p) => p.startsWith('/admin'), trail: [{ label: 'Employees' }] },
-  { match: (p) => p === '/issues/new', trail: [{ label: 'Issues', to: '/issues' }, { label: 'New issue' }] },
-  { match: (p) => /^\/issues\/[^/]+/.test(p), trail: [{ label: 'Issues', to: '/issues' }, { label: 'Issue' }] },
-  { match: (p) => p.startsWith('/issues'), trail: [{ label: 'Issues' }] },
-  { match: (p) => p === '/suggestions/new', trail: [{ label: 'Suggestions', to: '/suggestions' }, { label: 'New suggestion' }] },
-  { match: (p) => p.startsWith('/suggestions'), trail: [{ label: 'Suggestions' }] },
-  { match: (p) => p === '/standup/write', trail: [{ label: 'Standup', to: '/standup' }, { label: 'My update' }] },
-  { match: (p) => p.startsWith('/standup'), trail: [{ label: 'Standup' }] },
-  { match: (p) => p === '/meetings/new', trail: [{ label: 'Meetings', to: '/meetings' }, { label: 'New meeting' }] },
-  { match: (p) => /^\/meetings\/[^/]+/.test(p), trail: [{ label: 'Meetings', to: '/meetings' }, { label: 'Edit' }] },
-  { match: (p) => p.startsWith('/meetings'), trail: [{ label: 'Meetings' }] },
+  { match: (p) => p.startsWith('/admin/employees/new'), trail: [{ label: PAGE.employees.label, to: PAGE.employees.to }, { label: 'Add employee' }] },
+  { match: (p) => /^\/admin\/employees\/[^/]+/.test(p), trail: [{ label: PAGE.employees.label, to: PAGE.employees.to }, { label: 'Details' }] },
+  { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Business' }, { label: PAGE.contact.label }] },
+  { match: (p) => p.startsWith('/admin/support'), trail: [{ label: 'Business' }, { label: PAGE.support.label }] },
+  { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Business' }, { label: PAGE.payments.label }] },
+  { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Business' }, { label: PAGE.nandi.label }] },
+  { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Business' }, { label: PAGE.vasuki.label }] },
+  { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'Team' }, { label: PAGE.reports.label }] },
+  { match: (p) => p.startsWith('/admin/activity'), trail: [{ label: 'System' }, { label: PAGE.activity.label }] },
+  { match: (p) => p.startsWith('/admin'), trail: [{ label: PAGE.employees.label }] },
+  { match: (p) => p === '/issues/new', trail: [{ label: PAGE.issues.label, to: PAGE.issues.to }, { label: 'New issue' }] },
+  { match: (p) => /^\/issues\/[^/]+/.test(p), trail: [{ label: PAGE.issues.label, to: PAGE.issues.to }, { label: 'Issue' }] },
+  { match: (p) => p.startsWith('/issues'), trail: [{ label: PAGE.issues.label }] },
+  { match: (p) => p === '/suggestions/new', trail: [{ label: PAGE.suggestions.label, to: PAGE.suggestions.to }, { label: 'New suggestion' }] },
+  { match: (p) => p.startsWith('/suggestions'), trail: [{ label: PAGE.suggestions.label }] },
+  { match: (p) => p === '/standup/write', trail: [{ label: PAGE.standup.label, to: PAGE.standup.to }, { label: 'My update' }] },
+  { match: (p) => p.startsWith('/standup'), trail: [{ label: PAGE.standup.label }] },
+  { match: (p) => p === '/meetings/new', trail: [{ label: PAGE.meetings.label, to: PAGE.meetings.to }, { label: 'New meeting' }] },
+  { match: (p) => /^\/meetings\/[^/]+/.test(p), trail: [{ label: PAGE.meetings.label, to: PAGE.meetings.to }, { label: 'Edit' }] },
+  { match: (p) => p.startsWith('/meetings'), trail: [{ label: PAGE.meetings.label }] },
   { match: (p) => p.startsWith('/announcements'), trail: [{ label: 'Announcements' }] },
-  { match: (p) => p === '/tasks/new', trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Assign task' }] },
-  { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Person' }] },
-  { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: 'Tasks', to: '/tasks' }, { label: 'Task' }] },
-  { match: (p) => p.startsWith('/tasks'), trail: [{ label: 'Tasks' }] },
-  { match: (p) => p.startsWith('/settings'), trail: [{ label: 'Settings' }] },
-  { match: (p) => p.startsWith('/storage'), trail: [{ label: 'Storage' }] },
-  { match: (p) => p.startsWith('/documents'), trail: [{ label: 'Documents' }] },
+  { match: (p) => p === '/tasks/new', trail: [{ label: PAGE.tasks.label, to: PAGE.tasks.to }, { label: 'Assign task' }] },
+  { match: (p) => p.startsWith('/tasks/for/'), trail: [{ label: PAGE.tasks.label, to: PAGE.tasks.to }, { label: 'Person' }] },
+  { match: (p) => /^\/tasks\/[^/]+/.test(p), trail: [{ label: PAGE.tasks.label, to: PAGE.tasks.to }, { label: 'Task' }] },
+  { match: (p) => p.startsWith('/tasks'), trail: [{ label: PAGE.tasks.label }] },
+  { match: (p) => p.startsWith('/settings'), trail: [{ label: PAGE.settings.label }] },
+  { match: (p) => p.startsWith('/storage'), trail: [{ label: PAGE.storage.label }] },
+  { match: (p) => p.startsWith('/documents'), trail: [{ label: 'Files' }, { label: PAGE.documents.label }] },
   { match: (p) => p.startsWith('/notifications'), trail: [{ label: 'Notifications' }] },
   { match: (p) => p.startsWith('/profile'), trail: [{ label: 'Profile' }] },
-  { match: (p) => p.startsWith('/home'), trail: [{ label: 'Home' }] },
+  { match: (p) => p.startsWith('/home'), trail: [{ label: PAGE.home.label }] },
 ];
 
 export default function AdminLayout({ children }) {
@@ -247,51 +248,52 @@ export default function AdminLayout({ children }) {
 
   const manager = isManager(user);
   const boss = isSuperAdmin(user);
-  const home = { to: '/home', label: 'Home', icon: <HomeIcon />, active: pathname.startsWith('/home') };
-  const documents = { to: '/documents', label: 'Documents', icon: <DocumentIcon />, active: pathname.startsWith('/documents') };
+  const home = { to: PAGE.home.to, label: PAGE.home.label, icon: <HomeIcon />, active: pathname.startsWith('/home') };
+  const documents = { to: PAGE.documents.to, label: PAGE.documents.label, icon: <DocumentIcon />, active: pathname.startsWith('/documents') };
   const sections = [
     {
-      label: 'Workspace',
+      // Daily work in one group, so nothing is split between two headings.
+      label: 'Work',
       items: [
-        { to: '/tasks', label: 'Tasks', icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
-        { to: '/standup', label: 'Standup', icon: <StandupIcon />, active: pathname.startsWith('/standup') },
-        { to: '/meetings', label: 'Meetings', icon: <MeetingIcon />, active: pathname.startsWith('/meetings') },
-        { to: '/storage', label: 'Storage', icon: <StorageIcon />, active: pathname.startsWith('/storage') },
-        // Managers reach documents from the Employees page; HR work for others sits here; everyone else opens theirs from Profile.
-        ...(!manager && user.isHr ? [documents] : []),
+        { to: PAGE.tasks.to, label: PAGE.tasks.label, icon: <TasksIcon />, active: pathname.startsWith('/tasks') },
+        { to: PAGE.issues.to, label: PAGE.issues.label, icon: <IssueIcon />, active: pathname.startsWith('/issues') },
+        { to: PAGE.standup.to, label: PAGE.standup.label, icon: <StandupIcon />, active: pathname.startsWith('/standup') },
+        { to: PAGE.meetings.to, label: PAGE.meetings.label, icon: <MeetingIcon />, active: pathname.startsWith('/meetings') },
+        { to: PAGE.suggestions.to, label: PAGE.suggestions.label, icon: <IdeaIcon />, active: pathname.startsWith('/suggestions') },
       ],
     },
     {
-      label: 'Development',
+      label: 'Files',
       items: [
-        { to: '/issues', label: 'Issues', icon: <IssueIcon />, active: pathname.startsWith('/issues') },
-        { to: '/suggestions', label: 'Suggestions', icon: <IdeaIcon />, active: pathname.startsWith('/suggestions') },
+        { to: PAGE.storage.to, label: PAGE.storage.label, icon: <StorageIcon />, active: pathname.startsWith('/storage') },
+        // Managers and HR open letters here, with the same role checks as before. Everyone else finds theirs in Profile.
+        ...(manager || user.isHr ? [documents] : []),
       ],
     },
     ...(manager ? [
       {
         label: 'Team',
         items: [
-          { to: '/admin', label: 'Employees', icon: <PeopleIcon />, active: (pathname.startsWith('/admin') && !websiteActive) || pathname.startsWith('/documents') },
-          { to: '/admin/reports', label: 'Reports', icon: <ChartIcon />, active: reportsActive },
+          { to: PAGE.employees.to, label: PAGE.employees.label, icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive },
+          { to: PAGE.reports.to, label: PAGE.reports.label, icon: <ChartIcon />, active: reportsActive },
         ],
       },
       {
         label: 'Business',
         items: [
-          { to: '/admin/nandi', label: 'Nandi', icon: <NandiIcon />, active: nandiActive },
-          { to: '/admin/vasuki', label: 'Vasuki', icon: <VasukiIcon />, active: vasukiActive },
-          { to: '/admin/support', label: 'Support', icon: <SupportIcon />, active: supportActive },
-          { to: '/admin/payments', label: 'Payments', icon: <WalletIcon />, active: paymentsActive },
-          { to: '/admin/contact', label: 'Contact', icon: <MailIcon />, active: contactActive },
+          { to: PAGE.nandi.to, label: PAGE.nandi.label, icon: <NandiIcon />, active: nandiActive },
+          { to: PAGE.vasuki.to, label: PAGE.vasuki.label, icon: <VasukiIcon />, active: vasukiActive },
+          { to: PAGE.support.to, label: PAGE.support.label, icon: <SupportIcon />, active: supportActive },
+          { to: PAGE.payments.to, label: PAGE.payments.label, icon: <WalletIcon />, active: paymentsActive },
+          { to: PAGE.contact.to, label: PAGE.contact.label, icon: <MailIcon />, active: contactActive },
         ],
       },
     ] : []),
   ];
   // Pinned above the account chip, outside the scrolling list.
   const system = manager ? [
-    ...(boss ? [{ to: '/admin/activity', label: 'Activity log', icon: <HistoryIcon />, active: activityActive }] : []),
-    { to: '/settings', label: 'Settings', icon: <SettingsIcon />, active: pathname.startsWith('/settings') },
+    ...(boss ? [{ to: PAGE.activity.to, label: PAGE.activity.label, icon: <HistoryIcon />, active: activityActive }] : []),
+    { to: PAGE.settings.to, label: PAGE.settings.label, icon: <SettingsIcon />, active: pathname.startsWith('/settings') },
   ] : [];
   const activeSection = sections.find((section) => section.items.some((item) => item.active))?.label;
 
@@ -316,7 +318,7 @@ export default function AdminLayout({ children }) {
 
   const found = (CRUMBS.find((c) => c.match(pathname)) || CRUMBS[0]).trail;
   // Managers open Documents from the Employees page.
-  const trail = manager && pathname.startsWith('/documents') ? [{ label: 'Employees', to: '/admin' }, ...found] : found;
+  const trail = found;
 
   // A new page closes the mobile drawer and the account menu.
   useEffect(() => { setOpen(false); setMenuOpen(false); }, [pathname]);

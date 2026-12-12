@@ -106,7 +106,7 @@ export default function IssueDetail() {
           <p className="text-[13px] text-muted">Try it yourself. Approve only if the problem is gone.</p>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} placeholder="Needed if you send it back" aria-label="Note" className="field resize-y" />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-            <button type="button" disabled={busy || !note.trim()} onClick={() => run(() => reviewIssue(issue.id, 'reject', note.trim()), 'Sent back')} className="btn-line !border-red-500/50 !text-red-600">Send back</button>
+            <button type="button" disabled={busy || !note.trim()} onClick={() => run(() => reviewIssue(issue.id, 'reject', note.trim()), 'Sent back')} className="btn-line !border-red-500/50 !text-red-600">Request changes</button>
             <button type="button" disabled={busy} onClick={() => run(() => reviewIssue(issue.id, 'approve', note.trim()), 'Issue closed')} className="btn-solid">Approve and close</button>
           </div>
         </section>

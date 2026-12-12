@@ -5,7 +5,7 @@ export const MAX_FILE_MB = 25;
 export const STATUS = {
   scheduled: { label: 'Scheduled', badge: 'bg-tint text-accent-dark' },
   pending: { label: 'To do', badge: 'bg-soft text-muted' },
-  submitted: { label: 'Under review', badge: 'bg-amber-500/10 text-amber-700' },
+  submitted: { label: 'Awaiting review', badge: 'bg-amber-500/10 text-amber-700' },
   rejected: { label: 'Needs rework', badge: 'bg-red-500/10 text-red-600' },
   approved: { label: 'Approved', badge: 'bg-emerald-500/10 text-emerald-700' },
   // Not stored: a task still not handed in (or sent back) after its due date. See statusOf.

@@ -33,7 +33,7 @@ export default function ForgotPassword() {
     return (
       <AuthShell>
         <p className="label">Check your email</p>
-        <h2 className="mt-3 text-3xl sm:text-[34px]">Reset link on its way</h2>
+        <h1 className="mt-3 text-3xl sm:text-[34px]">Reset link on its way</h1>
         <p className="mt-2 text-[15px] text-muted">
           We have sent a link to <span className="font-semibold text-ink">{sentTo}</span> to reset your password. It works once and expires in 30 minutes.
         </p>
@@ -49,7 +49,7 @@ export default function ForgotPassword() {
   return (
     <AuthShell>
       <p className="label">Forgot password</p>
-      <h2 className="mt-3 text-3xl sm:text-[34px]">Reset your password</h2>
+      <h1 className="mt-3 text-3xl sm:text-[34px]">Reset your password</h1>
       <p className="mt-2 text-[15px] text-muted">Enter the email address of your account and we will send you a link to choose a new password.</p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">

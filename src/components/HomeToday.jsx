@@ -54,7 +54,7 @@ export function StandupReminder() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-5 py-4">
       <p className="text-sm font-semibold text-red-600">You have not written today's standup yet.</p>
-      <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write it now</Link>
+      <Link to="/standup/write" className="btn border-red-600 bg-red-600 !py-2 text-[13px] text-white hover:bg-red-700">Write my update</Link>
     </div>
   );
 }
@@ -62,9 +62,11 @@ export function StandupReminder() {
 /** Today at a glance: standup, tasks to do, meetings, issues in my areas and unread announcements.
     The Super Admin gets no tasks, standup or announcements of their own, so sees the work waiting for review instead.
     `tasks` are the ones given to this person, `allTasks` everyone's (both null while loading). */
-export default function HomeToday({ userId, tasks, allTasks }) {
+export default function HomeToday({ userId, tasks, allTasks, team = false }) {
   const { user } = useSession();
   const boss = isSuperAdmin(user);
+  // Team view (a manager's overview, or the Super Admin): the review queue and meetings. Personal view: my own work.
+  const teamView = boss || team;
   const meetings = useLoad(() => listMeetings(false));
   const issues = useLoad(() => listIssues());
   const news = useLoad(() => listAnnouncements());
@@ -91,7 +93,7 @@ export default function HomeToday({ userId, tasks, allTasks }) {
     .map((t) => ({ id: t.id, title: t.title, to: `/tasks/${t.id}`, hint: t.assignee.name }));
 
   const upcoming = meetings.data && meetings.data
-    .filter((m) => boss || m.attendees.some((a) => a.id === userId))
+    .filter((m) => teamView || m.attendees.some((a) => a.id === userId))
     .map((m) => ({ id: m.id, title: m.title, to: '/meetings', hint: fmtDateTime(m.startsAt) }));
 
   const unread = news.data && news.data.filter((a) => !a.read).map((a) => ({ id: a.id, title: a.title, to: '/announcements', hint: fmtDate(a.at) }));
@@ -107,14 +109,14 @@ export default function HomeToday({ userId, tasks, allTasks }) {
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
-        {boss
-          ? <Panel title="Waiting for review" to="/tasks" rows={review} empty="Nothing to review." />
+        {teamView
+          ? <Panel title="Awaiting review" to="/tasks?view=people&status=submitted" rows={review} empty="Nothing to review." />
           : <Panel title="Tasks to do" to="/tasks" rows={todo} empty="Nothing pending. Well done." />}
         <Panel title="Upcoming meetings" to="/meetings" rows={upcoming} failed={meetings.failed} empty="No meetings scheduled." />
-        {issues.data?.myAreas.length > 0 && <Panel title="My issues" to="/issues" rows={myIssues} failed={issues.failed} empty="No open issues in your areas." />}
-        {toAnswer?.length > 0 && <Panel title="Suggestions to answer" to="/suggestions" rows={toAnswer} />}
-        {accepted?.length > 0 && <Panel title={`Accepted ideas (${accepted.length})`} to="/suggestions" rows={accepted} />}
-        {!boss && <Panel title="New announcements" to="/announcements" rows={unread} failed={news.failed} empty="You have read everything." />}
+        {(boss || !team) && issues.data?.myAreas.length > 0 && <Panel title="My issues" to="/issues" rows={myIssues} failed={issues.failed} empty="No open issues in your areas." />}
+        {(boss || !team) && toAnswer?.length > 0 && <Panel title="Suggestions to answer" to="/suggestions" rows={toAnswer} />}
+        {(boss || !team) && accepted?.length > 0 && <Panel title={`Accepted ideas (${accepted.length})`} to="/suggestions" rows={accepted} />}
+        {!teamView && <Panel title="New announcements" to="/announcements" rows={unread} failed={news.failed} empty="You have read everything." />}
       </div>
     </>
   );
