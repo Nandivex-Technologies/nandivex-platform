@@ -1,6 +1,6 @@
 /* The microphone, camera and speaker a person last used in a meeting, remembered on this device. */
 const KEY = 'nv-meeting-prefs';
-const DEFAULTS = { mic: true, cam: false, noise: true, audioDevice: '', videoDevice: '', outputDevice: '' };
+const DEFAULTS = { mic: true, cam: false, audioDevice: '', videoDevice: '', outputDevice: '' };
 
 export function loadMeetingPrefs() {
   try {

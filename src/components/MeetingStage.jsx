@@ -1,69 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ConnectionQualityIndicator, ConnectionStateToast, DisconnectButton, MediaDeviceMenu, RoomAudioRenderer, StartAudio, VideoTrack,
-  isTrackReference, useChat, useIsMuted, useIsRecording, useIsSpeaking, useLocalParticipant, useParticipants, useTrackToggle, useTracks,
+  ConnectionQualityIndicator, ConnectionStateToast, RoomAudioRenderer, StartAudio, VideoTrack,
+  isTrackReference, useChat, useIsMuted, useIsRecording, useIsSpeaking, useLocalParticipant, useParticipants, useTracks,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import Avatar from './Avatar.jsx';
 import Icon from './meetingIcons.jsx';
+import { Labelled, NoiseKeeper, ReactionButton, Toggle, lit, plain, round } from './MeetingControls.jsx';
+import { Chat, People } from './MeetingPanel.jsx';
 import { useToast } from './Toast.jsx';
-import { applyNoiseFilter, noiseFilterSupported } from '../lib/noiseFilter.js';
+import { useMeetingSignals } from '../lib/meetingSignals.js';
+import { muteInMeeting, removeFromMeeting } from '../lib/teamApi.js';
 
-const round = 'grid h-11 w-11 sm:h-12 sm:w-12 place-items-center rounded-full border transition disabled:opacity-50';
-const plain = 'border-line bg-surface text-ink shadow-card hover:border-accent hover:text-accent';
-const off = 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100';
-const lit = 'border-accent bg-accent text-white hover:bg-accent-dark';
-const soft = 'border-accent/40 bg-tint text-accent-dark hover:bg-accent/15';
 // Phones and tablets cannot share their screen from the browser.
 const canShareScreen = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
-
-/** A button's name under it, on wider screens. */
-function Labelled({ text, children }) {
-  return (
-    <div className="flex flex-col items-center gap-1">
-      {children}
-      <span className="hidden text-[11px] font-semibold text-muted md:block" aria-hidden="true">{text}</span>
-    </div>
-  );
-}
-
-function Toggle({ source, text, label, on, icon, iconOff, offStyle = off, onStyle = plain, kind, captureOptions }) {
-  const { buttonProps, enabled } = useTrackToggle({ source, captureOptions, className: round });
-  const { className, children, ...props } = buttonProps;
-  const name = enabled ? on : label;
-  return (
-    <Labelled text={text}>
-      <div className="relative flex items-center">
-        <button {...props} type="button" aria-label={name} title={name} className={`${round} ${enabled ? onStyle : offStyle}`}><Icon name={enabled ? icon : iconOff} /></button>
-        {kind && <div className="meeting-devices"><MediaDeviceMenu kind={kind} aria-label={`Choose ${kind === 'audioinput' ? 'microphone' : 'camera'}`} /></div>}
-      </div>
-    </Labelled>
-  );
-}
-
-/** Keeps the noise filter on the microphone in step with the switch, also after a device change. */
-function NoiseControl({ noise, setNoise }) {
-  const toast = useToast();
-  const { microphoneTrack } = useLocalParticipant();
-  const track = microphoneTrack?.audioTrack;
-  useEffect(() => {
-    if (!track || !noiseFilterSupported) return;
-    applyNoiseFilter(track, noise).catch((err) => {
-      console.warn('noise filter', err);
-      toast.error('Noise cancellation could not start on this browser.');
-      setNoise(false);
-    });
-  }, [track, noise]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!noiseFilterSupported) return null;
-  const name = noise ? 'Noise cancellation is on' : 'Noise cancellation is off';
-  return (
-    <Labelled text="Noise filter">
-      <button type="button" onClick={() => setNoise(!noise)} aria-pressed={noise} aria-label={name} title={name} className={`${round} ${noise ? soft : plain}`}>
-        <Icon name={noise ? 'wave' : 'noise'} />
-      </button>
-    </Labelled>
-  );
-}
+// A shared screen is mostly text: send it sharp, in one size, and drop frames rather than detail on a slow line.
+const screenCapture = { audio: true, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', contentHint: 'detail', resolution: { width: 1920, height: 1080, frameRate: 15 } };
+const screenPublish = { simulcast: false, screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 }, degradationPreference: 'maintain-resolution' };
 
 // A touch screen with no mouse: a phone or tablet, with a front and a back camera.
 const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
@@ -93,9 +46,12 @@ function FlipCamera() {
   );
 }
 
+const overlay = 'grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/75';
+
 /** One person, or one shared screen. */
-function Tile({ trackRef, person, compact }) {
+function Tile({ trackRef, person, compact, host, handUp, pinned, onPin, fullscreen }) {
   const { participant, source } = trackRef;
+  const box = useRef(null);
   const speaking = useIsSpeaking(participant);
   const muted = useIsMuted({ participant, source: Track.Source.Microphone });
   const hidden = useIsMuted(trackRef);
@@ -104,8 +60,9 @@ function Tile({ trackRef, person, compact }) {
   const name = participant.name || 'Guest';
   const media = trackRef.publication?.track?.mediaStreamTrack;
   const back = media?.getSettings?.().facingMode === 'environment';
+  const expand = () => (document.fullscreenElement ? document.exitFullscreen() : box.current?.requestFullscreen?.())?.catch?.(() => {});
   return (
-    <div className={`meeting-tile relative h-full w-full overflow-hidden rounded-2xl border shadow-card transition ${speaking && !sharing ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
+    <div ref={box} className={`meeting-tile group relative h-full w-full overflow-hidden rounded-2xl border shadow-card transition ${speaking && !sharing ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
       {showVideo ? (
         <VideoTrack trackRef={trackRef} className={`absolute inset-0 h-full w-full ${sharing ? 'bg-black object-contain' : 'object-cover'} ${!sharing && participant.isLocal && !back ? '-scale-x-100' : ''}`} />
       ) : (
@@ -116,9 +73,14 @@ function Tile({ trackRef, person, compact }) {
       )}
       {!sharing && participant.isLocal && showVideo && isPhone && <FlipCamera />}
       {!sharing && <ConnectionQualityIndicator participant={participant} className="meeting-quality" />}
+      {handUp && !sharing && <span className="absolute right-11 top-2 grid h-8 w-8 place-items-center rounded-full bg-sun text-[18px]" title="Hand raised">✋</span>}
+      <div className="absolute left-1/2 top-2 z-[1] flex -translate-x-1/2 gap-2 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+        {onPin && <button type="button" onClick={onPin} aria-pressed={pinned} aria-label={pinned ? 'Unpin' : `Pin ${name}`} title={pinned ? 'Unpin' : 'Pin to the big view'} className={`${overlay} ${pinned ? '!bg-accent' : ''}`}><Icon name="pin" size={16} /></button>}
+        {fullscreen && <button type="button" onClick={expand} aria-label="Full screen" title="Full screen" className={overlay}><Icon name="expand" size={16} /></button>}
+      </div>
       <div className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-black/55 px-3 py-1 text-[12.5px] font-semibold text-white backdrop-blur">
         {!sharing && muted && <span className="text-red-300"><Icon name="micOff" size={14} /></span>}
-        <span className="truncate">{sharing ? `${name}'s screen` : participant.isLocal ? `${name} (you)` : name}</span>
+        <span className="truncate">{sharing ? `${name}'s screen` : `${name}${host ? ' (Host)' : ''}${participant.isLocal ? ' (you)' : ''}`}</span>
       </div>
     </div>
   );
@@ -127,85 +89,6 @@ function Tile({ trackRef, person, compact }) {
 const keyOf = (t) => `${t.participant.identity}:${t.source}`;
 // Columns for this many people, on a phone and on a wider screen.
 const columns = (n) => (n <= 1 ? 'grid-cols-1' : n <= 4 ? 'grid-cols-1 sm:grid-cols-2' : n <= 9 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4');
-
-const avatar = 'grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-accent text-[12px] font-bold text-white';
-
-/** A person who is in the room. */
-function Here({ participant, person }) {
-  const speaking = useIsSpeaking(participant);
-  const muted = useIsMuted({ participant, source: Track.Source.Microphone });
-  const name = participant.name || 'Guest';
-  return (
-    <li className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-soft">
-      <Avatar user={person ?? { name }} path={`/employees/${participant.identity}/photo`} className={`${avatar} ${speaking ? 'ring-2 ring-accent ring-offset-2' : ''}`} />
-      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{name}{participant.isLocal && <span className="text-muted"> (you)</span>}</span>
-      <span className={muted ? 'text-red-500' : 'text-accent'} title={muted ? 'Muted' : 'Microphone on'}><Icon name={muted ? 'micOff' : 'mic'} size={16} /></span>
-    </li>
-  );
-}
-
-function People({ participants, attendees }) {
-  const here = new Set(participants.map((p) => p.identity));
-  const waiting = attendees.filter((a) => !here.has(a.id));
-  const heading = 'px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-muted';
-  return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-      <div>
-        <p className={heading}>In the meeting · {participants.length}</p>
-        <ul>{participants.map((p) => <Here key={p.identity} participant={p} person={attendees.find((a) => a.id === p.identity)} />)}</ul>
-      </div>
-      {waiting.length > 0 && (
-        <div>
-          <p className={heading}>Not joined yet · {waiting.length}</p>
-          <ul>
-            {waiting.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 px-2 py-2 opacity-60">
-                <Avatar user={a} path={`/employees/${a.id}/photo`} defer className={avatar} />
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{a.name}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Chat({ chat }) {
-  const [text, setText] = useState('');
-  const end = useRef(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat.chatMessages.length]);
-  async function submit(e) {
-    e.preventDefault();
-    const message = text.trim();
-    if (!message) return;
-    await chat.send(message);
-    setText('');
-  }
-  return (
-    <>
-      <ul className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-        {chat.chatMessages.length === 0 && (
-          <li className="flex flex-col items-center gap-3 py-10 text-center text-[13px] text-muted">
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-tint text-accent-dark"><Icon name="chat" /></span>
-            No messages yet. Messages are gone when the meeting ends.
-          </li>
-        )}
-        {chat.chatMessages.map((m) => (
-          <li key={m.id} className={m.from?.isLocal ? 'text-right' : ''}>
-            <p className="text-[11px] text-muted">{m.from?.isLocal ? 'You' : m.from?.name}</p>
-            <p className={`mt-0.5 inline-block whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-left text-[13.5px] ${m.from?.isLocal ? 'bg-accent text-white' : 'bg-soft'}`}>{m.message}</p>
-          </li>
-        ))}
-        <li ref={end} />
-      </ul>
-      <form onSubmit={submit} className="flex gap-2 border-t border-line p-3">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Message everyone" aria-label="Message" className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-[16px] sm:text-[13.5px] text-ink outline-none placeholder:text-muted/70 focus:border-accent" />
-        <button type="submit" disabled={chat.isSending || !text.trim()} aria-label="Send" className={`grid h-10 w-10 flex-none place-items-center rounded-full disabled:opacity-40 ${lit}`}><Icon name="send" size={16} /></button>
-      </form>
-    </>
-  );
-}
 
 /** Time since the meeting's start, or how long until it starts. */
 function Clock({ startsAt }) {
@@ -221,22 +104,69 @@ function Clock({ startsAt }) {
   return <span className="tabular-nums">{diff < 0 ? `Starts in ${text}` : text}</span>;
 }
 
-export default function MeetingStage({ pass, noise, setNoise, onEnd }) {
+/** Ctrl+D turns the microphone on and off, Ctrl+E the camera, as in other meeting apps. */
+function useShortcuts() {
+  const { localParticipant } = useLocalParticipant();
+  useEffect(() => {
+    const press = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.repeat) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'd' && key !== 'e') return;
+      e.preventDefault();
+      const change = key === 'd'
+        ? localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)
+        : localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled);
+      change.catch(() => {});
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, [localParticipant]);
+}
+
+export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
+  const toast = useToast();
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }, { source: Track.Source.ScreenShare, withPlaceholder: false }]);
-  const participants = useParticipants();
+  const everyone = useParticipants();
+  const { localParticipant } = useLocalParticipant();
   const recording = useIsRecording();
   const chat = useChat();
+  const signals = useMeetingSignals();
+  useShortcuts();
   // The side panel: people, chat or closed. Wide screens have room for it from the start.
   const [panel, setPanel] = useState(() => (window.innerWidth >= 1280 ? 'people' : null));
+  const [pin, setPin] = useState(null);
   const [seen, setSeen] = useState(0);
   const unread = panel === 'chat' ? 0 : chat.chatMessages.length - seen;
   useEffect(() => { if (panel === 'chat') setSeen(chat.chatMessages.length); }, [panel, chat.chatMessages.length]);
   const toggle = (name) => setPanel((p) => (p === name ? null : name));
+  const handUp = !!signals.hands[localParticipant.identity];
 
+  // The host comes first, then raised hands in the order they went up, then everyone else.
+  const rank = (p) => (p.identity === pass.hostId ? 0 : signals.hands[p.identity] ?? Number.MAX_SAFE_INTEGER);
+  const participants = [...everyone].sort((a, b) => rank(a) - rank(b));
   const person = (t) => pass.attendees.find((a) => a.id === t.participant.identity);
-  const screen = tracks.find((t) => t.source === Track.Source.ScreenShare);
-  const others = screen ? tracks.filter((t) => t !== screen) : tracks;
+  const ordered = [...tracks].sort((a, b) => rank(a.participant) - rank(b.participant));
+  const focus = ordered.find((t) => keyOf(t) === pin) ?? ordered.find((t) => t.source === Track.Source.ScreenShare);
+  const others = focus ? ordered.filter((t) => t !== focus) : ordered;
+  const tile = (t, extra) => (
+    <Tile trackRef={t} person={person(t)} host={t.participant.identity === pass.hostId} handUp={!!signals.hands[t.participant.identity]}
+      pinned={keyOf(t) === pin} onPin={ordered.length > 1 ? () => setPin((p) => (p === keyOf(t) ? null : keyOf(t))) : undefined} {...extra} />
+  );
   const tab = (name) => `flex-1 rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${panel === name ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-accent'}`;
+
+  const moderate = pass.canEnd ? {
+    mute: (identity) => muteInMeeting(meetingId, identity).catch((e) => toast.error(e.message)),
+    remove: (identity) => removeFromMeeting(meetingId, identity).catch((e) => toast.error(e.message)),
+  } : null;
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/meetings/${meetingId}/room`);
+      toast.success('Meeting link copied. Only invited people can join with it.');
+    } catch {
+      toast.error('Could not copy the link.');
+    }
+  }
 
   return (
     <>
@@ -249,24 +179,40 @@ export default function MeetingStage({ pass, noise, setNoise, onEnd }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {recording && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-600" role="status" title={pass.recorded ? 'Recorded for the organiser, Admins, Co-Founders and the Super Admin' : undefined}><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />Recording audio</span>}
-          {pass.canEnd && <button type="button" onClick={onEnd} className="rounded-full bg-red-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-red-700">End meeting</button>}
+          {recording && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-600" role="status" title={pass.recorded ? 'Recorded for the organiser, Admins, Co-Founders and the Super Admin' : undefined}><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /><span className="max-sm:hidden">Recording audio</span><span className="sm:hidden">REC</span></span>}
+          <button type="button" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link" className={`grid h-9 w-9 place-items-center rounded-full border ${plain}`}><Icon name="link" size={16} /></button>
+          {pass.canEnd && <button type="button" onClick={onEnd} className="rounded-full bg-red-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-red-700">End<span className="max-sm:hidden"> meeting</span></button>}
         </div>
       </header>
 
       <div className="relative flex min-h-0 flex-1 gap-3 p-3 sm:gap-4 sm:p-4">
-        {screen ? (
+        {focus ? (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:flex-row">
-            <div className="min-h-0 flex-1"><Tile trackRef={screen} /></div>
-            <ul className="flex flex-none gap-3 overflow-auto p-0.5 md:w-56 md:flex-col">
-              {others.map((t) => <li key={keyOf(t)} className="aspect-video w-40 flex-none md:w-full"><Tile trackRef={t} person={person(t)} compact /></li>)}
-            </ul>
+            <div className="min-h-0 flex-1">{tile(focus, { fullscreen: true })}</div>
+            {others.length > 0 && (
+              <ul className="flex flex-none gap-3 overflow-auto p-0.5 md:w-56 md:flex-col">
+                {others.map((t) => <li key={keyOf(t)} className="aspect-video w-40 flex-none md:w-full">{tile(t, { compact: true })}</li>)}
+              </ul>
+            )}
           </div>
         ) : (
           <ul className={`grid min-h-0 min-w-0 flex-1 auto-rows-fr gap-3 overflow-auto p-0.5 ${columns(others.length)}`}>
-            {others.map((t) => <li key={keyOf(t)} className="min-h-[9rem]"><Tile trackRef={t} person={person(t)} compact={others.length > 6} /></li>)}
+            {others.map((t) => <li key={keyOf(t)} className="min-h-[9rem]">{tile(t, { compact: others.length > 6 })}</li>)}
           </ul>
         )}
+
+        <div className="pointer-events-none absolute left-5 top-5 z-20 space-y-1.5" role="status" aria-live="polite">
+          {signals.notices.map((n) => <p key={n.id} className="w-fit rounded-full bg-black/70 px-3 py-1.5 text-[12.5px] font-semibold text-white">{n.text}</p>)}
+        </div>
+        <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
+          {signals.floating.map((f) => (
+            <span key={f.id} className="meeting-float absolute bottom-4 flex flex-col items-center" style={{ left: `${f.left}%` }}>
+              <span className="text-[40px] leading-none">{f.emoji}</span>
+              <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">{f.name}</span>
+            </span>
+          ))}
+        </div>
+
         {panel && (
           <aside className="absolute inset-3 z-10 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card sm:static sm:w-80 sm:flex-none xl:w-96" aria-label={panel === 'chat' ? 'Chat' : 'People'}>
             <header className="flex items-center gap-2 border-b border-line p-3">
@@ -276,17 +222,22 @@ export default function MeetingStage({ pass, noise, setNoise, onEnd }) {
               </div>
               <button type="button" onClick={() => setPanel(null)} aria-label="Close panel" className="rounded-full p-1.5 text-muted hover:bg-soft hover:text-ink"><Icon name="close" size={16} /></button>
             </header>
-            {panel === 'chat' ? <Chat chat={chat} /> : <People participants={participants} attendees={pass.attendees} />}
+            {panel === 'chat'
+              ? <Chat chat={chat} hostId={pass.hostId} reactions={signals.reactions} onReact={signals.react} me={localParticipant.identity} />
+              : <People participants={participants} attendees={pass.attendees} hostId={pass.hostId} hands={signals.hands} moderate={moderate} />}
           </aside>
         )}
       </div>
 
-      <footer className="flex flex-none flex-wrap items-start justify-center gap-1.5 border-t border-line bg-surface px-1.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4">
+      <footer className="flex flex-none flex-wrap items-start justify-center gap-1 border-t border-line bg-surface px-1.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4">
         <Toggle source={Track.Source.Microphone} text="Microphone" label="Unmute" on="Mute" icon="mic" iconOff="micOff" kind="audioinput" />
         <Toggle source={Track.Source.Camera} text="Camera" label="Start camera" on="Stop camera" icon="cam" iconOff="camOff" kind="videoinput" />
-        <NoiseControl noise={noise} setNoise={setNoise} />
         {canShareScreen && <Toggle source={Track.Source.ScreenShare} text="Share screen" label="Share screen" on="Stop sharing" icon="screen" iconOff="screen" offStyle={plain} onStyle={lit}
-          captureOptions={{ audio: true, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' }} />}
+          captureOptions={screenCapture} publishOptions={screenPublish} />}
+        <ReactionButton onPick={signals.emoji} />
+        <Labelled text={handUp ? 'Lower hand' : 'Raise hand'}>
+          <button type="button" onClick={() => signals.raise(!handUp)} aria-pressed={handUp} aria-label={handUp ? 'Lower hand' : 'Raise hand'} title={handUp ? 'Lower hand' : 'Raise hand'} className={`${round} ${handUp ? lit : plain}`}><Icon name="hand" /></button>
+        </Labelled>
         <Labelled text="People">
           <button type="button" onClick={() => toggle('people')} aria-pressed={panel === 'people'} aria-label="People" title="People" className={`${round} ${panel === 'people' ? lit : plain}`}><Icon name="people" /></button>
         </Labelled>
@@ -296,8 +247,9 @@ export default function MeetingStage({ pass, noise, setNoise, onEnd }) {
             {unread > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-[11px] font-bold text-night">{unread}</span>}
           </button>
         </Labelled>
-        <DisconnectButton aria-label="Leave" title="Leave" className="meeting-leave"><Icon name="leave" /><span className="hidden sm:inline">Leave</span></DisconnectButton>
+        <button type="button" onClick={onLeave} aria-label="Leave" title="Leave" className="meeting-leave"><Icon name="leave" /><span className="hidden sm:inline">Leave</span></button>
       </footer>
+      <NoiseKeeper />
       <RoomAudioRenderer />
       <StartAudio label="Turn on sound" className="!absolute !left-1/2 !top-20 !-translate-x-1/2" />
       <ConnectionStateToast />

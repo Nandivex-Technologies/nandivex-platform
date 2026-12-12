@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import MeetingAttendance from '../components/MeetingAttendance.jsx';
 import MeetingRecordings from '../components/MeetingRecordings.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useSession } from '../lib/session.jsx';
@@ -76,6 +77,7 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
           )}
 
           {m.recordings?.length > 0 && <MeetingRecordings meetingId={m.id} recordings={m.recordings} title={m.title} />}
+          {m.attendance && <MeetingAttendance attendance={m.attendance} hostId={m.byId} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
             <div className="flex items-center gap-2.5">

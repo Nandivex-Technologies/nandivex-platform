@@ -4,7 +4,6 @@ import { useMediaDevices, usePreviewTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import Avatar from './Avatar.jsx';
 import Icon from './meetingIcons.jsx';
-import { noiseFilterSupported } from '../lib/noiseFilter.js';
 
 const IST = { timeZone: 'Asia/Kolkata' };
 const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { ...IST, weekday: 'long', day: 'numeric', month: 'long' });
@@ -156,19 +155,6 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
           </div>
 
           <div className="flex-none space-y-3 border-t border-line p-5 sm:px-6">
-            {noiseFilterSupported && (
-              <label className="flex cursor-pointer items-center justify-between gap-3">
-                <span className="flex items-center gap-3">
-                  <span className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-tint text-accent-dark"><Icon name="wave" size={18} /></span>
-                  <span>
-                    <span className="block text-[13.5px] font-semibold">Noise cancellation</span>
-                    <span className="block text-[12px] text-muted">Removes fans, traffic and typing</span>
-                  </span>
-                </span>
-                <input type="checkbox" role="switch" checked={prefs.noise} onChange={(e) => set({ noise: e.target.checked })} className="peer sr-only" />
-                <span className="relative h-6 w-11 flex-none rounded-full bg-line transition after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-accent" aria-hidden="true" />
-              </label>
-            )}
             {meeting.recorded && (
               <p className="flex items-start gap-2 text-[12px] text-muted"><span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />The sound of this meeting is recorded. Only the organiser, Admins, Co-Founders and the Super Admin can listen to it.</p>
             )}

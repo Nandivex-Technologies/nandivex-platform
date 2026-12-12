@@ -6,8 +6,8 @@ import { requireAuth } from '../auth';
 import { deleteBlobs, getBlob } from '../blobStore';
 import { config } from '../config';
 import { prisma } from '../db';
-import { closeRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
-import { roomOpen } from '../meetingRules';
+import { closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
+import { attendance, roomOpen } from '../meetingRules';
 import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
 
@@ -23,6 +23,7 @@ type Me = { id: string; name: string; role: string };
 const include = {
   attendees: { include: { user: { select: { id: true, name: true, photoUpdatedAt: true } } } },
   recordings: { orderBy: { startedAt: 'asc' as const } },
+  visits: true,
 };
 type Row = Prisma.MeetingGetPayload<{ include: typeof include }>;
 
@@ -68,6 +69,8 @@ export const presentMeeting = (m: Row, me: Me) => ({
   recorded: recordingOn && roomsOn && !m.link,
   canDelete: mayDelete(m, me),
   recordings: mayHear(m, me) ? m.recordings.map((r) => ({ id: r.id, status: r.status, seconds: r.seconds, size: r.size, startedAt: r.startedAt.toISOString() })) : [],
+  // Who came and who did not, once the meeting is over. For those who may also hear its recording.
+  attendance: mayHear(m, me) && m.visits.length && (m.endedAt || !roomOpen(m.startsAt, m.minutes)) ? attendance(m.visits, attendeesOf(m), m.endedAt) : null,
   // A manager reviews other people's meetings, never their own.
   canReview: isMeetingApprover(me.role) && m.status === 'pending' && m.createdById !== me.id,
 });
@@ -209,7 +212,7 @@ meetingsRouter.post('/:id/join', async (req, res) => {
   if (problem) return res.status(403).json({ error: problem });
   const pass = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, { identity: me.id, name: me.name, ttl: '10m' });
   pass.addGrant({ roomJoin: true, room: roomName(found.id) });
-  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), canEnd: mayRun(found, me), recorded: recordingOn, attendees: attendeesOf(found) });
+  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), recorded: recordingOn, attendees: attendeesOf(found) });
 });
 
 /** Ends a portal meeting for everyone. Nobody can join it afterwards. */
@@ -219,7 +222,30 @@ meetingsRouter.post('/:id/end', async (req, res) => {
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
   if (!mayRun(found, me)) return res.status(403).json({ error: 'Only the organiser or the Super Admin can end this meeting.' });
   await prisma.meeting.updateMany({ where: { id: found.id, endedAt: null }, data: { endedAt: new Date() } });
+  await closeVisits(found.id);
   await closeRoom(found.id);
+  res.status(204).end();
+});
+
+/** The organiser or Super Admin mutes one person, or everyone else when none is named. Nobody can be unmuted by another. */
+meetingsRouter.post('/:id/mute', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  if (!mayRun(found, me)) return res.status(403).json({ error: 'Only the organiser or the Super Admin can mute people.' });
+  const identity = typeof req.body?.identity === 'string' ? req.body.identity : null;
+  await muteRoom(found.id, identity, me.id);
+  res.status(204).end();
+});
+
+/** Puts someone out of the running meeting. */
+meetingsRouter.post('/:id/remove', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  if (!mayRun(found, me)) return res.status(403).json({ error: 'Only the organiser or the Super Admin can remove people.' });
+  if (typeof req.body?.identity !== 'string' || req.body.identity === me.id) return res.status(400).json({ error: 'Choose someone else in the meeting.' });
+  await removeFromRoom(found.id, req.body.identity);
   res.status(204).end();
 });
 
