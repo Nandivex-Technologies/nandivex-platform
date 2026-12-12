@@ -64,7 +64,7 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
             <p className="mt-1 text-[12.5px] text-muted">Organised by {m.by}</p>
           </div>
 
-          {m.status === 'pending' && <p className="rounded-xl bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-800">The people invited will see this meeting once the Super Admin or an Admin approves it.</p>}
+          {m.status === 'pending' && <p className="rounded-xl bg-amber-500/10 px-4 py-2.5 text-[13px] text-amber-800">The people invited will see this meeting once the Super Admin, a Co-Founder or an Admin approves it.</p>}
           {m.status === 'rejected' && m.reviewNote && <p className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-2.5 text-[13.5px] text-red-600"><span className="font-semibold">Sent back:</span> {m.reviewNote}</p>}
 
           {m.agenda && (
@@ -159,7 +159,7 @@ export default function Meetings() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl">Meetings</h1>
-          <p className="mt-1 text-sm text-muted">Anyone can set up a meeting. The Super Admin or an Admin approves it before it is published.</p>
+          <p className="mt-1 text-sm text-muted">Anyone can set up a meeting. The Super Admin, a Co-Founder or an Admin approves it before it is published.</p>
         </div>
         {user && <Link to="/meetings/new" className="btn-solid w-full justify-center sm:w-auto">New meeting</Link>}
       </div>

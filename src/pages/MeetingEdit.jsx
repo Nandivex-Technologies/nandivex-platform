@@ -45,7 +45,7 @@ function MeetingForm({ meeting }) {
     try {
       const { id, date, time, ...rest } = draft;
       await saveMeeting(id, { ...rest, startsAt: new Date(`${date}T${time}:00+05:30`).toISOString() });
-      toast.success(manager ? (id ? 'Meeting updated.' : 'Meeting scheduled.') : 'Sent for approval. The people you invited are told once the Super Admin or an Admin approves it.');
+      toast.success(manager ? (id ? 'Meeting updated.' : 'Meeting scheduled.') : 'Sent for approval. The people you invited are told once the Super Admin, a Co-Founder or an Admin approves it.');
       navigate('/meetings', { replace: true });
     } catch (err) {
       toast.error(err.message);
@@ -57,7 +57,7 @@ function MeetingForm({ meeting }) {
     <form onSubmit={submit} className="space-y-5 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8">
       <header>
         <h1 className="text-2xl">{draft.id ? 'Edit meeting' : 'New meeting'}</h1>
-        <p className="mt-1 text-sm text-muted">{manager ? 'The people you invite get a notification.' : 'The Super Admin or an Admin approves it first. The people you invite are told only after that.'}</p>
+        <p className="mt-1 text-sm text-muted">{manager ? 'The people you invite get a notification.' : 'The Super Admin, a Co-Founder or an Admin approves it first. The people you invite are told only after that.'}</p>
       </header>
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Title</span>
@@ -107,6 +107,6 @@ export default function MeetingEdit() {
   }, [id]);
 
   if (!id) return <MeetingForm />;
-  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'This meeting is already approved. Ask the Super Admin or an Admin to change it.'}</p>;
+  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'This meeting is already approved. Ask the Super Admin, a Co-Founder or an Admin to change it.'}</p>;
   return meeting ? <MeetingForm key={meeting.id} meeting={meeting} /> : <LoadingSkeleton />;
 }

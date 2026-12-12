@@ -52,7 +52,7 @@ async function ensureRecording(meetingId: string) {
   }
 }
 
-/** Tells the organiser, Admins and the Super Admin that a recording can be played. */
+/** Tells the organiser, Admins, Co-Founders and the Super Admin that a recording can be played. */
 async function tellReady(meetingId: string) {
   const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { title: true, createdById: true } });
   if (!meeting) return;

@@ -305,3 +305,4 @@
 [2026-12-12 23:08:38 IST] [Claude] Meetings: join screen and room redesigned full width with header, side panel (People/Chat) and labelled control bar; tested locally, not committed.
 [2026-12-12 23:10:52 IST] [Claude] Meetings on phones (installed app): sticky Join now, safe areas, screen stays on, front/back camera switch, meeting alert opens the join screen; tested at phone size only, not committed.
 [2026-12-12 23:26:03 IST] [Claude] Meetings server installed on the app server (LiveKit, recorder, Redis in /opt/livekit; Caddy /livekit/rtc; ports 7881/tcp, 7882/udp); tested from outside; merging PR 130.
+[2026-12-12 23:36:48 IST] [Claude] Co-Founders need no meeting approval and can approve like Admins (also hear recordings).

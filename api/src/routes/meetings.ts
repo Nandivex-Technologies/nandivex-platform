@@ -12,7 +12,7 @@ import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
 
 /* Team meetings: when, who, the joining link and the agenda.
-   Anyone may propose one. It waits for the Super Admin or an Admin to approve it; only then is it
+   Anyone may propose one. It waits for the Super Admin, a Co-Founder or an Admin to approve it; only then is it
    published to the people invited. Their own meetings are published straight away.
    Until it is approved, only its organiser and managers see it. The organiser may change or withdraw it until it is
    approved; changing one that was sent back sends it for approval again. */
@@ -31,13 +31,13 @@ export const visibleMeetings = (me: Me): Prisma.MeetingWhereInput =>
 
 /** Managers change any meeting; the organiser changes theirs until it is approved. */
 const requireApprover: express.RequestHandler = (req, res, next) =>
-  (req.user && isMeetingApprover(req.user.role) ? next() : res.status(403).json({ error: 'Only the Super Admin or an Admin can approve meetings.' }));
+  (req.user && isMeetingApprover(req.user.role) ? next() : res.status(403).json({ error: 'Only the Super Admin, a Co-Founder or an Admin can approve meetings.' }));
 
 const mayChange = (m: Row, me: Me) => isMeetingApprover(me.role) || (m.createdById === me.id && m.status !== 'approved');
 
 /** The organiser and the Super Admin run the meeting: they may end it, and delete it once it has a recording. */
 const mayRun = (m: Row, me: Me) => m.createdById === me.id || isSuperAdmin(me.role);
-/** Recordings are for the organiser, Admins and the Super Admin. */
+/** Recordings are for the organiser, Admins, Co-Founders and the Super Admin. */
 const mayHear = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
 /** A meeting with a recording is deleted only by someone who may hear it. */
 const mayDelete = (m: Row, me: Me) => mayChange(m, me) && (!m.recordings.length || mayRun(m, me));

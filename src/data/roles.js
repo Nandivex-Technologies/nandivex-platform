@@ -17,5 +17,5 @@ export const isLeadership = (role) => ['founder', 'co-founder'].includes(key(rol
 /** What the screen shows for a role. The Founder is saved as "Founder" and shown as "Super Admin". */
 export const roleLabel = (role) => (isSuperAdminRole(role) ? 'Super Admin' : role);
 
-/** Approves meetings before they are published: the Super Admin and Admins. */
-export const isMeetingApprover = (role) => isSuperAdminRole(role) || key(role) === 'admin';
+/** Approves meetings before they are published, and needs no approval for their own: the Super Admin, Co-Founders and Admins. */
+export const isMeetingApprover = (role) => isManagerRole(role);

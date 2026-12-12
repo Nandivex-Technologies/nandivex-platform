@@ -46,5 +46,5 @@ export const roleNameSchema = z
       .regex(/^[\p{L}\p{N} &/.+()-]+$/u, 'Role name has characters that are not allowed.'),
   );
 
-/** Who approves meetings before they are published: the Super Admin and Admins. Keep in step with src/data/roles.js. */
-export const isMeetingApprover = (role: string) => isSuperAdmin(role) || roleKey(role) === 'admin';
+/** Who approves meetings before they are published, and needs no approval for their own: the Super Admin, Co-Founders and Admins. Keep in step with src/data/roles.js. */
+export const isMeetingApprover = (role: string) => isManagerRole(role);
