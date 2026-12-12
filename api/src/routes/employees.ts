@@ -209,9 +209,9 @@ employeesRouter.put('/:id/task-assign', requireSuperAdmin, async (req, res) => {
 });
 
 // --- HR work ----------------------------------------------------------------------------------
-// A manager chooses who prepares and sends letters.
+// The Founder chooses who prepares and sends letters, since they are signed in the Founder's name.
 
-employeesRouter.put('/:id/hr', async (req, res) => {
+employeesRouter.put('/:id/hr', requireSuperAdmin, async (req, res) => {
   const parsed = z.object({ allowed: z.boolean() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Say whether this person handles HR.' });
   const user = await prisma.user.findUnique({ where: { id: req.params.id } });

@@ -15,7 +15,7 @@ export default function Settings() {
   const { user } = useSession();
   const boss = isSuperAdmin(user);
   // Only the Super Admin decides who may assign tasks.
-  const tabs = boss ? TABS : TABS.filter(([key]) => key !== 'tasks');
+  const tabs = boss ? TABS : TABS.filter(([key]) => key !== 'tasks' && key !== 'hr');
   const [tab, setTab] = useState(boss ? 'tasks' : 'managers');
   const [notif, setNotif] = useState(null);
   const [error, setError] = useState('');
@@ -37,9 +37,9 @@ export default function Settings() {
       </div>
       {/* Both stay mounted so unsaved notification changes survive a tab switch. */}
       {boss && <div role="tabpanel" hidden={tab !== 'tasks'}><TaskPermissionSettings /></div>}
-      <div role="tabpanel" hidden={tab !== 'hr'}>
-        <TaskPermissionSettings title="Who handles HR" hint="They prepare and send letters for employees and interns. The Founder prepares letters for HR and admin roles." empty="No one has HR work yet." flag="isHr" save={setHr} eligible={(p) => !isSuperAdminRole(p.role)} />
-      </div>
+      {boss && <div role="tabpanel" hidden={tab !== 'hr'}>
+        <TaskPermissionSettings title="Who handles HR" hint="They prepare and send letters for employees and interns. The Founder prepares letters for HR and admin roles." empty="No one has HR work yet." flag="isHr" save={setHr} eligible={(p) => !isSuperAdminRole(p.role) && !p.offerPending} />
+      </div>}
       <div role="tabpanel" hidden={tab === 'tasks' || tab === 'hr'}>
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
         {!notif && !error && <LoadingSkeleton />}
