@@ -10,7 +10,7 @@ import { notify, notifyManagers } from '../notify';
 import { deleteBlobs } from '../blobStore';
 import { generatePassword, hashPassword, passwordSchema } from '../password';
 import { profileDto } from './profile';
-import { canonicalRole, founderWrites, isHrRole, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema } from '../roles';
+import { canonicalRole, isHrRole, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema } from '../roles';
 
 export const employeesRouter = Router();
 employeesRouter.use(requireAuth, requireManager);
