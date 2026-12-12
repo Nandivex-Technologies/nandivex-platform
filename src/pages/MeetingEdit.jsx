@@ -3,21 +3,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Checkbox from '../components/Checkbox.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
-import Select from '../components/Select.jsx';
 import TimePicker from '../components/TimePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useSession } from '../lib/session.jsx';
+import { isMeetingApprover } from '../data/roles.js';
 import { getMeeting, listMeetingPeople, saveMeeting } from '../lib/teamApi.js';
 
-const LENGTHS = [[15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours']];
 // Meeting times are entered and shown in the picker as India time.
 const ist = (d) => new Date(d.getTime() + 5.5 * 3600 * 1000).toISOString();
 const ymd = (d) => ist(d).slice(0, 10);
 
 function toDraft(meeting) {
-  if (!meeting) return { title: '', date: '', time: '', minutes: 30, link: '', agenda: '', attendeeIds: [] };
+  if (!meeting) return { title: '', date: '', time: '', link: '', agenda: '', attendeeIds: [] };
   const at = new Date(meeting.startsAt);
-  return { id: meeting.id, title: meeting.title, date: ymd(at), time: ist(at).slice(11, 16), minutes: meeting.minutes, link: meeting.link, agenda: meeting.agenda, attendeeIds: meeting.attendees.map((a) => a.id) };
+  return { id: meeting.id, title: meeting.title, date: ymd(at), time: ist(at).slice(11, 16), link: meeting.link, agenda: meeting.agenda, attendeeIds: meeting.attendees.map((a) => a.id) };
 }
 
 function MeetingForm({ meeting }) {
@@ -27,6 +26,7 @@ function MeetingForm({ meeting }) {
   const [draft, setDraft] = useState(() => toDraft(meeting));
   const [people, setPeople] = useState(null);
   const [busy, setBusy] = useState(false);
+  const manager = isMeetingApprover(user.role);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   // The organiser is always invited, so they are not in the list.
   const organiser = meeting?.byId ?? user.id;
@@ -34,7 +34,7 @@ function MeetingForm({ meeting }) {
 
   const others = draft.attendeeIds.filter((id) => id !== organiser);
   const everyone = people?.length > 0 && people.every((p) => others.includes(p.id));
-  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && others.length > 0;
+  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && draft.link.trim() && others.length > 0;
 
   async function submit(e) {
     e.preventDefault();
@@ -42,7 +42,7 @@ function MeetingForm({ meeting }) {
     try {
       const { id, date, time, ...rest } = draft;
       await saveMeeting(id, { ...rest, startsAt: new Date(`${date}T${time}:00+05:30`).toISOString() });
-      toast.success(id ? 'Meeting updated.' : 'Meeting scheduled.');
+      toast.success(manager ? (id ? 'Meeting updated.' : 'Meeting scheduled.') : 'Sent for approval. The people you invited are told once the Super Admin or an Admin approves it.');
       navigate('/meetings', { replace: true });
     } catch (err) {
       toast.error(err.message);
@@ -54,20 +54,19 @@ function MeetingForm({ meeting }) {
     <form onSubmit={submit} className="space-y-5 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8">
       <header>
         <h1 className="text-2xl">{draft.id ? 'Edit meeting' : 'New meeting'}</h1>
-        <p className="mt-1 text-sm text-muted">The people you invite get a notification.</p>
+        <p className="mt-1 text-sm text-muted">{manager ? 'The people you invite get a notification.' : 'The Super Admin or an Admin approves it first. The people you invite are told only after that.'}</p>
       </header>
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Title</span>
             <input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} required autoFocus className="field" />
           </label>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div><span className="mb-1.5 block text-sm font-semibold">Date</span><DatePicker value={draft.date} onChange={(date) => set({ date })} min={ymd(new Date())} /></div>
             <div><span className="mb-1.5 block text-sm font-semibold">Time</span><TimePicker value={draft.time} onChange={(time) => set({ time })} label="Meeting time" /></div>
-            <div><span className="mb-1.5 block text-sm font-semibold">Length</span><Select value={String(draft.minutes)} onChange={(v) => set({ minutes: Number(v) })} aria-label="Length" options={LENGTHS.map(([value, label]) => ({ value: String(value), label }))} /></div>
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">Joining link <span className="font-normal text-muted">(optional)</span></span>
-            <input type="url" value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://meet.google.com/…" className="field" />
+            <span className="mb-1.5 block text-sm font-semibold">Joining link</span>
+            <input type="url" required value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://meet.google.com/…" className="field" />
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Agenda <span className="font-normal text-muted">(optional)</span></span>
@@ -88,7 +87,7 @@ function MeetingForm({ meeting }) {
           </fieldset>
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/meetings" className="btn-line justify-center">Cancel</Link>
-        <button type="submit" disabled={busy || !ready} className="btn-solid">{busy ? 'Saving…' : draft.id ? 'Save changes' : 'Schedule meeting'}</button>
+        <button type="submit" disabled={busy || !ready} className="btn-solid">{busy ? 'Saving…' : manager ? (draft.id ? 'Save changes' : 'Schedule meeting') : 'Send for approval'}</button>
       </div>
     </form>
   );
@@ -104,6 +103,6 @@ export default function MeetingEdit() {
   }, [id]);
 
   if (!id) return <MeetingForm />;
-  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'Only the Super Admin can change this meeting.'}</p>;
+  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'This meeting is already approved. Ask the Super Admin or an Admin to change it.'}</p>;
   return meeting ? <MeetingForm key={meeting.id} meeting={meeting} /> : <LoadingSkeleton />;
 }

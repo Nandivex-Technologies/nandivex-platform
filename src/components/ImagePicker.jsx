@@ -28,13 +28,13 @@ function Preview({ file, onRemove, onOpen }) {
 }
 
 /** Choose up to MAX_IMAGES pictures before sending a form. `images` is the list of File objects the form keeps. */
-export default function ImagePicker({ images, setImages }) {
+export default function ImagePicker({ images, setImages, max = MAX_IMAGES }) {
   const toast = useToast();
   const [open, setOpen] = useState(null); // { url, name } of the image shown large
   const close = useCallback(() => setOpen(null), []);
 
   function pick(e) {
-    const { images: added, problem } = pickImages(e.target.files, MAX_IMAGES - images.length);
+    const { images: added, problem } = pickImages(e.target.files, max - images.length);
     e.target.value = '';
     if (problem) toast.error(problem);
     setImages((list) => [...list, ...added]);
@@ -42,10 +42,10 @@ export default function ImagePicker({ images, setImages }) {
 
   return (
     <div>
-      <span className={label}>Images <span className="font-normal text-muted">(optional, up to {MAX_IMAGES}, 5 MB each)</span></span>
+      <span className={label}>Images <span className="font-normal text-muted">(optional, up to {MAX_IMAGES} in all, 5 MB each)</span></span>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {images.map((file, index) => <Preview key={`${file.name}-${file.size}-${index}`} file={file} onOpen={setOpen} onRemove={() => setImages((list) => list.filter((_, i) => i !== index))} />)}
-        {images.length < MAX_IMAGES && (
+        {images.length < max && (
           <li>
             <label className="grid aspect-video w-full cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-[13px] font-semibold text-muted transition hover:border-accent hover:text-accent focus-within:border-accent">
               + Add images

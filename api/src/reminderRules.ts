@@ -3,7 +3,7 @@ export const STANDUP_FROM = 18; // 6 PM, Monday to Saturday
 export const STANDUP_UNTIL = 22; // a server started late at night does not send it
 export const TASK_DUE_FROM = 9;
 export const TASK_DUE_UNTIL = 18;
-export const MEETING_LEAD_MS = 10 * 60 * 1000;
+export const MEETING_LEAD_MS = 5 * 60 * 1000;
 
 export function dueReminders(now: Date) {
   const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);

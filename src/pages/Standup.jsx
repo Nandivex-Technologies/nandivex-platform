@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import { Thumb } from '../components/IssueImages.jsx';
 import Modal from '../components/Modal.jsx';
 import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { getStandups } from '../lib/teamApi.js';
@@ -10,6 +11,30 @@ import { getStandups } from '../lib/teamApi.js';
 export const STATUSES = [['DONE', 'Done', 'bg-emerald-500/10 text-emerald-700'], ['IN_PROGRESS', 'In progress', 'bg-amber-500/10 text-amber-700'], ['BLOCKED', 'Blocked', 'bg-red-500/10 text-red-600']];
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6';
 const SHOWN = 3;
+
+/** The pictures attached to an update; one opens large. */
+function Images({ images, compact = false }) {
+  const [open, setOpen] = useState(null); // { url, name }
+  const close = useCallback(() => setOpen(null), []);
+  return (
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Images{compact && images.length > 3 ? ` (${images.length})` : ''}</p>
+      <ul className={`mt-2 grid gap-2 ${compact ? 'grid-cols-3' : 'grid-cols-2 gap-3 sm:grid-cols-3'}`}>
+        {(compact ? images.slice(0, 3) : images).map((img, i) => (
+          <li key={img.id} className="relative min-w-0">
+            <Thumb path={`/standups/images/${img.id}`} name={img.name} onOpen={(url) => setOpen({ url, name: img.name })} />
+            {compact && i === 2 && images.length > 3 && <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-xl bg-night/60 text-sm font-bold text-white">+{images.length - 3}</span>}
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <Modal title={open.name} wide onClose={close}>
+          <div className="min-h-0 overflow-auto p-4"><img src={open.url} alt={open.name} className="mx-auto max-w-full" /></div>
+        </Modal>
+      )}
+    </div>
+  );
+}
 
 /** The work done, what is next and what is in the way. `short` cuts it down to fit a card. */
 function UpdateBody({ update, short }) {
@@ -46,6 +71,7 @@ function UpdateBody({ update, short }) {
           <p className={`mt-0.5 text-[13.5px] leading-snug ${clamp}`}>{update.blockers}</p>
         </div>
       )}
+      {update.images.length > 0 && <Images images={update.images} compact={short} />}
     </>
   );
 }
@@ -55,7 +81,7 @@ function UpdateCard({ update, full = false }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const hidden = Math.max(0, update.items.length - SHOWN);
-  const long = !full && (hidden > 0 || [update.plan, update.blockers, ...update.items.map((i) => i.title)].some((t) => t.length > 34 || t.includes('\n')));
+  const long = !full && (hidden > 0 || update.images.length > 0 || [update.plan, update.blockers, ...update.items.map((i) => i.title)].some((t) => t.length > 34 || t.includes('\n')));
   return (
     <article className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card ${full ? '' : 'h-[23rem]'}`}>
       <header className="flex flex-none items-center gap-3 border-b border-line px-5 py-3.5">

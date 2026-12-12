@@ -45,3 +45,6 @@ export const roleNameSchema = z
       .max(40, 'Role name is too long.')
       .regex(/^[\p{L}\p{N} &/.+()-]+$/u, 'Role name has characters that are not allowed.'),
   );
+
+/** Who approves meetings before they are published: the Super Admin and Admins. Keep in step with src/data/roles.js. */
+export const isMeetingApprover = (role: string) => isSuperAdmin(role) || roleKey(role) === 'admin';

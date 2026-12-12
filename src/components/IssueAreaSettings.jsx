@@ -53,7 +53,7 @@ export default function IssueAreaSettings() {
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <header className="border-b border-line px-5 py-4 sm:px-6">
         <h2 className="text-base">Issue areas</h2>
-        <p className="mt-1 text-[13px] text-muted">Choose who looks after each area: only they get and fix its issues. "Other", and areas with no one, come to managers.</p>
+        <p className="mt-1 text-[13px] text-muted">Choose who looks after each area: only they get and fix its issues. Areas with no one come to managers.</p>
       </header>
       <form onSubmit={add} className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:px-6">
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="New area, e.g. a product name" aria-label="New area name" className="field sm:max-w-sm" />

@@ -135,8 +135,8 @@ function App() {
                 <Route path="/standup" element={<Standup />} />
                 <Route path="/standup/write" element={<StandupWrite />} />
                 <Route path="/meetings" element={<Meetings />} />
-                <Route path="/meetings/new" element={<RequireAuth superAdmin><MeetingEdit /></RequireAuth>} />
-                <Route path="/meetings/:id/edit" element={<RequireAuth superAdmin><MeetingEdit /></RequireAuth>} />
+                <Route path="/meetings/new" element={<MeetingEdit />} />
+                <Route path="/meetings/:id/edit" element={<MeetingEdit />} />
                 <Route path="/announcements" element={<Announcements />} />
                 <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
                 <Route path="/admin/activity" element={<RequireAuth superAdmin><Activity /></RequireAuth>} />

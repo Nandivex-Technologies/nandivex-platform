@@ -448,9 +448,23 @@ model DailyUpdate {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   items        UpdateItem[]
+  images       StandupImage[]
 
   @@unique([userId, date])
   @@index([date])
+}
+
+// A picture attached to a daily update (a screenshot of the work done).
+model StandupImage {
+  id          String      @id @default(uuid())
+  updateId    String
+  update      DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  fileName    String
+  contentType String
+  data        Bytes
+  createdAt   DateTime    @default(now())
+
+  @@index([updateId, createdAt])
 }
 
 // When people may post their daily update (India time). There is only ever one row (id 1).
@@ -701,6 +715,9 @@ model Meeting {
   notes         String?
   createdById   String?
   createdByName String
+  // pending (waiting for a manager), approved (published to the people invited) or rejected.
+  status        String            @default("approved")
+  reviewNote    String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   attendees     MeetingAttendee[]

@@ -62,12 +62,15 @@ export const searchAll = (q) => api(`/search?q=${encodeURIComponent(q)}`).then((
 // Daily standup
 export const getStandups = (date) => api(`/standups${date ? `?date=${date}` : ''}`);
 export const saveStandup = (values) => api('/standups/today', { method: 'PUT', body: values });
+export const addStandupImage = (file) => apiUpload(`/standups/today/images?name=${encodeURIComponent(file.name)}`, file);
+export const removeStandupImage = (id) => api(`/standups/today/images/${id}`, { method: 'DELETE' });
 
 // Meetings
 export const listMeetings = (past) => api(`/meetings${past ? '?past=1' : ''}`).then((r) => r.meetings);
 export const getMeeting = (id) => api(`/meetings/${id}`).then((r) => r.meeting);
 export const listMeetingPeople = () => api('/meetings/people').then((r) => r.people);
 export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
-export const saveMeetingNotes = (id, notes) => api(`/meetings/${id}/notes`, { method: 'PUT', body: { notes } });
 export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });
+export const approveMeeting = (id) => api(`/meetings/${id}/approve`, { method: 'POST' });
+export const rejectMeeting = (id, note) => api(`/meetings/${id}/reject`, { method: 'POST', body: { note } });
 
