@@ -1,24 +1,18 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import useDialogFocus from '../../lib/useDialogFocus.js';
 
 /** Small modal: closes on Esc or backdrop click, locks page scroll, returns focus to what opened it. */
 export default function Dialog({ title, description, onClose, children, wide = false, portal = false }) {
   const titleId = useId();
   const panel = useRef(null);
 
+  useDialogFocus(panel, onClose);
   useEffect(() => {
-    const opener = document.activeElement;
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    panel.current?.querySelector('input, select, button')?.focus();
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, [onClose]);
+    return () => { document.body.style.overflow = prevOverflow; };
+  }, []);
 
   const dialog = (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-night/60 p-0 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -29,7 +23,7 @@ export default function Dialog({ title, description, onClose, children, wide = f
             <h2 id={titleId} className="break-words text-2xl">{title}</h2>
             {description && <p className="mt-1.5 whitespace-pre-wrap break-words text-sm text-muted">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 flex-none place-items-center rounded-full text-muted transition hover:bg-tint hover:text-accent">
+          <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="grid h-9 w-9 flex-none place-items-center rounded-full text-muted transition hover:bg-tint hover:text-accent">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>

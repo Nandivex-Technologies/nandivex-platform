@@ -51,8 +51,8 @@ export default function Login() {
   return (
     <AuthShell>
       <p className="label">Sign in</p>
-      <h2 className="mt-3 text-3xl sm:text-[34px]">Welcome back</h2>
-      <p className="mt-2 text-[15px] text-muted">Enter your details to continue.</p>
+      <h1 className="mt-3 text-3xl sm:text-[34px]">Sign in to NandiVex</h1>
+      <p className="mt-2 text-[15px] text-muted">Use your work email and password.</p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
         <div>
@@ -90,7 +90,7 @@ export default function Login() {
 
       <p className="mt-8 text-center text-[13px] text-muted">
         Trouble signing in? Write to{' '}
-        <a className="font-semibold text-accent hover:text-accent-dark" href="mailto:contact@nandivex.com">contact@nandivex.com</a>.
+        <a className="font-semibold text-accent hover:text-accent-dark" href="mailto:support@nandivex.com">support@nandivex.com</a>.
       </p>
     </AuthShell>
   );

@@ -11,8 +11,8 @@ export default function AuthShell({ children }) {
         <img src="/brand/logo-horizontal-white.png" alt="NandiVex Technologies" className="h-12 w-auto self-start" />
 
         <div className="relative z-10 max-w-md">
-          <h1 className="text-[44px] font-extrabold leading-[1.08]">Software, apps and automation for businesses.</h1>
-          <p className="mt-5 text-base leading-relaxed text-white/70">Welcome to NandiVex Technologies.</p>
+          <p className="font-display text-[44px] font-extrabold leading-[1.08]">Your team's work, in one place.</p>
+          <p className="mt-5 text-base leading-relaxed text-white/70">Tasks, daily standups, meetings and files for the NandiVex team.</p>
         </div>
 
         <p className="relative z-10 text-xs text-white/45">© {new Date().getFullYear()} NandiVex Technologies. All rights reserved.</p>
@@ -25,7 +25,7 @@ export default function AuthShell({ children }) {
           <img src="/brand/logo-horizontal.png" alt="NandiVex Technologies" className="h-9 w-auto" />
         </div>
 
-        <div className="flex flex-1 items-center justify-center px-5 pb-12 sm:px-8">
+        <div className="flex flex-1 items-start justify-center px-5 pb-12 pt-4 sm:px-8 lg:items-center lg:pt-0">
           <div className="page-in w-full max-w-[420px]">{children}</div>
         </div>
       </main>
