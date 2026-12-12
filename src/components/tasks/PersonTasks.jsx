@@ -52,7 +52,7 @@ export function ApprovalMeter({ stats }) {
 // [status, label, solid colour, tinted tile, number colour]
 const TILES = [
   ['pending', 'To do', 'bg-blue-500', 'from-blue-500/15 to-blue-500/5', 'text-blue-600'],
-  ['submitted', 'Under review', 'bg-violet-500', 'from-violet-500/15 to-violet-500/5', 'text-violet-600'],
+  ['submitted', 'Awaiting review', 'bg-violet-500', 'from-violet-500/15 to-violet-500/5', 'text-violet-600'],
   ['rejected', 'Needs rework', 'bg-amber-500', 'from-amber-500/20 to-amber-500/5', 'text-amber-600'],
   ['missed', 'Missed', 'bg-red-500', 'from-red-500/15 to-red-500/5', 'text-red-600'],
   ['approved', 'Approved', 'bg-emerald-500', 'from-emerald-500/15 to-emerald-500/5', 'text-emerald-600'],

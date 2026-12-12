@@ -265,7 +265,7 @@ function Empty({ title, text }) {
 const ErrorNote = ({ children }) => <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{children}</p>;
 
 /** What a person who is not a manager sees: the documents sent to them. */
-function MyDocuments({ heading = 'Documents' }) {
+function MyDocuments({ heading = 'Documents', embedded = false }) {
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
   const [answering, setAnswering] = useState(null);
@@ -277,7 +277,7 @@ function MyDocuments({ heading = 'Documents' }) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl">{heading}</h1>
+        {embedded ? <h2 className="text-lg">{heading}</h2> : <h1 className="text-2xl">{heading}</h1>}
         <p className="mt-1 text-sm text-muted">Letters the company has sent you.</p>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -311,7 +311,7 @@ function MyDocuments({ heading = 'Documents' }) {
   );
 }
 
-function ManageDocuments() {
+function ManageDocuments({ embedded = false }) {
   const { user } = useSession();
   const boss = isSuperAdmin(user);
   const writes = boss || Boolean(user.isHr);
@@ -344,7 +344,7 @@ function ManageDocuments() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl">Documents</h1>
+          {embedded ? <h2 className="text-lg">Manage letters</h2> : <h1 className="text-2xl">HR letters</h1>}
           <p className="mt-1 text-sm text-muted">{boss ? 'Letters for HR and admin roles are yours to write. HR writes the rest.' : writes ? 'Letters for employees and interns. The Founder writes for HR and admin roles.' : 'Letters are written by HR, and by the Founder for HR and admin roles.'}</p>
         </div>
         {writes && <button type="button" className="btn-solid" disabled={!list} onClick={() => { setSeed(null); setEditing(null); }}>New document</button>}
@@ -375,9 +375,36 @@ function ManageDocuments() {
   );
 }
 
+/** HR who is not a manager: one title, with their own letters and the ones they manage in two tabs. */
+function HrTabs() {
+  const [tab, setTab] = useState('manage');
+  const tabs = [['manage', 'Manage letters'], ['mine', 'My letters']];
+  function onKey(e) {
+    const i = tabs.findIndex(([k]) => k === tab);
+    const n = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : -1;
+    if (n < 0) return;
+    e.preventDefault();
+    setTab(tabs[n][0]);
+    document.getElementById(`hr-tab-${tabs[n][0]}`)?.focus();
+  }
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl">HR letters</h1>
+      <div className="flex gap-6 border-b border-line" role="tablist" aria-label="HR letters" onKeyDown={onKey}>
+        {tabs.map(([key, label]) => (
+          <button key={key} id={`hr-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`hr-panel-${key}`} tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}
+            className={`border-b-2 pb-3 text-sm font-semibold transition ${tab === key ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-accent'}`}>{label}</button>
+        ))}
+      </div>
+      <div role="tabpanel" id="hr-panel-manage" aria-labelledby="hr-tab-manage" hidden={tab !== 'manage'}><ManageDocuments embedded /></div>
+      <div role="tabpanel" id="hr-panel-mine" aria-labelledby="hr-tab-mine" hidden={tab !== 'mine'}><MyDocuments heading="My letters" embedded /></div>
+    </div>
+  );
+}
+
 export default function Documents() {
   const { user } = useSession();
   if (isManager(user)) return <ManageDocuments />;
   // HR who is not a manager also has letters of their own.
-  return canHandleHr(user) ? <div className="space-y-10"><ManageDocuments /><MyDocuments heading="My documents" /></div> : <MyDocuments />;
+  return canHandleHr(user) ? <HrTabs /> : <MyDocuments heading="My letters" />;
 }

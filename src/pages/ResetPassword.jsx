@@ -39,7 +39,7 @@ export default function ResetPassword() {
     return (
       <AuthShell>
         <p className="label">Reset password</p>
-        <h2 className="mt-3 text-3xl sm:text-[34px]">This link is incomplete</h2>
+        <h1 className="mt-3 text-3xl sm:text-[34px]">This link is incomplete</h1>
         <p className="mt-2 text-[15px] text-muted">Open the link from the email exactly as it was sent, or ask for a new one.</p>
         <Link to="/forgot-password" className="btn-solid mt-8 inline-block text-center">Ask for a new link</Link>
       </AuthShell>
@@ -49,7 +49,7 @@ export default function ResetPassword() {
   return (
     <AuthShell>
       <p className="label">Reset password</p>
-      <h2 className="mt-3 text-3xl sm:text-[34px]">Choose a new password</h2>
+      <h1 className="mt-3 text-3xl sm:text-[34px]">Choose a new password</h1>
       <p className="mt-2 text-[15px] text-muted">Pick a password you have not used before. You will sign in with it right after.</p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">

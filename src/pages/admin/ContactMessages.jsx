@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { deleteContactMessage, getContactMessages, setContactStatus } from '../../lib/contactApi.js';
+import { addContactSource, deleteContactMessage, deleteContactSource, getContactMessages, getContactSources, renameContactSource, setContactStatus } from '../../lib/contactApi.js';
 
 const icon = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const TrashIcon = () => <svg {...icon}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>;
@@ -10,6 +10,62 @@ const CheckIcon = () => <svg {...icon} strokeWidth="2.5"><path d="M5 12.5l4.5 4.
 const UndoIcon = () => <svg {...icon}><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>;
 
 const when = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** Founder, Co-Founder and Admin: the choices visitors see under "How did you hear about us?". */
+function SourceChoices() {
+  const toast = useToast();
+  const [items, setItems] = useState(null);
+  const [draft, setDraft] = useState('');
+  const [editing, setEditing] = useState(null); // { id, label }
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { getContactSources().then(setItems).catch((err) => { setItems([]); toast.error(err.message); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function run(fn, done) {
+    setBusy(true);
+    try { await fn(); if (done) toast.success(done); } catch (err) { toast.error(err.message); } finally { setBusy(false); }
+  }
+  const add = (e) => { e.preventDefault(); if (!draft.trim()) return; run(async () => { const s = await addContactSource(draft.trim()); setItems([...items, s]); setDraft(''); }, 'Choice added'); };
+  const save = (e) => { e.preventDefault(); run(async () => { const s = await renameContactSource(editing.id, editing.label.trim()); setItems(items.map((x) => (x.id === s.id ? s : x))); setEditing(null); }, 'Choice renamed'); };
+  const remove = (s) => run(async () => { await deleteContactSource(s.id); setItems(items.filter((x) => x.id !== s.id)); }, 'Choice removed');
+
+  return (
+    <section className="mt-6 rounded-2xl border border-line bg-surface shadow-card">
+      <div className="border-b border-line px-6 py-4 sm:px-8">
+        <h2 className="text-base">How did you hear about us?</h2>
+        <p className="mt-1 text-sm text-muted">The choices visitors see in this dropdown on the website contact form. Changes show on the website straight away.</p>
+      </div>
+      <div className="space-y-4 p-6 sm:p-8">
+        {!items ? <LoadingSkeleton variant="cards" count={1} /> : (
+          <ul className="divide-y divide-line rounded-xl border border-line">
+            {items.length === 0 && <li className="px-4 py-3 text-sm text-muted">No choices yet. The field is hidden on the website until you add one.</li>}
+            {items.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                {editing?.id === s.id ? (
+                  <form onSubmit={save} className="flex min-w-0 flex-1 flex-wrap gap-2">
+                    <input value={editing.label} onChange={(e) => setEditing({ ...editing, label: e.target.value })} maxLength={60} aria-label="Choice name" className="field min-w-0 flex-1 !py-2" autoFocus />
+                    <button type="submit" disabled={busy || editing.label.trim().length < 2} className="btn-solid !py-2 text-[13px]">Save changes</button>
+                    <button type="button" onClick={() => setEditing(null)} className="btn-line !py-2 text-[13px]">Cancel</button>
+                  </form>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.label}</span>
+                    <button type="button" onClick={() => setEditing({ id: s.id, label: s.label })} disabled={busy} className="btn-line !py-1.5 text-[13px]">Rename</button>
+                    <button type="button" onClick={() => remove(s)} disabled={busy} className="rounded-full px-3 py-1.5 text-[13px] font-semibold text-red-600 transition hover:bg-red-500/10 disabled:opacity-40">Remove</button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="New choice, for example YouTube" aria-label="New choice" className="field flex-1" />
+          <button type="submit" disabled={busy || draft.trim().length < 2} className="btn-solid">Add choice</button>
+        </form>
+      </div>
+    </section>
+  );
+}
 
 /** Messages sent through the contact form on nandivex.com. */
 export default function ContactMessages() {
@@ -60,7 +116,7 @@ export default function ContactMessages() {
     <>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl">Contact</h1>
+          <h1 className="text-2xl">Website enquiries</h1>
           <p className="mt-1 text-sm text-muted">Messages people send through the contact form on nandivex.com. Reply from your email, then mark the message as handled.</p>
         </div>
 
@@ -109,6 +165,7 @@ export default function ContactMessages() {
                             <div><dt className="inline font-semibold">Email: </dt><dd className="inline break-all"><a href={`mailto:${m.email}`} className="text-accent hover:underline">{m.email}</a></dd></div>
                             {m.phone && <div><dt className="inline font-semibold">Phone: </dt><dd className="inline"><a href={`tel:${m.phone}`} className="text-accent hover:underline">{m.phone}</a></dd></div>}
                             {m.company && <div><dt className="inline font-semibold">Company: </dt><dd className="inline">{m.company}</dd></div>}
+                            {m.source && <div><dt className="inline font-semibold">Heard about us: </dt><dd className="inline">{m.source}</dd></div>}
                             {m.budget && <div><dt className="inline font-semibold">Budget: </dt><dd className="inline">{m.budget}</dd></div>}
                           </dl>
                           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -130,6 +187,8 @@ export default function ContactMessages() {
           </section>
         )}
       </div>
+
+      <SourceChoices />
 
       {deleting && (
         <Dialog title="Delete this message?" description={`The message from ${deleting.name} will be deleted. This cannot be undone.`} onClose={close}>

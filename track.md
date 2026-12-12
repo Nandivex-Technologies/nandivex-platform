@@ -297,3 +297,4 @@
 [2026-12-09 12:43:10 IST] [Claude] Merged PR 120 (multiple file selection in tasks) after resolving conflicts with PR 121 and CI passed.
 [2026-12-09 18:42:00 IST] [Claude] Nandi free trial is now 7 days (per-product trialDays, Vasuki stays 1); standup pending and meeting attendees show profile photos; notifications as separate cards with NEW badge; dedication ring and standup counts restyled.
 [2026-12-09 18:56:23 IST] [Claude] Merged platform PR 122 (Nandi 7-day trial, profile photos, UI polish) after CI passed.
+[2026-12-12 21:10:00 IST] [Claude] Applied the UX review to the platform: Home queues above charts with linked counts, team and personal Home, label renames, merged Work and Files sidebar groups, shared page names, dialog focus, Settings and HR tabs, sign-in cleanup, website contact sources managed by managers (branch feat/ux-review-platform, stacked on hr-documents-offer-letters).

@@ -11,7 +11,7 @@ import { listTasks } from '../lib/tasksApi.js';
 
 const PlusIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 
-const TABS = [['all', 'All'], ['pending', 'To do'], ['submitted', 'Under review'], ['rejected', 'Needs rework'], ['missed', 'Missed'], ['approved', 'Approved']];
+const TABS = [['all', 'All'], ['pending', 'To do'], ['submitted', 'Awaiting review'], ['rejected', 'Needs rework'], ['missed', 'Missed'], ['approved', 'Approved']];
 
 const avatarClass = 'grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-full bg-accent font-display text-lg font-bold text-white';
 
@@ -31,7 +31,7 @@ function PersonCard({ person, tasks, you }) {
       </div>
       <div className="grid grid-cols-4 gap-2 text-center">
         <div className="rounded-lg bg-soft/60 px-2 py-2"><p className="font-display text-lg font-extrabold">{open}</p><p className="text-[11px] text-muted">Open</p></div>
-        <div className="rounded-lg bg-soft/60 px-2 py-2"><p className="font-display text-lg font-extrabold text-amber-700">{s.submitted}</p><p className="text-[11px] text-muted">To review</p></div>
+        <div className="rounded-lg bg-soft/60 px-2 py-2"><p className="font-display text-lg font-extrabold text-amber-700">{s.submitted}</p><p className="text-[11px] text-muted">Awaiting review</p></div>
         <div className="rounded-lg bg-soft/60 px-2 py-2"><p className="font-display text-lg font-extrabold text-red-600">{s.missed}</p><p className="text-[11px] text-muted">Missed</p></div>
         <div className="rounded-lg bg-soft/60 px-2 py-2"><p className="font-display text-lg font-extrabold text-emerald-700">{s.approved}</p><p className="text-[11px] text-muted">Approved</p></div>
       </div>
@@ -42,8 +42,16 @@ function PersonCard({ person, tasks, you }) {
 }
 
 /** For a Founder, Co-Founder or Admin: everyone, with their numbers. A person's card opens their tasks. */
+/* Deep links from Home: status=open (to do, sent back, missed) or status=submitted (awaiting review). Scheduled tasks never count. */
+const STATUS_VIEWS = {
+  open: { label: 'Open tasks', match: ['pending', 'rejected', 'missed'] },
+  submitted: { label: 'Awaiting review', match: ['submitted'] },
+};
+
 function PeopleView() {
   const { user } = useSession();
+  const [params, setParams] = useSearchParams();
+  const statusView = STATUS_VIEWS[params.get('status')];
   const [people, setPeople] = useState(null);
   const [tasks, setTasks] = useState(null);
   const [error, setError] = useState('');
@@ -58,21 +66,23 @@ function PeopleView() {
   const byPerson = useMemo(() => {
     const map = new Map();
     for (const t of tasks || []) {
+      if (statusView && (t.scheduledAt || !statusView.match.includes(statusOf(t)))) continue;
       if (!map.has(t.assignee.id)) map.set(t.assignee.id, []);
       map.get(t.assignee.id).push(t);
     }
     return map;
-  }, [tasks]);
+  }, [tasks, statusView]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (people || [])
+      .filter((p) => !statusView || byPerson.has(p.id))
       .filter((p) => !q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q) || p.role.toLowerCase().includes(q))
       // People with proof waiting for a review come first, then by name.
       .sort((a, b) => (taskStats(byPerson.get(b.id) || []).submitted - taskStats(byPerson.get(a.id) || []).submitted) || a.name.localeCompare(b.name));
-  }, [people, query, byPerson]);
+  }, [people, query, byPerson, statusView]);
 
-  const totals = taskStats(tasks || []);
+  const totals = taskStats([...byPerson.values()].flat());
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -84,6 +94,13 @@ function PeopleView() {
         </div>
         <Link to="/tasks/new" className="btn-solid flex-none !py-2.5 text-[13px]"><PlusIcon /> Assign task</Link>
       </div>
+
+      {statusView && (
+        <p className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="rounded-full bg-tint px-3 py-1 font-semibold text-accent-dark">Showing: {statusView.label}</span>
+          <button type="button" className="font-semibold text-accent hover:text-accent-dark" onClick={() => setParams({ view: 'people' }, { replace: true })}>Show all tasks</button>
+        </p>
+      )}
 
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
       {!people && !error && <LoadingSkeleton variant="cards" />}
@@ -183,7 +200,7 @@ function ManagerTasks() {
   const view = params.get('view') === 'mine' ? 'mine' : 'people';
   const { user } = useSession();
   const hasOwn = canHaveTasks(user?.role || '');
-  const tabs = [['mine', 'My tasks'], ['people', 'Admin: all tasks']];
+  const tabs = [['mine', 'My tasks'], ['people', 'Team tasks']];
   return (
     <div className="space-y-6">
       {hasOwn && (
@@ -235,7 +252,7 @@ function GivenTasks() {
 function AssignerTasks() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'mine' ? 'mine' : 'given';
-  const tabs = [['given', 'Given tasks'], ['mine', 'My tasks']];
+  const tabs = [['given', 'Assigned by me'], ['mine', 'My tasks']];
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -71,7 +71,7 @@ function MyUpdate({ mine, previous }) {
       </label>
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/standup" className="btn-line justify-center">Cancel</Link>
-        <button type="submit" disabled={busy || !draft.items.some((i) => i.title.trim())} className="btn-solid w-full sm:w-auto">{busy ? 'Saving…' : mine ? 'Update' : 'Submit'}</button>
+        <button type="submit" disabled={busy || !draft.items.some((i) => i.title.trim())} className="btn-solid w-full sm:w-auto">{busy ? 'Saving…' : mine ? 'Save changes' : 'Post update'}</button>
       </div>
     </form>
   );

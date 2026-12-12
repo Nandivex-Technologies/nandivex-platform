@@ -88,7 +88,7 @@ function MeetingForm({ meeting }) {
           </fieldset>
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/meetings" className="btn-line justify-center">Cancel</Link>
-        <button type="submit" disabled={busy || !ready} className="btn-solid">{busy ? 'Saving…' : draft.id ? 'Save' : 'Schedule'}</button>
+        <button type="submit" disabled={busy || !ready} className="btn-solid">{busy ? 'Saving…' : draft.id ? 'Save changes' : 'Schedule meeting'}</button>
       </div>
     </form>
   );
