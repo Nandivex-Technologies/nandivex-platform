@@ -4,6 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Left empty, the build has the sign-in disabled. docker-compose.yml turns it on for the local run.
+ARG VITE_ENABLE_APP=
+ENV VITE_ENABLE_APP=$VITE_ENABLE_APP
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime

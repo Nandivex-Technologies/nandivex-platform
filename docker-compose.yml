@@ -4,7 +4,7 @@
 #   docker compose logs -f api     watch the API
 #   docker compose down            stop (data is kept)   |   docker compose down -v   stop and wipe data
 #
-# Web app (production build) http://localhost:8080
+# Web app (production build, sign-in on) http://localhost:8080
 # Web app (dev, hot reload)  npm run dev  ->  http://localhost:5180  (proxies /api to the API)
 # API                        http://localhost:4010/health
 # Mailpit (catches every email the API sends)  http://localhost:8025
@@ -15,11 +15,19 @@
 # send through Resend instead.
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_ENABLE_APP: "true"
     image: nandivex-platform:local
     container_name: nandivex-platform
     ports:
       - "8080:80"
+    # Local nginx config: the same as nginx.conf plus /api -> the API container, so the sign-in works on :8080.
+    volumes:
+      - ./nginx.local.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
     restart: unless-stopped
 
   db:
@@ -60,7 +68,7 @@ services:
       NODE_ENV: development
       PORT: "4000"
       DATABASE_URL: postgresql://nandivex:nandivex@db:5432/nandivex
-      WEB_URL: http://localhost:5180
+      WEB_URL: http://localhost:5180,http://localhost:8080
       # The local website (dev server and Docker) may call the public contact endpoints.
       PUBLIC_ORIGINS: https://nandivex.com,https://www.nandivex.com,http://localhost:5173,http://localhost:8081
       # Local-only key for encrypting PAN and bank numbers. Real environments set their own in .env.
