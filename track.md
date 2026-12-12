@@ -296,3 +296,4 @@
 [2026-12-09 12:40:34 IST] [Claude] Merged PR 121 (issue and task page redesign, proof form, assigner view, overdue proof rule) after CI passed.
 [2026-12-09 12:43:10 IST] [Claude] Merged PR 120 (multiple file selection in tasks) after resolving conflicts with PR 121 and CI passed.
 [2026-12-09 18:42:00 IST] [Claude] Nandi free trial is now 7 days (per-product trialDays, Vasuki stays 1); standup pending and meeting attendees show profile photos; notifications as separate cards with NEW badge; dedication ring and standup counts restyled.
+[2026-12-09 18:56:23 IST] [Claude] Merged platform PR 122 (Nandi 7-day trial, profile photos, UI polish) after CI passed.

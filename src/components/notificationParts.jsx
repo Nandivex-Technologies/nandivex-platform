@@ -20,6 +20,8 @@ const MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7
 const FILE = <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></>;
 
 export const ICONS = {
+  document_response: FILE,
+  document_received: FILE,
   shared_file_added: FILE,
   shared_file_replaced: FILE,
   employee_added: <>{PERSON}<path d="M18 8v6M15 11h6" /></>,

@@ -50,6 +50,8 @@ export const toDto = (u: User) => ({
   mustChangePassword: u.mustChangePassword,
   // Whether this person may give tasks: managers always, anyone else when a manager allowed it.
   canAssignTasks: isManagerRole(u.role) || u.canAssignTasks,
+  isHr: u.isHr,
+  offerPending: u.offerPending,
   createdAt: u.createdAt.toISOString(),
   lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
   lastActiveAt: (u.lastActiveAt ?? u.lastLoginAt)?.toISOString() ?? null,
@@ -74,6 +76,10 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       return res.status(401).json({ error: 'Please sign in.' });
     }
     req.user = user;
+    // A new joiner who has not accepted the offer reaches only their account and their own letters.
+    if (user.offerPending && !['/auth', '/documents'].includes(req.baseUrl)) {
+      return res.status(403).json({ error: 'Accept your offer letter to use the portal.' });
+    }
     // Remember when they were last here, but write at most once every 2 minutes.
     const now = Date.now();
     if (!user.lastActiveAt || now - user.lastActiveAt.getTime() > ACTIVE_WRITE_MS) {
@@ -90,6 +96,14 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
 export function requireManager(req: Request, res: Response, next: NextFunction) {
   if (!req.user || !isManagerRole(req.user.role)) {
+    return res.status(403).json({ error: 'You do not have access to this.' });
+  }
+  return next();
+}
+
+/** Letters are handled by managers and by whoever a manager gave HR work to. */
+export function requireHr(req: Request, res: Response, next: NextFunction) {
+  if (!req.user || req.user.offerPending || !(isManagerRole(req.user.role) || req.user.isHr)) {
     return res.status(403).json({ error: 'You do not have access to this.' });
   }
   return next();

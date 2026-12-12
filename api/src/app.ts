@@ -17,6 +17,7 @@ import { searchRouter } from './routes/search';
 import { reportsRouter } from './routes/reports';
 import { bugReportsRouter, publicBugReportRouter } from './routes/bugReports';
 import { contactRouter, publicContactRouter } from './routes/contact';
+import { documentLinkRouter, documentsRouter } from './routes/documents';
 import { employeesRouter } from './routes/employees';
 import { productCodesRouter } from './routes/productCodes';
 import { paymentsRouter } from './routes/payments';
@@ -76,6 +77,8 @@ export function createApp() {
   });
 
   app.use('/auth', authRouter);
+  app.use('/documents', documentsRouter);
+  app.use('/document-links', documentLinkRouter);
   app.use('/employees', employeesRouter);
   app.use('/profile', profileRouter);
   app.use('/notifications', notificationsRouter);

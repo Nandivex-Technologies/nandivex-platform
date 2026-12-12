@@ -54,6 +54,9 @@ export const isSuperAdmin = (user) => !!user && isSuperAdminRole(user.role);
 /** May give tasks to others: managers always, anyone else when a manager allowed it. */
 export const canAssign = (user) => !!user && (isManagerRole(user.role) || !!user.canAssignTasks);
 
+/** Prepares and sends letters: managers always, anyone else when a manager gave them HR work. */
+export const canHandleHr = (user) => !!user && (isManagerRole(user.role) || !!user.isHr);
+
 /** Where a signed-in user belongs. */
 export function homeFor(user) {
   return '/home';

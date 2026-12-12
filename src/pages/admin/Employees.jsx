@@ -104,7 +104,11 @@ export default function Employees() {
           <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or Employee ID" aria-label="Search by name or Employee ID" className="field !pl-11" />
         </div>
         <Select aria-label="Filter by role" value={roleFilter} onChange={setRoleFilter} options={[{ value: 'all', label: 'All roles' }, ...roleOptions.map((r) => ({ value: r, label: roleLabel(r) }))]} className="sm:w-[220px]" />
-        {isSuperAdmin(user) && <Link to="/admin/employees/new" className="btn-solid sm:ml-auto">
+        <Link to="/documents" className={`btn-line sm:ml-auto`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
+          Documents
+        </Link>
+        {isSuperAdmin(user) && <Link to="/admin/employees/new" className="btn-solid">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           Add employee
         </Link>}

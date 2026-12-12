@@ -35,6 +35,10 @@ model User {
   mustChangePassword Boolean              @default(true)
   // Lets a non-manager give tasks to others (managers always can). Set by a manager from the employee's page.
   canAssignTasks     Boolean              @default(false)
+  // Given HR work by a manager: prepares and sends letters.
+  isHr               Boolean              @default(false)
+  // A new joiner who has not accepted the offer yet. Until they do, only the offer is open to them.
+  offerPending       Boolean              @default(false)
   status             UserStatus           @default(INVITED)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
@@ -732,4 +736,39 @@ model MeetingAttendee {
 model ReminderSent {
   key       String   @id
   createdAt DateTime @default(now())
+}
+
+// Offer letters and other HR documents. The wording is stored as sent; the PDF is drawn from it on demand.
+model HrDocument {
+  id            String    @id @default(uuid())
+  // Running number behind the reference, e.g. NVX/OFR/2026/0001.
+  number        Int       @unique @default(autoincrement())
+  kind          String
+  // The employee it is for, when they already have an account. Candidates have none.
+  userId        String?
+  name          String
+  // Stored lower-case.
+  email         String
+  fields        Json
+  body          String
+  // draft, sent, viewed, accepted, declined or withdrawn.
+  status        String    @default("draft")
+  // SHA-256 of the secret in the emailed link. Replaced every time the document is sent.
+  tokenHash     String?   @unique
+  // Last day the person can answer, for documents that have one.
+  respondBy     DateTime? @db.Date
+  createdById   String
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
+  viewedAt      DateTime?
+  respondedAt   DateTime?
+  // The name the person typed when accepting or declining.
+  responseName  String?
+  declineReason String?
+  // The terms and conditions agreed to on accepting, as they read at that moment, and when.
+  termsText     String?
+  termsAgreedAt DateTime?
+
+  @@index([userId])
+  @@index([email])
 }

@@ -30,6 +30,8 @@ const schema = z.object({
   MAIL_FROM: z.string().default('NandiVex <accounts@nandivex.com>'),
   // Receipts and access codes for the Nandi app.
   MAIL_FROM_BILLING: z.string().default('Nandi <billing@nandivex.com>'),
+  // Offer letters and other HR documents.
+  MAIL_FROM_DOCUMENTS: z.string().default('NandiVex <support@nandivex.com>'),
   // Where replies go.
   MAIL_REPLY_TO: z.string().default('support@nandivex.com'),
   // Web Push (phone / desktop alerts). Generate once with: npx web-push generate-vapid-keys. Without them push is simply off.
