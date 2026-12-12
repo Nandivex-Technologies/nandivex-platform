@@ -11,6 +11,7 @@ import { announcementsRouter } from './routes/announcements';
 import { authRouter } from './routes/auth';
 import { issuesRouter } from './routes/issues';
 import { meetingsRouter } from './routes/meetings';
+import { livekitWebhookRouter } from './meetingRoom';
 import { standupsRouter } from './routes/standups';
 import { searchRouter } from './routes/search';
 import { reportsRouter } from './routes/reports';
@@ -49,6 +50,7 @@ export function createApp() {
   for (const product of Object.values(products)) app.use(`/public/${product.key}/bug-reports`, publicBugReportRouter(product));
   for (const product of Object.values(products)) app.use(`/public/${product.key}`, cors({ origin: publicOrigins, methods: ['GET', 'POST'] }), publicProductRouter(product));
   app.use('/webhooks/razorpay', razorpayWebhookRouter);
+  app.use('/webhooks/livekit', livekitWebhookRouter);
   app.use(cors({ origin: webOrigins, credentials: true }));
   // Cookie-authenticated routes: a state-changing request from any other site is refused (CSRF defence in depth,
   // on top of SameSite=Lax cookies and the CORS allow-list).

@@ -1,4 +1,4 @@
-import { api, apiUpload } from './api.js';
+import { api, apiUpload, apiBlob } from './api.js';
 
 export async function listAnnouncements() {
   const { announcements } = await api('/announcements');
@@ -68,6 +68,10 @@ export const removeStandupImage = (id) => api(`/standups/today/images/${id}`, { 
 // Meetings
 export const listMeetings = (past) => api(`/meetings${past ? '?past=1' : ''}`).then((r) => r.meetings);
 export const getMeeting = (id) => api(`/meetings/${id}`).then((r) => r.meeting);
+export const meetingRoomStatus = () => api('/meetings/room-status').then((r) => r.enabled);
+export const joinMeeting = (id) => api(`/meetings/${id}/join`, { method: 'POST' });
+export const endMeeting = (id) => api(`/meetings/${id}/end`, { method: 'POST' });
+export const meetingRecording = (id, recordingId) => apiBlob(`/meetings/${id}/recordings/${recordingId}`);
 export const listMeetingPeople = () => api('/meetings/people').then((r) => r.people);
 export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
 export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });

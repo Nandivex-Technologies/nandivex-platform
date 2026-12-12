@@ -7,7 +7,7 @@ import TimePicker from '../components/TimePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useSession } from '../lib/session.jsx';
 import { isMeetingApprover } from '../data/roles.js';
-import { getMeeting, listMeetingPeople, saveMeeting } from '../lib/teamApi.js';
+import { getMeeting, listMeetingPeople, meetingRoomStatus, saveMeeting } from '../lib/teamApi.js';
 
 // Meeting times are entered and shown in the picker as India time.
 const ist = (d) => new Date(d.getTime() + 5.5 * 3600 * 1000).toISOString();
@@ -27,6 +27,9 @@ function MeetingForm({ meeting }) {
   const [people, setPeople] = useState(null);
   const [busy, setBusy] = useState(false);
   const manager = isMeetingApprover(user.role);
+  // With the portal's own room, the outside link is optional.
+  const [rooms, setRooms] = useState(false);
+  useEffect(() => { meetingRoomStatus().then(setRooms).catch(() => {}); }, []);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   // The organiser is always invited, so they are not in the list.
   const organiser = meeting?.byId ?? user.id;
@@ -34,7 +37,7 @@ function MeetingForm({ meeting }) {
 
   const others = draft.attendeeIds.filter((id) => id !== organiser);
   const everyone = people?.length > 0 && people.every((p) => others.includes(p.id));
-  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && draft.link.trim() && others.length > 0;
+  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && (rooms || draft.link.trim()) && others.length > 0;
 
   async function submit(e) {
     e.preventDefault();
@@ -65,8 +68,9 @@ function MeetingForm({ meeting }) {
             <div><span className="mb-1.5 block text-sm font-semibold">Time</span><TimePicker value={draft.time} onChange={(time) => set({ time })} label="Meeting time" /></div>
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">Joining link</span>
-            <input type="url" required value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://meet.google.com/…" className="field" />
+            <span className="mb-1.5 block text-sm font-semibold">Joining link {rooms && <span className="font-normal text-muted">(optional)</span>}</span>
+            <input type="url" required={!rooms} value={draft.link} onChange={(e) => set({ link: e.target.value })} maxLength={500} placeholder="https://meet.google.com/…" className="field" />
+            {rooms && <span className="mt-1.5 block text-[12.5px] text-muted">Leave it empty to meet here in the portal. Add a link only for an outside app.</span>}
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">Agenda <span className="font-normal text-muted">(optional)</span></span>

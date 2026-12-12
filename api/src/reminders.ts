@@ -1,4 +1,5 @@
 import { prisma } from './db';
+import { roomsOn } from './meetingRoom';
 import { notify } from './notify';
 import { dueReminders, MEETING_LEAD_MS } from './reminderRules';
 
@@ -35,7 +36,7 @@ async function remindMeetings(now: Date) {
     // The time is part of the key: a meeting that is moved reminds again.
     if (!(await claim(`meeting:${m.id}:${m.startsAt.toISOString()}`))) continue;
     const minutes = Math.max(1, Math.round((m.startsAt.getTime() - now.getTime()) / 60_000));
-    await notify(m.attendees.map((a) => a.userId), { type: 'meeting_reminder', title: `Meeting in ${minutes} min`, body: m.title, link: '/meetings' });
+    await notify(m.attendees.map((a) => a.userId), { type: 'meeting_reminder', title: `Meeting in ${minutes} min`, body: m.title, link: roomsOn && !m.link ? `/meetings/${m.id}/room` : '/meetings' });
   }
 }
 

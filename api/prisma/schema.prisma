@@ -718,11 +718,31 @@ model Meeting {
   // pending (waiting for a manager), approved (published to the people invited) or rejected.
   status        String            @default("approved")
   reviewNote    String?
+  // Set when the portal's own meeting is over; nobody can join after that.
+  endedAt       DateTime?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+  recordings    MeetingRecording[]
   attendees     MeetingAttendee[]
 
   @@index([startsAt])
+}
+
+// The sound of a meeting held in the portal. Its organiser, Admins and the Super Admin may hear it.
+model MeetingRecording {
+  id        String   @id @default(uuid())
+  meetingId String
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  egressId  String   @unique
+  // recording, ready or failed.
+  status    String   @default("recording")
+  // Where the file is in storage, once ready.
+  key       String?
+  size      Int      @default(0)
+  seconds   Int      @default(0)
+  startedAt DateTime @default(now())
+
+  @@index([meetingId])
 }
 
 model MeetingAttendee {
