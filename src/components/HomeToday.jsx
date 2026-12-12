@@ -92,7 +92,7 @@ export default function HomeToday({ userId, tasks, allTasks, team = false }) {
     .map((t) => ({ id: t.id, title: t.title, to: `/tasks/${t.id}`, hint: t.assignee.name }));
 
   const upcoming = meetings.data && meetings.data
-    .filter((m) => teamView || m.attendees.some((a) => a.id === userId))
+    .filter((m) => m.status === 'approved' && (teamView || m.attendees.some((a) => a.id === userId)))
     .map((m) => ({ id: m.id, title: m.title, to: '/meetings', hint: fmtDateTime(m.startsAt) }));
 
   const unread = news.data && news.data.filter((a) => !a.read).map((a) => ({ id: a.id, title: a.title, to: '/announcements', hint: fmtDate(a.at) }));

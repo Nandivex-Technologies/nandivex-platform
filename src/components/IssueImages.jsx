@@ -13,11 +13,11 @@ export function pickImages(fileList, room) {
   const files = [...fileList];
   const fit = files.filter((f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_BYTES);
   const problem = fit.length < files.length ? 'Only PNG, JPG, WebP or GIF images up to 5 MB can be added.'
-    : fit.length > room ? `An issue can have up to ${MAX_IMAGES} images.` : '';
+    : fit.length > room ? `You can add up to ${MAX_IMAGES} images.` : '';
   return { images: fit.slice(0, Math.max(0, room)), problem };
 }
 
-function Thumb({ path, name, onOpen }) {
+export function Thumb({ path, name, onOpen }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     let live = true;

@@ -5,7 +5,10 @@ import Select from '../components/Select.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDate } from '../lib/taskRules.js';
-import { getStandups, saveStandup } from '../lib/teamApi.js';
+import { addStandupImage, getStandups, removeStandupImage, saveStandup } from '../lib/teamApi.js';
+import { MAX_IMAGES, Thumb } from '../components/IssueImages.jsx';
+import ImagePicker from '../components/ImagePicker.jsx';
+import Modal from '../components/Modal.jsx';
 import { STATUSES } from './Standup.jsx';
 
 const card = 'rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-8';
@@ -18,6 +21,9 @@ function MyUpdate({ mine, previous }) {
   const toast = useToast();
   const [draft, setDraft] = useState(() => toDraft(mine));
   const [busy, setBusy] = useState(false);
+  const [kept, setKept] = useState(mine?.images ?? []); // pictures already saved with today's update
+  const [added, setAdded] = useState([]); // new pictures, sent after the update is saved
+  const [open, setOpen] = useState(null); // { url, name } of a saved picture shown large
   const setItem = (index, patch) => setDraft((d) => ({ ...d, items: d.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }));
 
   async function save(e) {
@@ -25,12 +31,27 @@ function MyUpdate({ mine, previous }) {
     setBusy(true);
     try {
       await saveStandup({ ...draft, items: draft.items.filter((i) => i.title.trim()) });
-      toast.success('Standup saved.');
-      navigate('/standup', { replace: true });
     } catch (err) {
       toast.error(err.message);
       setBusy(false);
+      return;
     }
+    // The update exists now, so pictures can be attached. Each one that goes through leaves the list, so a retry never sends it twice.
+    const removed = (mine?.images ?? []).filter((img) => !kept.some((k) => k.id === img.id));
+    let failed = '';
+    for (const img of removed) {
+      try { await removeStandupImage(img.id); } catch (err) { failed = err.message; }
+    }
+    for (const file of added) {
+      try { await addStandupImage(file); setAdded((list) => list.filter((f) => f !== file)); } catch (err) { failed = err.message; }
+    }
+    if (failed) {
+      toast.error(`Standup saved, but some images were not updated: ${failed}`);
+      setBusy(false);
+      return;
+    }
+    toast.success('Standup saved.');
+    navigate('/standup', { replace: true });
   }
 
   return (
@@ -69,6 +90,23 @@ function MyUpdate({ mine, previous }) {
         <span className="mb-1.5 block text-sm font-semibold">Anything blocking you? <span className="font-normal text-muted">(optional)</span></span>
         <textarea value={draft.blockers} onChange={(e) => setDraft((d) => ({ ...d, blockers: e.target.value }))} rows={2} maxLength={2000} className="field resize-y" />
       </label>
+      {kept.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Saved images">
+          {kept.map((img) => (
+            <li key={img.id} className="relative min-w-0">
+              <Thumb path={`/standups/images/${img.id}`} name={img.name} onOpen={(url) => setOpen({ url, name: img.name })} />
+              <button type="button" onClick={() => setKept((list) => list.filter((k) => k.id !== img.id))} aria-label={`Remove ${img.name}`} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-night/70 text-white transition hover:bg-red-600">✕</button>
+              <p className="mt-1 truncate text-[12px] text-muted">{img.name}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ImagePicker images={added} setImages={setAdded} max={MAX_IMAGES - kept.length} />
+      {open && (
+        <Modal title={open.name} wide onClose={() => setOpen(null)}>
+          <div className="min-h-0 overflow-auto p-4"><img src={open.url} alt={open.name} className="mx-auto max-w-full" /></div>
+        </Modal>
+      )}
       <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
         <Link to="/standup" className="btn-line justify-center">Cancel</Link>
         <button type="submit" disabled={busy || !draft.items.some((i) => i.title.trim())} className="btn-solid w-full sm:w-auto">{busy ? 'Saving…' : mine ? 'Save changes' : 'Post update'}</button>

@@ -284,11 +284,6 @@ export default function AdminLayout({ children }) {
       },
     ] : []),
   ];
-  // Pinned above the account chip, outside the scrolling list.
-  const system = manager ? [
-    ...(boss ? [{ to: PAGE.activity.to, label: PAGE.activity.label, icon: <HistoryIcon />, active: activityActive }] : []),
-    { to: PAGE.settings.to, label: PAGE.settings.label, icon: <SettingsIcon />, active: pathname.startsWith('/settings') },
-  ] : [];
   const activeSection = sections.find((section) => section.items.some((item) => item.active))?.label;
 
   function renderItem(item) {
@@ -364,8 +359,6 @@ export default function AdminLayout({ children }) {
           })}
         </nav>
 
-        {system.length > 0 && <div className="shell-system">{system.map(renderItem)}</div>}
-
         <div className="shell-foot" ref={footRef}>
           {menuOpen && (
             <div className="shell-menu" role="menu" aria-label="Account">
@@ -418,6 +411,17 @@ export default function AdminLayout({ children }) {
             <GlobalSearch />
             <AnnouncementButton />
             <NotificationBell />
+            {boss && (
+              <Link to={PAGE.activity.to} aria-label={PAGE.activity.label} title={PAGE.activity.label} aria-current={activityActive ? 'page' : undefined} className={`grid h-9 w-9 place-items-center rounded-full border transition hover:border-accent/50 hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${activityActive ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-ink'}`}>
+                <HistoryIcon />
+              </Link>
+            )}
+            {manager && (
+              <Link to={PAGE.settings.to} aria-label={PAGE.settings.label} title={PAGE.settings.label} aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+                className={`grid h-9 w-9 place-items-center rounded-full border transition hover:border-accent/50 hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${pathname.startsWith('/settings') ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-ink'}`}>
+                <SettingsIcon />
+              </Link>
+            )}
           </div>
         </header>
         <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">{children}</main>

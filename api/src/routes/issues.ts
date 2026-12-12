@@ -53,7 +53,7 @@ issuesRouter.get('/', async (req, res) => {
   const rows = await prisma.issue.findMany({ where: visibleIssues(me, map), orderBy: { number: 'desc' }, take: 1000 });
   // The areas this person looks after, for the My issues filter.
   const myAreas = [...map].filter(([, people]) => people.some((p) => p.id === me.id)).map(([name]) => name).sort();
-  res.json({ areas: [...(await listAreas()).map((a) => a.name), OTHER], myAreas, issues: rows.map((i) => issueDto(i, me, map)) });
+  res.json({ areas: (await listAreas()).map((a) => a.name), myAreas, issues: rows.map((i) => issueDto(i, me, map)) });
 });
 
 // An issue someone has no part in does not exist for them.
@@ -148,7 +148,7 @@ issuesRouter.post('/', async (req, res) => {
   const parsed = newIssue.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const me = req.user!;
-  if (parsed.data.area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: parsed.data.area } }))) {
+  if (!(await prisma.issueArea.findUnique({ where: { name: parsed.data.area } }))) {
     return res.status(400).json({ error: 'Choose where the problem is.' });
   }
   if (looksAfter(parsed.data.area, me, await loadHandlers())) return res.status(400).json({ error: OWN_AREA });
@@ -280,7 +280,7 @@ issuesRouter.put('/:id', async (req, res) => {
   const { title, description, area } = parsed.data;
   const level = PRIORITY[parsed.data.priority];
   if (area !== issue.area && looksAfter(area, me, map)) return res.status(400).json({ error: OWN_AREA });
-  if (area !== issue.area && area !== OTHER && !(await prisma.issueArea.findUnique({ where: { name: area } }))) return res.status(400).json({ error: 'Choose where the problem is.' });
+  if (area !== issue.area && !(await prisma.issueArea.findUnique({ where: { name: area } }))) return res.status(400).json({ error: 'Choose where the problem is.' });
 
   const changes = [
     title !== issue.title && `Title was "${issue.title}"`,

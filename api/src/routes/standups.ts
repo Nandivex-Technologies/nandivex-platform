@@ -1,7 +1,9 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../auth';
 import { prisma } from '../db';
+import { uploadType } from '../fileTypes';
+import { rawBody } from '../rawBody';
 import { isSuperAdmin } from '../roles';
 
 /* The daily standup, written at the end of the day: what you did, what comes next (optional), and what is in the way.
@@ -13,7 +15,7 @@ standupsRouter.use(requireAuth);
 export const todayIst = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const asDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
-const include = { items: { orderBy: { position: 'asc' as const } }, user: { select: { id: true, name: true, role: true } } };
+const include = { items: { orderBy: { position: 'asc' as const } }, images: { orderBy: { createdAt: 'asc' as const }, select: { id: true, fileName: true } }, user: { select: { id: true, name: true, role: true } } };
 type Row = NonNullable<Awaited<ReturnType<typeof find>>>;
 const find = (userId: string, day: string) => prisma.dailyUpdate.findUnique({ where: { userId_date: { userId, date: asDate(day) } }, include });
 
@@ -22,6 +24,7 @@ const present = (u: Row) => ({
   date: u.date.toISOString().slice(0, 10),
   items: u.items.map((i) => ({ title: i.title, status: i.status })),
   plan: u.plan ?? '', blockers: u.blockers ?? '',
+  images: u.images.map((i) => ({ id: i.id, name: i.fileName })),
   updatedAt: u.updatedAt.toISOString(),
 });
 
@@ -76,5 +79,41 @@ standupsRouter.put('/today', async (req, res) => {
     create: { userId: me.id, date, plan: plan || null, blockers: blockers || null, items: { create: items } },
     update: { plan: plan || null, blockers: blockers || null, items: { deleteMany: {}, create: items } },
   });
+  res.status(204).end();
+});
+
+// --- Images -------------------------------------------------------------------------------------
+// Pictures of the work, kept on today's update. Add and remove only your own, and only today; everyone reads them.
+
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const MAX_IMAGES = 5;
+const rawImage = express.raw({ type: (req) => IMAGE_TYPES.has(uploadType(req)), limit: 5 * 1024 * 1024 });
+
+standupsRouter.put('/today/images', rawImage, async (req, res) => {
+  const me = req.user!;
+  if (isSuperAdmin(me.role)) return res.status(403).json({ error: 'The Super Admin does not write a standup.' });
+  const body = rawBody(req);
+  if (!body) return res.status(400).json({ error: 'Choose a PNG, JPG, WebP or GIF image up to 5 MB.' });
+  const update = await prisma.dailyUpdate.findUnique({ where: { userId_date: { userId: me.id, date: asDate(todayIst()) } }, select: { id: true, _count: { select: { images: true } } } });
+  if (!update) return res.status(409).json({ error: 'Post your update first, then add images.' });
+  if (update._count.images >= MAX_IMAGES) return res.status(400).json({ error: `An update can have up to ${MAX_IMAGES} images.` });
+  const fileName = String(req.query.name ?? 'image').replace(/[\\/\r\n"]/g, '_').trim().slice(0, 120) || 'image';
+  const image = await prisma.standupImage.create({ data: { updateId: update.id, fileName, contentType: uploadType(req), data: new Uint8Array(body) }, select: { id: true, fileName: true } });
+  res.status(201).json({ image: { id: image.id, name: image.fileName } });
+});
+
+standupsRouter.get('/images/:imageId', async (req, res) => {
+  const image = await prisma.standupImage.findUnique({ where: { id: String(req.params.imageId) } });
+  if (!image) return res.status(404).json({ error: 'Image not found.' });
+  res.setHeader('Content-Type', image.contentType);
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(Buffer.from(image.data));
+});
+
+standupsRouter.delete('/today/images/:imageId', async (req, res) => {
+  const me = req.user!;
+  const { count } = await prisma.standupImage.deleteMany({ where: { id: String(req.params.imageId), update: { userId: me.id, date: asDate(todayIst()) } } });
+  if (!count) return res.status(404).json({ error: 'Image not found.' });
   res.status(204).end();
 });

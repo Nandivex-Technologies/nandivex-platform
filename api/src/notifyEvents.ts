@@ -21,7 +21,7 @@ export const NOTIFY_EVENTS: { type: string; audience: Audience; label: string; h
   { type: 'announcement', audience: 'employees', label: 'Announcement', hint: 'A new notice is posted for the team.' },
   { type: 'meeting', audience: 'employees', label: 'Meeting', hint: 'A meeting they are in is scheduled, moved or cancelled.' },
   { type: 'standup_reminder', audience: 'employees', label: 'Standup reminder', hint: 'At 6 PM, Monday to Saturday, if they have not written it.' },
-  { type: 'meeting_reminder', audience: 'employees', label: 'Meeting reminder', hint: '10 minutes before a meeting they are in.' },
+  { type: 'meeting_reminder', audience: 'employees', label: 'Meeting reminder', hint: '5 minutes before a meeting they are in.' },
   { type: 'task_due', audience: 'employees', label: 'Task due today', hint: 'At 9 AM on the day a task is due.' },
   { type: 'task_comment', audience: 'employees', label: 'Task comment', hint: 'Someone comments on their task.' },
   { type: 'issue_open', audience: 'employees', label: 'New issue to fix', hint: 'An issue is raised in an area they look after.' },

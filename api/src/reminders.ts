@@ -28,7 +28,7 @@ async function remindTasks(day: string) {
 
 async function remindMeetings(now: Date) {
   const soon = await prisma.meeting.findMany({
-    where: { startsAt: { gt: now, lte: new Date(now.getTime() + MEETING_LEAD_MS) } },
+    where: { status: 'approved', startsAt: { gt: now, lte: new Date(now.getTime() + MEETING_LEAD_MS) } },
     include: { attendees: { select: { userId: true } } },
   });
   for (const m of soon) {

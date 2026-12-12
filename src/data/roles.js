@@ -16,3 +16,6 @@ export const canHaveTasks = (role) => !isSuperAdminRole(role);
 export const isLeadership = (role) => ['founder', 'co-founder'].includes(key(role));
 /** What the screen shows for a role. The Founder is saved as "Founder" and shown as "Super Admin". */
 export const roleLabel = (role) => (isSuperAdminRole(role) ? 'Super Admin' : role);
+
+/** Approves meetings before they are published: the Super Admin and Admins. */
+export const isMeetingApprover = (role) => isSuperAdminRole(role) || key(role) === 'admin';
