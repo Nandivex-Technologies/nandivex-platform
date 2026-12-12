@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 const MINUTE_PRESETS = ['00', '15', '30', '45'];
 const pad = (value) => String(value).padStart(2, '0');
 
+// The time now in India, as HH:MM.
+const nowIst = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(11, 16);
+
 function timeParts(value) {
-  if (!value) return { hour: '09', minute: '00', period: 'AM' };
-  const [hours, minute] = value.split(':');
+  const [hours, minute] = (value || nowIst()).split(':');
   const hour = Number(hours);
   return { hour: pad(hour % 12 || 12), minute, period: hour < 12 ? 'AM' : 'PM' };
 }

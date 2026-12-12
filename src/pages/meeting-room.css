@@ -46,6 +46,35 @@
 }
 .meeting-room .meeting-quality.lk-connection-quality { width: 24px; height: 24px; }
 
+/* Signal strength by colour: green is strong, amber is fair, red is weak. */
+.meeting-room .meeting-quality.lk-connection-quality { background: #fff; opacity: 1; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25); }
+.meeting-room .meeting-quality[data-lk-quality='excellent'] { color: #16a34a; }
+.meeting-room .meeting-quality[data-lk-quality='good'] { color: #f59e0b; }
+.meeting-room .meeting-quality[data-lk-quality='poor'] { color: #dc2626; }
+.meeting-room .meeting-quality[data-lk-quality='lost'], .meeting-room .meeting-quality[data-lk-quality='unknown'] { color: #9ca3af; }
+
+/* A raised hand, big enough to see across the grid. */
+.meeting-room .meeting-hand {
+  position: absolute;
+  top: 8px;
+  right: 40px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 3px solid #f59e0b;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  animation: meeting-wave 1.6s ease-in-out infinite;
+}
+@keyframes meeting-wave {
+  0%, 60%, 100% { transform: rotate(0); }
+  70% { transform: rotate(-14deg); }
+  85% { transform: rotate(12deg); }
+}
+@media (prefers-reduced-motion: reduce) { .meeting-room .meeting-hand { animation: none; } }
+
 /* The picture of whoever is talking breathes. */
 .meeting-room .meeting-speaking { animation: meeting-talk 1.2s ease-in-out infinite; }
 @keyframes meeting-talk {

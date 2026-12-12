@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocalParticipant, useMediaDeviceSelect, useTrackToggle } from '@livekit/components-react';
+import Emoji from './Emoji.jsx';
 import Icon from './meetingIcons.jsx';
 import { applyNoiseFilter, noiseContext, noiseFilterSupported } from '../lib/noiseFilter.js';
 import { REACTIONS } from '../lib/meetingSignals.js';
@@ -20,7 +21,7 @@ export function Labelled({ text, children }) {
 }
 
 /** Closes a popup on a click elsewhere or Escape. */
-function useDismiss(open, close) {
+export function useDismiss(open, close) {
   const box = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -33,7 +34,7 @@ function useDismiss(open, close) {
   return box;
 }
 
-const popup = 'absolute bottom-full z-30 mb-3 rounded-2xl border border-line bg-surface p-1.5 shadow-lift';
+export const popup = 'absolute bottom-full z-30 mb-3 rounded-2xl border border-line bg-surface p-1.5 shadow-lift';
 
 function DeviceList({ kind, title, onPick }) {
   const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({ kind });
@@ -103,7 +104,7 @@ export function ReactionButton({ onPick }) {
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Send a reaction" title="Send a reaction" className={`${round} ${open ? lit : plain}`}><Icon name="smile" /></button>
         {open && (
           <div role="menu" className={`${popup} left-1/2 flex -translate-x-1/2 gap-0.5`}>
-            {REACTIONS.map((e) => <button key={e} type="button" role="menuitem" onClick={() => onPick(e)} aria-label={`React ${e}`} className="grid h-10 w-10 place-items-center rounded-xl text-[22px] hover:bg-soft">{e}</button>)}
+            {REACTIONS.map((e) => <button key={e} type="button" role="menuitem" onClick={() => { onPick(e); close(); }} aria-label={`React ${e}`} className="grid h-10 w-10 place-items-center rounded-xl transition hover:scale-125 hover:bg-soft"><Emoji e={e} size={28} /></button>)}
           </div>
         )}
       </div>
