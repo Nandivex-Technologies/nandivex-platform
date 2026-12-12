@@ -1,0 +1,130 @@
+import { randomUUID } from 'node:crypto';
+import { readFile, rm } from 'node:fs/promises';
+import path from 'node:path';
+import express, { Router } from 'express';
+import {
+  AudioCodec, EgressClient, EgressStatus, EncodedFileOutput, EncodedFileType, EncodingOptions, RoomServiceClient, TrackType, WebhookReceiver,
+} from 'livekit-server-sdk';
+import { newKey, putBlob } from './blobStore';
+import { config } from './config';
+import { prisma } from './db';
+import { notify } from './notify';
+import { isMeetingApprover } from './roles';
+
+/* The portal's own meeting rooms: our LiveKit server, and the sound recording made of each meeting. */
+
+export const roomsOn = !!(config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET);
+export const recordingOn = roomsOn && !!config.RECORDINGS_DIR;
+
+const host = config.LIVEKIT_API_URL ?? config.LIVEKIT_URL?.replace(/^ws/, 'http') ?? '';
+const rooms = roomsOn ? new RoomServiceClient(host, config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET) : null;
+const egress = recordingOn ? new EgressClient(host, config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET) : null;
+
+export const roomName = (meetingId: string) => `meeting-${meetingId}`;
+const meetingIdOf = (room: string) => (room.startsWith('meeting-') ? room.slice('meeting-'.length) : null);
+// The recorder joins the room as a hidden participant whose identity starts with EG_.
+const isRecorder = (p?: { identity: string; permission?: { hidden: boolean } }) => !!p && (p.identity.startsWith('EG_') || !!p.permission?.hidden);
+
+/** Disconnects everyone. A room that was never opened is not an error. */
+export async function closeRoom(meetingId: string) {
+  await rooms?.deleteRoom(roomName(meetingId)).catch(() => {});
+}
+
+// Speech needs less than music, so ask for 64 kbps AAC. The recorder may still write more (about 120 kbps, ~55 MB an hour, in local tests).
+const voice = new EncodingOptions({ audioCodec: AudioCodec.AAC, audioBitrate: 64, audioFrequency: 48000 });
+
+// Two people unmuting at once must not start two recordings.
+const starting = new Set<string>();
+
+async function ensureRecording(meetingId: string) {
+  if (!egress || starting.has(meetingId)) return;
+  starting.add(meetingId);
+  try {
+    const room = roomName(meetingId);
+    if ((await egress.listEgress({ roomName: room, active: true })).length) return;
+    const file = new EncodedFileOutput({ fileType: EncodedFileType.MP4, filepath: `/recordings/${randomUUID()}.mp4` });
+    const info = await egress.startRoomCompositeEgress(room, { file }, { audioOnly: true, encodingOptions: voice });
+    await prisma.meetingRecording.create({ data: { meetingId, egressId: info.egressId } });
+  } catch (err) {
+    console.error('could not start the meeting recording', err);
+  } finally {
+    starting.delete(meetingId);
+  }
+}
+
+/** Tells the organiser, Admins and the Super Admin that a recording can be played. */
+async function tellReady(meetingId: string) {
+  const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { title: true, createdById: true } });
+  if (!meeting) return;
+  const approvers = (await prisma.user.findMany({ select: { id: true, role: true } })).filter((u) => isMeetingApprover(u.role)).map((u) => u.id);
+  const ids = [...new Set([...(meeting.createdById ? [meeting.createdById] : []), ...approvers])];
+  await notify(ids, { type: 'meeting', title: 'Meeting recording ready', body: meeting.title, link: '/meetings' });
+}
+
+/** Moves a finished file from the shared folder into storage. */
+async function saveRecording(egressId: string, filename: string | undefined, nanoseconds: bigint) {
+  const local = filename ? path.join(config.RECORDINGS_DIR!, path.basename(filename)) : null;
+  const row = await prisma.meetingRecording.findUnique({ where: { egressId } });
+  if (row && row.status === 'recording') {
+    const data = local ? await readFile(local).catch(() => null) : null;
+    if (data?.length) {
+      const key = newKey();
+      await putBlob(key, data, 'audio/mp4');
+      await prisma.meetingRecording.update({ where: { id: row.id }, data: { status: 'ready', key, size: data.length, seconds: Math.round(Number(nanoseconds) / 1e9) } });
+      await tellReady(row.meetingId);
+    } else {
+      await prisma.meetingRecording.update({ where: { id: row.id }, data: { status: 'failed' } });
+    }
+  }
+  // Also removes the file of a meeting that was deleted while it was being recorded.
+  if (local) await rm(local, { force: true });
+}
+
+const FINISHED = new Set([EgressStatus.EGRESS_COMPLETE, EgressStatus.EGRESS_FAILED, EgressStatus.EGRESS_ABORTED, EgressStatus.EGRESS_LIMIT_REACHED]);
+
+/** Recordings that still say "recording" though the recorder has stopped (a webhook that never arrived). */
+export async function settleRecordings() {
+  if (!egress) return;
+  const stuck = await prisma.meetingRecording.findMany({ where: { status: 'recording', startedAt: { lt: new Date(Date.now() - 60_000) } }, take: 20 });
+  for (const row of stuck) {
+    try {
+      const [info] = await egress.listEgress({ egressId: row.egressId });
+      if (info && !FINISHED.has(info.status)) continue;
+      const file = info?.fileResults[0];
+      await saveRecording(row.egressId, file?.filename, file?.duration ?? 0n);
+    } catch (err) {
+      console.error('could not check a meeting recording', err);
+    }
+  }
+}
+
+export const livekitWebhookRouter = Router();
+
+livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), async (req, res) => {
+  if (!roomsOn) return res.status(404).json({ error: 'Not found.' });
+  const receiver = new WebhookReceiver(config.LIVEKIT_API_KEY!, config.LIVEKIT_API_SECRET!);
+  const event = await receiver.receive(String(req.body), req.get('Authorization')).catch(() => null);
+  if (!event) return res.status(401).json({ error: 'Bad request.' });
+
+  const meetingId = meetingIdOf(event.room?.name ?? '');
+  // Nobody stays in a meeting that is over.
+  if (event.event === 'participant_joined' && meetingId && !isRecorder(event.participant)) {
+    const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true } });
+    if (!meeting || meeting.endedAt) await closeRoom(meetingId);
+  }
+  // Recording starts with the first sound (a microphone, or a screen shared with its audio), so a room someone only
+  // looked into stays unrecorded.
+  if (event.event === 'track_published' && meetingId && event.track?.type === TrackType.AUDIO && !isRecorder(event.participant)) {
+    const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true } });
+    if (meeting && !meeting.endedAt) await ensureRecording(meetingId);
+  }
+  // Everyone left. Before the start time this is only someone who looked in early.
+  if (event.event === 'room_finished' && meetingId) {
+    await prisma.meeting.updateMany({ where: { id: meetingId, endedAt: null, startsAt: { lte: new Date() } }, data: { endedAt: new Date() } });
+  }
+  if (event.event === 'egress_ended' && event.egressInfo && recordingOn) {
+    const file = event.egressInfo.fileResults[0];
+    await saveRecording(event.egressInfo.egressId, file?.filename, file?.duration ?? 0n);
+  }
+  res.json({ ok: true });
+});

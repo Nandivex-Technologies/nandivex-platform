@@ -58,6 +58,15 @@ const schema = z.object({
   VASUKI_DOWNLOAD_URL: z.string().url().default('https://nandivex.com/vasuki'),
   // Where Vasuki releases are published (latest.json and apk/). Until it is set, Vasuki cannot be bought or tried.
   VASUKI_UPDATES_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
+  // Video meetings inside the platform (our own LiveKit server). Without all three, a meeting needs a joining link.
+  // LIVEKIT_URL is the address the browser connects to (ws:// or wss://).
+  LIVEKIT_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
+  LIVEKIT_API_KEY: z.string().optional(),
+  LIVEKIT_API_SECRET: z.string().optional(),
+  // Where this API reaches LiveKit, when that differs from the browser's address.
+  LIVEKIT_API_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
+  // Folder shared with the LiveKit recorder. Without it meetings are not recorded.
+  RECORDINGS_DIR: z.string().optional(),
   // Optional first admin, created only while there are no users yet.
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().email().optional(),

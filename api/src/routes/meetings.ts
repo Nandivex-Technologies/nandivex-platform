@@ -1,10 +1,15 @@
 import express, { Router } from 'express';
+import { AccessToken } from 'livekit-server-sdk';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { requireAuth } from '../auth';
+import { deleteBlobs, getBlob } from '../blobStore';
+import { config } from '../config';
 import { prisma } from '../db';
+import { closeRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
+import { roomOpen } from '../meetingRules';
 import { notify } from '../notify';
-import { isMeetingApprover } from '../roles';
+import { isMeetingApprover, isSuperAdmin } from '../roles';
 
 /* Team meetings: when, who, the joining link and the agenda.
    Anyone may propose one. It waits for the Super Admin or an Admin to approve it; only then is it
@@ -15,7 +20,10 @@ export const meetingsRouter = Router();
 meetingsRouter.use(requireAuth);
 
 type Me = { id: string; name: string; role: string };
-const include = { attendees: { include: { user: { select: { id: true, name: true, photoUpdatedAt: true } } } } };
+const include = {
+  attendees: { include: { user: { select: { id: true, name: true, photoUpdatedAt: true } } } },
+  recordings: { orderBy: { startedAt: 'asc' as const } },
+};
 type Row = Prisma.MeetingGetPayload<{ include: typeof include }>;
 
 export const visibleMeetings = (me: Me): Prisma.MeetingWhereInput =>
@@ -27,12 +35,39 @@ const requireApprover: express.RequestHandler = (req, res, next) =>
 
 const mayChange = (m: Row, me: Me) => isMeetingApprover(me.role) || (m.createdById === me.id && m.status !== 'approved');
 
+/** The organiser and the Super Admin run the meeting: they may end it, and delete it once it has a recording. */
+const mayRun = (m: Row, me: Me) => m.createdById === me.id || isSuperAdmin(me.role);
+/** Recordings are for the organiser, Admins and the Super Admin. */
+const mayHear = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
+/** A meeting with a recording is deleted only by someone who may hear it. */
+const mayDelete = (m: Row, me: Me) => mayChange(m, me) && (!m.recordings.length || mayRun(m, me));
+const attendeesOf = (m: Row) => m.attendees.map((a) => ({ id: a.user.id, name: a.user.name, photoVersion: a.user.photoUpdatedAt?.getTime() ?? null })).sort((a, b) => a.name.localeCompare(b.name));
+/** A meeting without an outside link is held in the portal's own room. Only the people invited may enter it. */
+/** Why this person cannot enter the meeting's room right now, or null when they can. */
+const joinProblem = (m: Row, me: Me) => {
+  if (!roomsOn || m.link) return 'This meeting is held in an outside app.';
+  if (m.status !== 'approved') return 'This meeting is not approved yet.';
+  if (!m.attendees.some((a) => a.userId === me.id)) return 'You are not invited to this meeting.';
+  if (m.endedAt) return 'This meeting has ended.';
+  if (!roomOpen(m.startsAt, m.minutes)) return Date.now() < m.startsAt.getTime() ? 'You can join from 15 minutes before the start.' : 'This meeting has ended.';
+  return null;
+};
+const mayJoin = (m: Row, me: Me) => !joinProblem(m, me);
+
 export const presentMeeting = (m: Row, me: Me) => ({
   id: m.id, title: m.title, startsAt: m.startsAt.toISOString(),
   link: m.link ?? '', agenda: m.agenda ?? '', by: m.createdByName, byId: m.createdById,
-  attendees: m.attendees.map((a) => ({ id: a.user.id, name: a.user.name, photoVersion: a.user.photoUpdatedAt?.getTime() ?? null })).sort((a, b) => a.name.localeCompare(b.name)),
+  attendees: attendeesOf(m),
   status: m.status, reviewNote: m.reviewNote ?? '',
   canManage: mayChange(m, me),
+  // Held in the portal (no outside link), and whether this person can enter right now.
+  inPortal: roomsOn && !m.link,
+  canJoin: mayJoin(m, me),
+  joinNote: roomsOn && !m.link ? joinProblem(m, me) ?? '' : '',
+  ended: !!m.endedAt,
+  recorded: recordingOn && roomsOn && !m.link,
+  canDelete: mayDelete(m, me),
+  recordings: mayHear(m, me) ? m.recordings.map((r) => ({ id: r.id, status: r.status, seconds: r.seconds, size: r.size, startedAt: r.startedAt.toISOString() })) : [],
   // A manager reviews other people's meetings, never their own.
   canReview: isMeetingApprover(me.role) && m.status === 'pending' && m.createdById !== me.id,
 });
@@ -51,12 +86,22 @@ const askApprovers = async (meId: string, title: string, label: string) => {
 meetingsRouter.get('/', async (req, res) => {
   const me = req.user!;
   const past = req.query.past === '1';
+  if (past) await settleRecordings();
   const rows = await prisma.meeting.findMany({
-    where: { AND: [visibleMeetings(me), { startsAt: past ? { lt: new Date() } : { gte: new Date(Date.now() - 8 * 3600 * 1000) } }] },
+    where: { AND: [visibleMeetings(me), past ? { OR: [{ startsAt: { lt: new Date() } }, { endedAt: { not: null } }] } : { startsAt: { gte: new Date(Date.now() - 8 * 3600 * 1000) } }] },
     include, orderBy: { startsAt: past ? 'desc' : 'asc' }, take: 100,
   });
-  const ended = (m: Row) => m.startsAt.getTime() + m.minutes * 60_000 < Date.now();
+  const ended = (m: Row) => {
+    if (m.endedAt) return true;
+    if (roomsOn && !m.link) return Date.now() > m.startsAt.getTime() && !roomOpen(m.startsAt, m.minutes);
+    return m.startsAt.getTime() + m.minutes * 60_000 < Date.now();
+  };
   res.json({ meetings: rows.filter((m) => ended(m) === past).map((m) => presentMeeting(m, me)) });
+});
+
+/** Whether meetings can be held in the portal, so the form knows if a link is required. */
+meetingsRouter.get('/room-status', (_req, res) => {
+  res.json({ enabled: roomsOn });
 });
 
 /** Names to invite from. */
@@ -73,7 +118,8 @@ meetingsRouter.get('/:id', async (req, res) => {
 const body = z.object({
   title: z.string().trim().min(2, 'Give it a title of at least 2 characters.').max(120, 'Keep the title under 120 characters.'),
   startsAt: z.string().datetime({ offset: true, message: 'Choose a date and time.' }),
-  link: z.string().trim().min(1, 'Add the joining link.').max(500).regex(/^https?:\/\/\S+$/i, 'The link must start with http:// or https://.'),
+  // Empty means the meeting is held in the portal.
+  link: z.string().trim().max(500).regex(/^(https?:\/\/\S+)?$/i, 'The link must start with http:// or https://.'),
   agenda: z.string().trim().max(2000, 'Keep the agenda under 2000 characters.'),
   attendeeIds: z.array(z.string()).min(1, 'Invite at least one person.').max(100),
 });
@@ -82,10 +128,11 @@ async function read(input: unknown, me: Me) {
   const parsed = body.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { attendeeIds, startsAt, link, agenda, ...rest } = parsed.data;
+  if (!link && !roomsOn) return { error: 'Add the joining link.' };
   const found = await prisma.user.findMany({ where: { id: { in: attendeeIds } }, select: { id: true } });
   if (!found.length) return { error: 'Invite at least one person.' };
   return {
-    data: { ...rest, startsAt: new Date(startsAt), link, agenda: agenda || null },
+    data: { ...rest, startsAt: new Date(startsAt), link: link || null, agenda: agenda || null },
     ids: [...new Set([me.id, ...found.map((u) => u.id)])],
   };
 }
@@ -116,7 +163,7 @@ meetingsRouter.put('/:id', async (req, res) => {
   const users = (await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((u) => u.id);
   // A meeting the organiser changes goes back to the managers, unless a manager changes it.
   const status = isMeetingApprover(me.role) ? found.status : 'pending';
-  await prisma.meeting.update({ where: { id: found.id }, data: { ...input.data, status, reviewNote: status === found.status ? found.reviewNote : null, attendees: { deleteMany: {}, create: users.map((userId) => ({ userId })) } } });
+  await prisma.meeting.update({ where: { id: found.id }, data: { ...input.data, status, ...(moved ? { endedAt: null } : {}), reviewNote: status === found.status ? found.reviewNote : null, attendees: { deleteMany: {}, create: users.map((userId) => ({ userId })) } } });
 
   const label = `${input.data.title} · ${when(input.data.startsAt)}`;
   if (status === 'pending') {
@@ -153,12 +200,48 @@ async function review(req: express.Request, res: express.Response, approve: bool
 meetingsRouter.post('/:id/approve', requireApprover, (req, res) => review(req, res, true));
 meetingsRouter.post('/:id/reject', requireApprover, (req, res) => review(req, res, false));
 
+/** A short-lived pass into this meeting's room. */
+meetingsRouter.post('/:id/join', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  const problem = joinProblem(found, me);
+  if (problem) return res.status(403).json({ error: problem });
+  const pass = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, { identity: me.id, name: me.name, ttl: '10m' });
+  pass.addGrant({ roomJoin: true, room: roomName(found.id) });
+  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), canEnd: mayRun(found, me), recorded: recordingOn, attendees: attendeesOf(found) });
+});
+
+/** Ends a portal meeting for everyone. Nobody can join it afterwards. */
+meetingsRouter.post('/:id/end', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  if (!mayRun(found, me)) return res.status(403).json({ error: 'Only the organiser or the Super Admin can end this meeting.' });
+  await prisma.meeting.updateMany({ where: { id: found.id, endedAt: null }, data: { endedAt: new Date() } });
+  await closeRoom(found.id);
+  res.status(204).end();
+});
+
+meetingsRouter.get('/:id/recordings/:recordingId', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  const recording = found?.recordings.find((r) => r.id === req.params.recordingId);
+  if (!found || !recording || !mayHear(found, me)) return res.status(404).json({ error: 'Recording not found.' });
+  const data = recording.key ? await getBlob(recording.key) : null;
+  if (!data) return res.status(404).json({ error: 'This recording is not ready.' });
+  res.set({ 'Content-Type': 'audio/mp4', 'Cache-Control': 'private, no-store' }).send(data);
+});
+
 meetingsRouter.delete('/:id', async (req, res) => {
   const me = req.user!;
   const found = await findVisible(String(req.params.id), me);
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
   if (!mayChange(found, me)) return res.status(403).json({ error: 'This meeting is already approved. Ask a manager to cancel it.' });
+  if (!mayDelete(found, me)) return res.status(403).json({ error: 'This meeting has a recording. Only its organiser or the Super Admin can delete it.' });
+  await closeRoom(found.id);
   await prisma.meeting.delete({ where: { id: found.id } });
+  await deleteBlobs(found.recordings.flatMap((r) => (r.key ? [r.key] : [])));
   if (found.status === 'approved' && found.startsAt.getTime() > Date.now()) await tell(found.attendees.map((a) => a.userId), me.id, 'Meeting cancelled', `${found.title} · ${when(found.startsAt)}`);
   res.status(204).end();
 });

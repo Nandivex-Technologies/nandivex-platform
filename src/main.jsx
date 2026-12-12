@@ -51,6 +51,7 @@ const Standup = APP_ENABLED ? lazy(() => import('./pages/Standup.jsx')) : null;
 const StandupWrite = APP_ENABLED ? lazy(() => import('./pages/StandupWrite.jsx')) : null;
 const Meetings = APP_ENABLED ? lazy(() => import('./pages/Meetings.jsx')) : null;
 const MeetingEdit = APP_ENABLED ? lazy(() => import('./pages/MeetingEdit.jsx')) : null;
+const MeetingRoom = APP_ENABLED ? lazy(() => import('./pages/MeetingRoom.jsx')) : null;
 const Announcements = APP_ENABLED ? lazy(() => import('./pages/Announcements.jsx')) : null;
 const Reports = APP_ENABLED ? lazy(() => import('./pages/admin/Reports.jsx')) : null;
 const Activity = APP_ENABLED ? lazy(() => import('./pages/admin/Activity.jsx')) : null;
@@ -140,6 +141,7 @@ function App() {
                 <Route path="/meetings" element={<Meetings />} />
                 <Route path="/meetings/new" element={<MeetingEdit />} />
                 <Route path="/meetings/:id/edit" element={<MeetingEdit />} />
+                <Route path="/meetings/:id/room" element={<MeetingRoom />} />
                 <Route path="/announcements" element={<Announcements />} />
                 <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
                 <Route path="/admin/activity" element={<RequireAuth superAdmin><Activity /></RequireAuth>} />

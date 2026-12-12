@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import MeetingRecordings from '../components/MeetingRecordings.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useSession } from '../lib/session.jsx';
 import { approveMeeting, cancelMeeting, listMeetings, rejectMeeting } from '../lib/teamApi.js';
@@ -50,7 +51,8 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
               <h2 className="break-words text-lg leading-snug">{m.title}</h2>
               {m.status === 'pending' && <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">Waiting for approval</span>}
               {m.status === 'rejected' && <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-600">Sent back</span>}
-              {hint && <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">{hint}</span>}
+              {m.ended && <span className="rounded-full bg-soft px-2.5 py-0.5 text-[11px] font-semibold text-muted">Ended</span>}
+              {hint && !m.ended && <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">{hint}</span>}
             </div>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-tint px-2.5 py-1 text-[14px] font-bold text-accent-dark">
@@ -73,6 +75,8 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
             </div>
           )}
 
+          {m.recordings?.length > 0 && <MeetingRecordings meetingId={m.id} recordings={m.recordings} title={m.title} />}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
             <div className="flex items-center gap-2.5">
               <ul className="flex items-center" aria-label="Attendees">
@@ -93,8 +97,10 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
                 </>
               )}
               {!past && m.status === 'approved' && m.link && <a href={m.link} target="_blank" rel="noreferrer noopener" className="btn-solid !py-2 text-[13px]">Join meeting</a>}
+              {m.canJoin && <Link to={`/meetings/${m.id}/room`} className="btn-solid !py-2 text-[13px]">Join meeting</Link>}
+              {!past && m.status === 'approved' && m.inPortal && !m.canJoin && !m.ended && new Date(m.startsAt) > Date.now() && <span className="text-[12.5px] text-muted">Join opens 15 min before</span>}
               {m.canManage && !past && <Link to={`/meetings/${m.id}/edit`} className="btn-line !py-2 text-[13px]">Edit</Link>}
-              {m.canManage && <button type="button" onClick={onCancel} className="btn-line !py-2 text-[13px] !text-red-600">{past ? 'Delete' : 'Cancel meeting'}</button>}
+              {m.canDelete && <button type="button" onClick={onCancel} className="btn-line !py-2 text-[13px] !text-red-600">{past ? 'Delete' : 'Cancel meeting'}</button>}
             </div>
           </div>
         </div>
@@ -182,7 +188,7 @@ export default function Meetings() {
         </Dialog>
       )}
       {removing && (
-        <Dialog title={past ? 'Delete this meeting?' : 'Cancel this meeting?'} description={`"${removing.title}" will be removed${past ? '.' : ', and the people invited will be told.'}`} onClose={closeRemove}>
+        <Dialog title={past ? 'Delete this meeting?' : 'Cancel this meeting?'} description={`"${removing.title}" will be removed${removing.recordings?.length ? ', along with its recording' : ''}{past ? '.' : ', and the people invited will be told.'}`} onClose={closeRemove}>
           <div className="flex justify-end gap-3">
             <button type="button" onClick={closeRemove} className="btn-line">Keep</button>
             <button type="button" onClick={remove} disabled={busy} className="btn border-red-600 bg-red-600 text-white hover:bg-red-700">{busy ? 'Removing…' : past ? 'Delete' : 'Cancel meeting'}</button>

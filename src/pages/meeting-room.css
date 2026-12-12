@@ -1,0 +1,82 @@
+/* The portal's meeting screen. LiveKit's own parts (device menus, notices) take the portal's colours. */
+.meeting-room[data-lk-theme='default'] {
+  --lk-bg: rgb(var(--c-surface));
+  --lk-bg2: rgb(var(--c-soft));
+  --lk-bg3: rgb(var(--c-tint));
+  --lk-fg: rgb(var(--c-ink));
+  --lk-fg2: rgb(var(--c-muted));
+  --lk-control-bg: rgb(var(--c-soft));
+  --lk-control-hover-bg: rgb(var(--c-tint));
+  --lk-border-color: rgb(var(--c-line));
+  --lk-accent-bg: rgb(var(--c-accent));
+  --lk-accent2: rgb(var(--c-accent-dark));
+  --lk-border-radius: 12px;
+  --lk-font-family: Inter, system-ui, sans-serif;
+  background: rgb(var(--c-soft));
+  color-scheme: light;
+}
+
+/* The small arrow beside the microphone and camera buttons. */
+.meeting-room .meeting-devices .lk-button {
+  margin-left: -10px;
+  height: 22px;
+  width: 22px;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgb(var(--c-line));
+  border-radius: 999px;
+  background: rgb(var(--c-surface));
+  color: rgb(var(--c-ink));
+  box-shadow: 0 1px 3px rgba(27, 20, 38, 0.12);
+  align-self: flex-end;
+}
+.meeting-room .meeting-devices .lk-button::after { margin: -3px 0 0; }
+.meeting-room .meeting-devices { align-self: flex-end; }
+
+.meeting-room[data-lk-theme='default'] .meeting-leave {
+  display: inline-flex;
+  height: 48px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #dc2626;
+  padding: 0 22px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+.meeting-room[data-lk-theme='default'] .meeting-leave:hover { background: #b91c1c; }
+@media (max-width: 639px) {
+  .meeting-room[data-lk-theme='default'] .meeting-leave { height: 44px; padding: 0 14px; }
+}
+
+/* Signal strength, top right of each person. */
+.meeting-room .meeting-quality {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 4px;
+  opacity: 0.85;
+}
+.meeting-room .meeting-quality.lk-connection-quality { width: 24px; height: 24px; }
+
+/* The picture of whoever is talking breathes. */
+.meeting-room .meeting-speaking { animation: meeting-talk 1.2s ease-in-out infinite; }
+@keyframes meeting-talk {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(122, 60, 224, 0.55); }
+  50% { box-shadow: 0 0 0 12px rgba(122, 60, 224, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-room .meeting-speaking { animation: none; box-shadow: 0 0 0 4px rgba(122, 60, 224, 0.7); }
+}
+
+/* A person's card while their camera is off. */
+.meeting-room .meeting-tile { background: radial-gradient(90% 90% at 50% 40%, rgb(var(--c-surface)) 0%, rgb(var(--c-tint)) 100%); }
+
+/* Phones: no room for the device arrows; the join screen chooses devices. */
+@media (max-width: 639px) {
+  .meeting-room .meeting-devices { display: none; }
+}
