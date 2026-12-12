@@ -6,7 +6,6 @@ export const PAGE = {
   issues: { label: 'Issues', to: '/issues' },
   standup: { label: 'Daily standup', to: '/standup' },
   meetings: { label: 'Meetings', to: '/meetings' },
-  suggestions: { label: 'Suggestions', to: '/suggestions' },
   storage: { label: 'Storage', to: '/storage' },
   documents: { label: 'HR letters', to: '/documents' },
   employees: { label: 'Employees', to: '/admin' },

@@ -60,7 +60,6 @@ model User {
   announcementReads  AnnouncementRead[]
   issuesReported     Issue[]              @relation("IssueReporter")
   issuesFixed        Issue[]              @relation("IssueFixer")
-  suggestions        Suggestion[]
   issuesAssigned     Issue[]              @relation("IssueAssignee")
   taskMaterialUploads TaskMaterialUpload[]
   dailyUpdates       DailyUpdate[]        @relation("UpdateAuthor")
@@ -643,28 +642,6 @@ model Issue {
   @@index([status, number])
 }
 
-enum SuggestionStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-}
-
-// An optional idea for an area. The people looking after the area accept or reject it; rejected ones are never shown.
-model Suggestion {
-  id            String           @id @default(uuid())
-  area          String
-  idea          String
-  status        SuggestionStatus @default(PENDING)
-  authorId      String?
-  author        User?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  authorName    String
-  decidedById   String?
-  decidedByName String?
-  createdAt     DateTime         @default(now())
-  decidedAt     DateTime?
-
-  @@index([status, createdAt])
-}
 
 // Places an issue can be raised against, kept by managers. Issues store the name, so removing one keeps history.
 model IssueArea {

@@ -47,8 +47,6 @@ const Settings = APP_ENABLED ? lazy(() => import('./pages/Settings.jsx')) : null
 const Issues = APP_ENABLED ? lazy(() => import('./pages/Issues.jsx')) : null;
 const IssueNew = APP_ENABLED ? lazy(() => import('./pages/IssueNew.jsx')) : null;
 const IssueDetail = APP_ENABLED ? lazy(() => import('./pages/IssueDetail.jsx')) : null;
-const Suggestions = APP_ENABLED ? lazy(() => import('./pages/Suggestions.jsx')) : null;
-const SuggestionNew = APP_ENABLED ? lazy(() => import('./pages/SuggestionNew.jsx')) : null;
 const Standup = APP_ENABLED ? lazy(() => import('./pages/Standup.jsx')) : null;
 const StandupWrite = APP_ENABLED ? lazy(() => import('./pages/StandupWrite.jsx')) : null;
 const Meetings = APP_ENABLED ? lazy(() => import('./pages/Meetings.jsx')) : null;
@@ -76,7 +74,6 @@ const TITLES = [
   ['/document', 'Your document'],
   ['/announcements', 'Announcements'],
   ['/issues', 'Issues'],
-  ['/suggestions', 'Suggestions'],
   ['/standup', 'Standup'],
   ['/meetings', 'Meetings'],
   ['/admin/reports', 'Reports'],
@@ -135,8 +132,6 @@ function App() {
                 <Route path="/issues" element={<Issues />} />
                 <Route path="/issues/new" element={<IssueNew />} />
                 <Route path="/issues/:id" element={<IssueDetail />} />
-                <Route path="/suggestions" element={<Suggestions />} />
-                <Route path="/suggestions/new" element={<SuggestionNew />} />
                 <Route path="/standup" element={<Standup />} />
                 <Route path="/standup/write" element={<StandupWrite />} />
                 <Route path="/meetings" element={<Meetings />} />

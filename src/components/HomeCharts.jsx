@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPayments } from '../lib/paymentsApi.js';
-import { getStandups, listIssues, listSuggestions } from '../lib/teamApi.js';
+import { getStandups, listIssues } from '../lib/teamApi.js';
 import { statusOf } from '../lib/taskRules.js';
 import { StatsTiles, taskStats } from './tasks/PersonTasks.jsx';
 
@@ -334,50 +334,6 @@ function MyIssues({ issues, userId }) {
   );
 }
 
-/** Ideas this person shared and how many were accepted. Rejected ones are not counted anywhere. */
-function MyIdeas({ ideas, userId }) {
-  const card = { title: 'My idea contributions', to: '/suggestions', link: 'All ideas' };
-  if (!ideas) return <Card {...card}><Empty>Loading…</Empty></Card>;
-  const shared = ideas.filter((i) => i.authorId === userId);
-  const accepted = shared.filter((i) => i.status === 'accepted');
-  const now = istDate(Date.now());
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1));
-    const key = d.toISOString().slice(0, 7);
-    const inMonth = (iso) => !!iso && dayOf(iso).startsWith(key);
-    return {
-      key,
-      label: d.toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }),
-      shared: shared.filter((x) => inMonth(x.createdAt)).length,
-      accepted: accepted.filter((x) => inMonth(x.decidedAt)).length,
-    };
-  });
-  const top = Math.max(...months.flatMap((m) => [m.shared, m.accepted]), 1);
-  const tile = (value, label, bg, text) => (
-    <div className={`rounded-xl px-3 py-3 ${bg}`}><p className={`font-display text-3xl font-extrabold ${text}`}>{value}</p><p className="text-[12px] text-muted">{label}</p></div>
-  );
-  return (
-    <Card {...card}>
-      <div className="grid grid-cols-3 gap-2">
-        {tile(accepted.length, 'Accepted', 'bg-emerald-500/10', 'text-emerald-600')}
-        {tile(shared.length, 'Shared', 'bg-accent/10', 'text-accent')}
-        {tile(shared.length - accepted.length, 'Waiting', 'bg-amber-500/10', 'text-amber-600')}
-      </div>
-      <ul className="mt-4 flex gap-2">
-        {months.map((m) => (
-          <li key={m.key} className="min-w-0 flex-1" aria-label={`${m.label}: ${m.accepted} accepted, ${m.shared} shared`} data-tip={`${m.label}\n${m.accepted} accepted, ${m.shared} shared`}>
-            <div className="flex h-20 items-end justify-center gap-0.5 border-b border-line">
-              <span className="grow-y w-2.5 rounded-t bg-emerald-600" style={{ height: `${(m.accepted / top) * 100}%` }} />
-              <span className="grow-y w-2.5 rounded-t bg-accent" style={{ height: `${(m.shared / top) * 100}%` }} />
-            </div>
-            <p className="mt-1.5 text-center text-[11px] text-muted">{m.label}</p>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
 /** Which of the last 14 days this person wrote a standup. */
 function MyStandups({ data }) {
   const card = { title: 'My standups', note: 'Last 14 days', to: '/standup', link: 'Open standup' };
@@ -431,17 +387,14 @@ function MyWork({ data }) {
 export function MyCharts({ userId, tasks, withTasks }) {
   const [issues, setIssues] = useState(null);
   const [standup, setStandup] = useState(null);
-  const [ideas, setIdeas] = useState(null);
   useEffect(() => {
     listIssues().then((d) => setIssues(d.issues)).catch(() => setIssues([]));
     getStandups().then(setStandup).catch(() => setStandup({}));
-    listSuggestions().then((d) => setIdeas(d.suggestions)).catch(() => setIdeas([]));
   }, []);
   return (
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
         <MyIssues issues={issues} userId={userId} />
-        <MyIdeas ideas={ideas} userId={userId} />
         <MyStandups data={standup} />
         <MyWork data={standup} />
       </div>

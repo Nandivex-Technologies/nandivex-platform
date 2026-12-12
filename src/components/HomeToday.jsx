@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { fmtDate, fmtDateTime, statusOf } from '../lib/taskRules.js';
-import { getStandups, listAnnouncements, listIssues, listMeetings, listSuggestions } from '../lib/teamApi.js';
+import { getStandups, listAnnouncements, listIssues, listMeetings } from '../lib/teamApi.js';
 
 const SHOW = 5;
 // Today's date in India, to compare with a task's due date.
@@ -70,7 +70,6 @@ export default function HomeToday({ userId, tasks, allTasks, team = false }) {
   const meetings = useLoad(() => listMeetings(false));
   const issues = useLoad(() => listIssues());
   const news = useLoad(() => listAnnouncements());
-  const ideas = useLoad(() => listSuggestions());
   const today = todayIst();
 
   // To do = waiting, sent back or overdue. The nearest due date comes first.
@@ -98,14 +97,6 @@ export default function HomeToday({ userId, tasks, allTasks, team = false }) {
 
   const unread = news.data && news.data.filter((a) => !a.read).map((a) => ({ id: a.id, title: a.title, to: '/announcements', hint: fmtDate(a.at) }));
 
-  // The Super Admin sees everyone's accepted ideas, others only their own.
-  const accepted = ideas.data && ideas.data.suggestions
-    .filter((s) => s.status === 'accepted' && (boss || s.authorId === userId))
-    .map((s) => ({ id: s.id, title: s.idea, to: '/suggestions', hint: boss ? s.author : s.area }));
-  const toAnswer = ideas.data && ideas.data.suggestions
-    .filter((s) => s.canDecide)
-    .map((s) => ({ id: s.id, title: s.idea, to: '/suggestions', hint: `${s.area} · ${s.author}` }));
-
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-2 lg:[&>*:last-child:nth-child(odd)]:col-span-2">
@@ -114,8 +105,6 @@ export default function HomeToday({ userId, tasks, allTasks, team = false }) {
           : <Panel title="Tasks to do" to="/tasks" rows={todo} empty="Nothing pending. Well done." />}
         <Panel title="Upcoming meetings" to="/meetings" rows={upcoming} failed={meetings.failed} empty="No meetings scheduled." />
         {(boss || !team) && issues.data?.myAreas.length > 0 && <Panel title="My issues" to="/issues" rows={myIssues} failed={issues.failed} empty="No open issues in your areas." />}
-        {(boss || !team) && toAnswer?.length > 0 && <Panel title="Suggestions to answer" to="/suggestions" rows={toAnswer} />}
-        {(boss || !team) && accepted?.length > 0 && <Panel title={`Accepted ideas (${accepted.length})`} to="/suggestions" rows={accepted} />}
         {!teamView && <Panel title="New announcements" to="/announcements" rows={unread} failed={news.failed} empty="You have read everything." />}
       </div>
     </>
