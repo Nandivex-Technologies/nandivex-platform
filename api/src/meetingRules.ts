@@ -1,3 +1,20 @@
+import type { Prisma } from '@prisma/client';
+import { isMeetingApprover } from './roles';
+
+export function meetingVisibility(me: { id: string; role: string }): Prisma.MeetingWhereInput {
+  if (isMeetingApprover(me.role)) return {};
+  return { OR: [
+    { createdById: me.id },
+    { status: 'approved', attendees: { some: { userId: me.id } } },
+  ] };
+}
+
+export function entryDenied(room: { removedIds: string[]; locked: boolean; visits: { userId: string }[] }, id: string, moderator: boolean) {
+  if (room.removedIds.includes(id)) return 'The host removed you from this meeting.';
+  if (room.locked && !moderator && !room.visits.some((v) => v.userId === id)) return 'The host has locked this meeting.';
+  return null;
+}
+
 // When the portal's own meeting room is open. People may arrive a little early, and meetings often run over.
 export const ROOM_OPENS_MS = 15 * 60 * 1000;
 export const ROOM_OVERRUN_MS = 2 * 3600 * 1000;

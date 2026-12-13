@@ -3,7 +3,7 @@ import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import express, { Router } from 'express';
 import {
-  AudioCodec, EgressClient, EgressStatus, EncodedFileOutput, EncodedFileType, EncodingOptions, RoomServiceClient, TrackSource, TrackType, WebhookReceiver,
+  AudioCodec, EgressClient, EgressStatus, EncodedFileOutput, EncodedFileType, EncodingOptions, RoomServiceClient, ServerError, TrackSource, TrackType, WebhookReceiver,
 } from 'livekit-server-sdk';
 import { newKey, putBlob } from './blobStore';
 import { config } from './config';
@@ -25,26 +25,38 @@ const meetingIdOf = (room: string) => (room.startsWith('meeting-') ? room.slice(
 // The recorder joins the room as a hidden participant whose identity starts with EG_.
 const isRecorder = (p?: { identity: string; permission?: { hidden: boolean } }) => !!p && (p.identity.startsWith('EG_') || !!p.permission?.hidden);
 
+export class RoomControlError extends Error {}
+
+async function controlRoom(action: (service: RoomServiceClient) => Promise<void>, missingOk = false) {
+  try {
+    if (!rooms) throw new Error('Meeting service unavailable');
+    await action(rooms);
+  } catch (err) {
+    if (missingOk && err instanceof ServerError && err.code === 'not_found') return;
+    throw new RoomControlError('The meeting service could not confirm the change. Please try again.', { cause: err });
+  }
+}
+
 /** Disconnects everyone. A room that was never opened is not an error. */
 export async function closeRoom(meetingId: string) {
-  await rooms?.deleteRoom(roomName(meetingId)).catch(() => {});
+  await controlRoom(async (service) => { await service.deleteRoom(roomName(meetingId)); }, true);
 }
 
 /** Mutes the microphone of one person, or of everyone but `except`. */
 export async function muteRoom(meetingId: string, identity: string | null, except: string) {
-  if (!rooms) return;
-  const room = roomName(meetingId);
-  const people = await rooms.listParticipants(room).catch(() => []);
-  for (const p of people) {
-    if (identity ? p.identity !== identity : p.identity === except || isRecorder(p)) continue;
-    for (const t of p.tracks) {
-      if (t.source === TrackSource.MICROPHONE && !t.muted) await rooms.mutePublishedTrack(room, p.identity, t.sid, true).catch(() => {});
-    }
-  }
+  await controlRoom(async (service) => {
+    const room = roomName(meetingId);
+    const people = await service.listParticipants(room);
+    const targets = people.filter((p) => !isRecorder(p) && (identity ? p.identity === identity : p.identity !== except));
+    if (identity && !targets.length) throw new Error('Participant has left');
+    await Promise.all(targets.flatMap((p) => p.tracks
+      .filter((t) => t.source === TrackSource.MICROPHONE && !t.muted)
+      .map((t) => service.mutePublishedTrack(room, p.identity, t.sid, true))));
+  });
 }
 
 export async function removeFromRoom(meetingId: string, identity: string) {
-  await rooms?.removeParticipant(roomName(meetingId), identity).catch(() => {});
+  await controlRoom(async (service) => { await service.removeParticipant(roomName(meetingId), identity); }, true);
 }
 
 export type Controls = { locked: boolean; chatOff: boolean; shareOff: boolean; coHosts: string[]; voiceBoost: boolean; noiseCancel: boolean };
@@ -54,16 +66,15 @@ export const CAMERA_AND_MIC = [TrackSource.CAMERA, TrackSource.MICROPHONE];
 
 /** Tells everyone in the room what the host has set, and takes or gives back screen sharing. */
 export async function applyControls(meetingId: string, controls: Controls, moderators: string[]) {
-  if (!rooms) return;
-  const room = roomName(meetingId);
-  await rooms.updateRoomMetadata(room, JSON.stringify(controls)).catch(() => {});
-  const people = await rooms.listParticipants(room).catch(() => []);
-  for (const p of people) {
-    if (isRecorder(p)) continue;
-    // An empty list means every source.
-    const canPublishSources = controls.shareOff && !moderators.includes(p.identity) ? CAMERA_AND_MIC : [];
-    await rooms.updateParticipant(room, p.identity, { permission: { canSubscribe: true, canPublish: true, canPublishData: true, canPublishSources } }).catch(() => {});
-  }
+  await controlRoom(async (service) => {
+    const room = roomName(meetingId);
+    const people = await service.listParticipants(room);
+    await Promise.all(people.filter((p) => !isRecorder(p)).map((p) => {
+      const canPublishSources = controls.shareOff && !moderators.includes(p.identity) ? CAMERA_AND_MIC : [];
+      return service.updateParticipant(room, p.identity, { permission: { canSubscribe: true, canPublish: true, canPublishData: true, canPublishSources } });
+    }));
+    await service.updateRoomMetadata(room, JSON.stringify(controls));
+  });
 }
 
 // Speech needs less than music, so ask for 64 kbps AAC. The recorder may still write more (about 120 kbps, ~55 MB an hour, in local tests).
@@ -160,8 +171,9 @@ livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), asy
   const at = event.createdAt ? new Date(Number(event.createdAt) * 1000) : new Date();
   // Nobody stays in a meeting that is over.
   if (event.event === 'participant_joined' && meetingId && !isRecorder(event.participant)) {
-    const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true } });
+    const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true, removedIds: true } });
     if (!meeting || meeting.endedAt) await closeRoom(meetingId);
+    else if (event.participant && meeting.removedIds.includes(event.participant.identity)) await removeFromRoom(meetingId, event.participant.identity);
     else if (event.participant) await recordVisit(meetingId, event.participant, at, false);
   }
   if (event.event === 'participant_left' && meetingId && event.participant && !isRecorder(event.participant)) {

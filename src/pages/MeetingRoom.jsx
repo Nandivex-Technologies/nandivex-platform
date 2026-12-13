@@ -10,6 +10,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import MeetingLobby from '../components/MeetingLobby.jsx';
 import MeetingStage from '../components/MeetingStage.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { audioCapture } from '../lib/meetingMedia.js';
 import { loadMeetingPrefs, saveMeetingPrefs } from '../lib/meetingPrefs.js';
 import { useSession } from '../lib/session.jsx';
 import { endMeeting, getMeeting, joinMeeting } from '../lib/teamApi.js';
@@ -127,11 +128,9 @@ export default function MeetingRoom() {
     dynacast: true,
     // Plays through Web Audio, so that voices can be made louder than sent.
     webAudioMix: true,
-    // The browser's own echo, noise and volume control is always on.
-    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true },
+    audioCaptureDefaults: audioCapture(pass?.controls.noiseCancel !== false),
     videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
     publishDefaults: { dtx: true, red: true, simulcast: true },
-    audioOutput: prefs.outputDevice ? { deviceId: prefs.outputDevice } : undefined,
   }), [pass]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) {
@@ -156,7 +155,7 @@ export default function MeetingRoom() {
           // Screen sharing reports here too, with no device kind (also when its box is simply cancelled).
           onMediaDeviceFailure={(_, kind) => kind && toast.error('Could not use the camera or microphone. Allow it in the browser and try again.')}
           className="flex h-full flex-col">
-          <MeetingStage meetingId={id} pass={pass} onEnd={() => setEnding(true)} onLeave={() => setAsking(true)} />
+          <MeetingStage outputDevice={prefs.outputDevice} meetingId={id} pass={pass} onEnd={() => setEnding(true)} onLeave={() => setAsking(true)} />
         </LiveKitRoom>
       )}
       {(asking || blocker.state === 'blocked') && (

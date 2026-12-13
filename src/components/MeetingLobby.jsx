@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMediaDevices, usePreviewTracks } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import Avatar from './Avatar.jsx';
+import { canChooseSpeaker } from '../lib/meetingMedia.js';
 import Icon from './meetingIcons.jsx';
 import Select from './Select.jsx';
 
@@ -48,7 +49,6 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
     return () => { video.detach(); };
   }, [video]);
   useEffect(() => { if (tracks?.length) setProblem(''); }, [tracks]);
-  const speakers = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
   const micName = prefs.mic ? 'Turn microphone off' : 'Turn microphone on';
   const camName = prefs.cam ? 'Turn camera off' : 'Turn camera on';
 
@@ -87,7 +87,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
           <div className={`${card} grid flex-none gap-4 p-4 sm:grid-cols-2 xl:grid-cols-3`}>
             <DeviceSelect kind="audioinput" icon="mic" label="Microphone" value={prefs.audioDevice} onChange={(v) => set({ audioDevice: v })} disabled={!prefs.mic} />
             <DeviceSelect kind="videoinput" icon="cam" label="Camera" value={prefs.videoDevice} onChange={(v) => set({ videoDevice: v })} disabled={!prefs.cam} />
-            {speakers && <DeviceSelect kind="audiooutput" icon="speaker" label="Speaker" value={prefs.outputDevice} onChange={(v) => set({ outputDevice: v })} />}
+            {canChooseSpeaker && <DeviceSelect kind="audiooutput" icon="speaker" label="Speaker" value={prefs.outputDevice} onChange={(v) => set({ outputDevice: v })} />}
           </div>
         </section>
 

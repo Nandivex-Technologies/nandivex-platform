@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import Avatar from './Avatar.jsx';
 import { useToast } from './Toast.jsx';
-import { inviteToMeeting, listMeetingPeople } from '../lib/teamApi.js';
+import { getMeeting, inviteToMeeting, listMeetingPeople } from '../lib/teamApi.js';
 
 /** Side panel that adds people to the running meeting; they get a notification that opens it. */
-export default function MeetingInvite({ meetingId, invited, onAdded, onClose }) {
+export default function MeetingInvite({ meetingId, onAdded, onClose }) {
   const toast = useToast();
   const [people, setPeople] = useState(null);
   const [chosen, setChosen] = useState([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    const already = new Set(invited.map((p) => p.id));
-    listMeetingPeople().then((all) => setPeople(all.filter((p) => !already.has(p.id)))).catch((e) => toast.error(e.message));
+    Promise.all([getMeeting(meetingId), listMeetingPeople()]).then(([meeting, all]) => {
+      const already = new Set(meeting.attendees.map((p) => p.id));
+      setPeople(all.filter((p) => !already.has(p.id) || meeting.removedIds?.includes(p.id)));
+    }).catch((e) => toast.error(e.message));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit() {

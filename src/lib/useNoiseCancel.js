@@ -1,19 +1,23 @@
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useToast } from '../components/Toast.jsx';
+import { audioCapture, updateNoise } from './meetingMedia.js';
 
-/** Turns the browser's noise cancellation of this microphone on or off, also in the middle of a meeting. */
 export function useNoiseCancel(on) {
   const room = useRoomContext();
+  const toast = useToast();
   const { microphoneTrack, isMicrophoneEnabled } = useLocalParticipant();
   const track = microphoneTrack?.audioTrack;
+  const pending = useRef(Promise.resolve());
   useEffect(() => {
-    // For a microphone opened later, or changed to another one.
-    Object.assign(room.options.audioCaptureDefaults, { noiseSuppression: on, voiceIsolation: on });
-    // A muted microphone is left alone, so that nothing opens it; it is set right when it is turned on.
+    Object.assign(room.options.audioCaptureDefaults, audioCapture(on));
     if (!track || !isMicrophoneEnabled) return;
-    const now = track.mediaStreamTrack.getSettings();
-    if (now.noiseSuppression === undefined || now.noiseSuppression === on) return;
-    // A browser only takes this when the microphone is opened again.
-    track.restartTrack({ ...room.options.audioCaptureDefaults, deviceId: now.deviceId }).catch((err) => console.warn('noise cancellation', err));
-  }, [room, track, isMicrophoneEnabled, on]);
+    let cancelled = false;
+    pending.current = pending.current.then(async () => {
+      if (!cancelled) await updateNoise(track, on, () => cancelled);
+    }).catch(() => {
+      if (!cancelled) toast.error('Could not change noise cancellation on this microphone.');
+    });
+    return () => { cancelled = true; };
+  }, [room, track, isMicrophoneEnabled, on, toast]);
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocalParticipant, useMediaDeviceSelect, useTrackToggle } from '@livekit/components-react';
+import { useToast } from './Toast.jsx';
+import { useLocalParticipant, useRoomContext, useMediaDeviceSelect, useTrackToggle } from '@livekit/components-react';
 import Emoji from './Emoji.jsx';
+import { canChooseSpeaker } from '../lib/meetingMedia.js';
 import Icon from './meetingIcons.jsx';
 import { REACTIONS } from '../lib/meetingSignals.js';
 
@@ -36,7 +38,17 @@ export function useDismiss(open, close) {
 export const popup = 'absolute bottom-full z-30 mb-3 rounded-2xl border border-line bg-surface p-1.5 shadow-lift';
 
 function DeviceList({ kind, title, onPick }) {
-  const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({ kind });
+  const { devices, activeDeviceId } = useMediaDeviceSelect({ kind });
+  const room = useRoomContext();
+  const toast = useToast();
+  async function choose(id) {
+    try {
+      if (!await room.switchActiveDevice(kind, id)) throw new Error('Device switch failed');
+      onPick();
+    } catch {
+      toast.error('Could not switch ' + title.toLowerCase() + '. Check the device and try again.');
+    }
+  }
   if (!devices.length) return null;
   return (
     <div>
@@ -45,7 +57,7 @@ function DeviceList({ kind, title, onPick }) {
         {devices.map((d, i) => (
           <li key={d.deviceId}>
             <button type="button" role="menuitemradio" aria-checked={d.deviceId === activeDeviceId}
-              onClick={() => { setActiveMediaDevice(d.deviceId).catch(() => {}); onPick(); }}
+              onClick={() => choose(d.deviceId)}
               className={`block w-full truncate rounded-xl px-3 py-2 text-left text-[13px] hover:bg-soft ${d.deviceId === activeDeviceId ? 'bg-tint font-semibold text-accent-dark' : 'text-ink'}`}>
               {d.label || `${title} ${i + 1}`}
             </button>
@@ -61,7 +73,6 @@ function DeviceMenu({ kind }) {
   const [close] = useState(() => () => setOpen(false));
   const box = useDismiss(open, close);
   const mic = kind === 'audioinput';
-  const speakers = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype;
   return (
     <div ref={box} className="relative -ml-2.5 self-end max-sm:hidden">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`Choose ${mic ? 'microphone' : 'camera'}`}
@@ -71,7 +82,7 @@ function DeviceMenu({ kind }) {
       {open && (
         <div role="menu" className={`${popup} left-1/2 max-h-72 w-72 -translate-x-1/2 overflow-y-auto`}>
           <DeviceList kind={kind} title={mic ? 'Microphone' : 'Camera'} onPick={close} />
-          {mic && speakers && <DeviceList kind="audiooutput" title="Speaker" onPick={close} />}
+          {mic && canChooseSpeaker && <DeviceList kind="audiooutput" title="Speaker" onPick={close} />}
         </div>
       )}
     </div>

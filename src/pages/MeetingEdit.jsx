@@ -8,7 +8,7 @@ import TimePicker from '../components/TimePicker.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { useSession } from '../lib/session.jsx';
 import { isMeetingApprover } from '../data/roles.js';
-import { getMeeting, listMeetingPeople, saveMeeting } from '../lib/teamApi.js';
+import { getMeeting, listMeetingPeople, meetingRoomStatus, saveMeeting } from '../lib/teamApi.js';
 
 // Meeting times are entered and shown in the picker as India time.
 const ist = (d) => new Date(d.getTime() + 5.5 * 3600 * 1000).toISOString();
@@ -27,6 +27,10 @@ function MeetingForm({ meeting }) {
   const toast = useToast();
   const [draft, setDraft] = useState(() => toDraft(meeting));
   const [people, setPeople] = useState(null);
+  const [rooms, setRooms] = useState(null);
+  useEffect(() => {
+    meetingRoomStatus().then(setRooms).catch((e) => { setRooms(false); toast.error(e.message); });
+  }, []);
   const [busy, setBusy] = useState(false);
   const manager = isMeetingApprover(user.role);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
@@ -36,7 +40,7 @@ function MeetingForm({ meeting }) {
 
   const others = draft.attendeeIds.filter((id) => id !== organiser);
   const everyone = people?.length > 0 && people.every((p) => others.includes(p.id));
-  const ready = draft.title.trim().length >= 2 && draft.date && draft.time && others.length > 0;
+  const ready = rooms !== null && (rooms || draft.link.trim()) && draft.title.trim().length >= 2 && draft.date && draft.time && others.length > 0;
 
   async function submit(e) {
     e.preventDefault();
@@ -70,6 +74,13 @@ function MeetingForm({ meeting }) {
             <span className="mb-1.5 block text-sm font-semibold">Agenda <span className="font-normal text-muted">(optional)</span></span>
             <textarea value={draft.agenda} onChange={(e) => set({ agenda: e.target.value })} rows={3} maxLength={2000} className="field resize-y" />
           </label>
+          {(rooms === false || meeting?.link) && (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-semibold">Joining link</span>
+              <input type="url" required={!rooms} pattern="https?://.+" maxLength={500} value={draft.link}
+                onChange={(e) => set({ link: e.target.value })} placeholder="https://..." className="field" />
+            </label>
+          )}
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">Who is invited</legend>
             {!people ? <LoadingSkeleton variant="cards" count={2} /> : (
