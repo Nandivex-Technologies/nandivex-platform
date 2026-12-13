@@ -125,6 +125,8 @@ export default function MeetingRoom() {
     // pixelDensity: sharp pictures on high resolution screens too.
     adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
+    // Plays through Web Audio, so that voices can be made louder than sent.
+    webAudioMix: true,
     // The browser's own echo, noise and volume control is always on.
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true },
     videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },

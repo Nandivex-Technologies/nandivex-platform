@@ -31,6 +31,10 @@ const canShareScreen = typeof navigator !== 'undefined' && !!navigator.mediaDevi
 const screenCapture = { audio: true, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', contentHint: 'detail', resolution: { width: 1920, height: 1080, frameRate: 15 } };
 const screenPublish = { simulcast: false, screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 }, degradationPreference: 'maintain-resolution' };
 
+// How much louder than sent the others are played; a media element alone cannot go above 1, so the room needs
+// `webAudioMix`.
+const VOICE_BOOST = 1.8;
+
 // A touch screen with no mouse: a phone or tablet, with a front and a back camera.
 const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
@@ -445,7 +449,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
         </div>
         </div>
       </footer>
-      <RoomAudioRenderer />
+      <RoomAudioRenderer volume={VOICE_BOOST} />
       <StartAudio label="Turn on sound" className="!absolute !left-1/2 !top-20 !-translate-x-1/2" />
     </>
   );
