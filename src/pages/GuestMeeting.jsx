@@ -86,7 +86,7 @@ export default function GuestMeeting() {
   function left(reason) {
     if (leaving.current || reason === DisconnectReason.CLIENT_INITIATED) return;
     if (reason === DisconnectReason.ROOM_DELETED) out('The meeting has ended.');
-    else if (reason === DisconnectReason.PARTICIPANT_REMOVED) out('You were removed from the meeting.');
+    else if (reason === DisconnectReason.PARTICIPANT_REMOVED) out('You were removed. You can join again while the meeting is open.');
     else {
       toast.error('The connection was lost. Join again.');
       setPass(null);
@@ -105,7 +105,7 @@ export default function GuestMeeting() {
 
   let content;
   if (gone) {
-    content = <Note title={gone}><button type="button" onClick={() => { setGone(''); setMeeting(null); }} className="btn-line mt-5">Join again</button></Note>;
+    content = <Note title={gone}>{gone !== 'The meeting has ended.' && <button type="button" onClick={() => { setGone(''); setMeeting(null); }} className="btn-line mt-5">Join again</button>}</Note>;
   } else if (pass) {
     content = (
       <LiveKitRoom serverUrl={pass.url} token={pass.token} connect options={roomOptions}
@@ -132,7 +132,7 @@ export default function GuestMeeting() {
       {content}
       {asking && (
         <div className="text-ink">
-          <Dialog title="Leave the meeting?" description="The meeting goes on without you. You can join again while it is running." onClose={() => setAsking(false)}>
+          <Dialog title="Leave the meeting?" description="You can join again until the host ends the meeting." onClose={() => setAsking(false)}>
             <div className="flex justify-end gap-3">
               <button type="button" onClick={() => setAsking(false)} className="btn-line">Stay</button>
               <button type="button" onClick={() => out('You left the meeting.')} className="btn border-red-600 bg-red-600 text-white hover:bg-red-700">Leave</button>

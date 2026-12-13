@@ -8,7 +8,7 @@ import { deleteBlobs, getBlob } from '../blobStore';
 import { config } from '../config';
 import { prisma } from '../db';
 import { RoomControlError, applyControls, CAMERA_AND_MIC, closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
-import { meetingVisibility, entryDenied, attendance, pollView, ROOM_OPENS_MS, roomOpen } from '../meetingRules';
+import { meetingVisibility, entryDenied, attendance, pollView, ROOM_OPENS_MS, meetingEnded } from '../meetingRules';
 import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
 
@@ -40,7 +40,7 @@ const mayChange = (m: Row, me: Me) => isMeetingApprover(me.role) || (m.createdBy
 
 /** The organiser and the Super Admin run the meeting: they may end it, and delete it once it has a recording. */
 const mayRun = (m: Row, me: Me) => m.createdById === me.id || isSuperAdmin(me.role);
-/** Co-hosts help run it: mute, remove, lock, chat and screen sharing, and adding people. */
+/** Co-hosts help run it: mute, remove, chat and screen sharing, and adding people. */
 const mayModerate = (m: Row, me: Me) => mayRun(m, me) || m.coHostIds.includes(me.id);
 const moderatorsOf = (m: Row) => [...(m.createdById ? [m.createdById] : []), ...m.coHostIds, ...m.attendees.filter((a) => isSuperAdmin(a.user.role)).map((a) => a.userId)];
 /** Polls are asked and ended by the host, the Super Admin, Co-Founders and Admins. */
@@ -49,7 +49,7 @@ const mayPoll = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover
 const mayTune = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
 /** The link for people outside is given out by those who run the meeting, and by managers. */
 const mayInviteGuests = (m: Row, me: Me) => roomsOn && !m.link && !m.endedAt && m.status === 'approved' && (mayModerate(m, me) || isMeetingApprover(me.role));
-const controlsOf = (m: Row) => ({ locked: m.locked, chatOff: m.chatOff, shareOff: m.shareOff, coHosts: m.coHostIds, voiceBoost: m.voiceBoost, noiseCancel: m.noiseCancel });
+const controlsOf = (m: Row) => ({ chatOff: m.chatOff, shareOff: m.shareOff, coHosts: m.coHostIds, voiceBoost: m.voiceBoost, noiseCancel: m.noiseCancel });
 /** The chat is for the people invited and those who may hear the recording. */
 const mayRead = (m: Row, me: Me) => mayHear(m, me) || m.attendees.some((a) => a.userId === me.id);
 /** Recordings are for the organiser, Admins, Co-Founders and the Super Admin. */
@@ -61,16 +61,10 @@ const attendeesOf = (m: Row) => m.attendees.map((a) => ({ id: a.user.id, name: a
 /** The organiser and managers may come in early; everyone else from the time set. */
 const mayComeEarly = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
 const opensAt = (m: Row, me: Me) => new Date(m.startsAt.getTime() - (mayComeEarly(m, me) ? ROOM_OPENS_MS : 0));
-const istTime = (d: Date) => d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).toUpperCase();
 /** Why this person cannot enter the meeting's room right now, or null when they can. */
 const joinProblem = (m: Row, me: Me) => {
   if (!roomsOn || m.link) return 'This meeting is held in an outside app.';
-  if (m.status !== 'approved') return 'This meeting is not approved yet.';
-  if (!m.attendees.some((a) => a.userId === me.id)) return 'You are not invited to this meeting.';
-  if (m.endedAt) return 'This meeting has ended.';
-  if (Date.now() < opensAt(m, me).getTime()) return `You can join at ${istTime(opensAt(m, me))} IST.`;
-  if (!roomOpen(m.startsAt, m.minutes)) return 'This meeting has ended.';
-  return entryDenied(m, me.id, mayModerate(m, me));
+  return entryDenied(m, m.attendees.some((a) => a.userId === me.id), opensAt(m, me));
 };
 const mayJoin = (m: Row, me: Me) => !joinProblem(m, me);
 
@@ -78,7 +72,6 @@ export const presentMeeting = (m: Row, me: Me) => ({
   id: m.id, title: m.title, startsAt: m.startsAt.toISOString(),
   link: m.link ?? '', agenda: m.agenda ?? '', by: m.createdByName, byId: m.createdById,
   attendees: attendeesOf(m),
-  removedIds: mayModerate(m, me) ? m.removedIds : [],
   status: m.status, reviewNote: m.reviewNote ?? '',
   canManage: mayChange(m, me),
   // Held in the portal (no outside link), and whether this person can enter right now.
@@ -92,7 +85,7 @@ export const presentMeeting = (m: Row, me: Me) => ({
   canInviteGuests: mayInviteGuests(m, me),
   recordings: mayHear(m, me) ? m.recordings.map((r) => ({ id: r.id, status: r.status, seconds: r.seconds, size: r.size, startedAt: r.startedAt.toISOString() })) : [],
   // Who came and who did not, once the meeting is over. For those who may also hear its recording.
-  attendance: mayHear(m, me) && m.visits.length && (m.endedAt || !roomOpen(m.startsAt, m.minutes)) ? attendance(m.visits, attendeesOf(m), m.startsAt, m.endedAt) : null,
+  attendance: mayHear(m, me) && m.visits.length && meetingEnded(m) ? attendance(m.visits, attendeesOf(m), m.startsAt, m.endedAt) : null,
   messages: mayRead(m, me) ? m._count.messages : 0,
   boardPages: mayRead(m, me) ? m._count.boards : 0,
   polls: mayRead(m, me) ? m._count.polls : 0,
@@ -110,21 +103,23 @@ const askApprovers = async (meId: string, title: string, label: string) => {
   await tell(managers.filter((u) => isMeetingApprover(u.role)).map((u) => u.id), meId, title, label);
 };
 
-// A meeting stays under "Upcoming" until it ends. The longest one is 8 hours.
+// A meeting stays under "Upcoming" until it ends.
 meetingsRouter.get('/', async (req, res) => {
   const me = req.user!;
   const past = req.query.past === '1';
   if (past) await settleRecordings();
+  const now = new Date();
+  const window: Prisma.MeetingWhereInput = past
+    ? { OR: [{ endedAt: { not: null } }, { startsAt: { lt: now }, OR: [{ link: { not: null } }, { status: { not: 'approved' } }] }] }
+    : { endedAt: null, OR: [
+      { status: 'approved', link: null },
+      { startsAt: { gte: new Date(now.getTime() - 8 * 3600 * 1000) } },
+    ] };
   const rows = await prisma.meeting.findMany({
-    where: { AND: [visibleMeetings(me), past ? { OR: [{ startsAt: { lt: new Date() } }, { endedAt: { not: null } }] } : { startsAt: { gte: new Date(Date.now() - 8 * 3600 * 1000) } }] },
+    where: { AND: [visibleMeetings(me), window] },
     include, orderBy: { startsAt: past ? 'desc' : 'asc' }, take: 100,
   });
-  const ended = (m: Row) => {
-    if (m.endedAt) return true;
-    if (roomsOn && !m.link) return Date.now() > m.startsAt.getTime() && !roomOpen(m.startsAt, m.minutes);
-    return m.startsAt.getTime() + m.minutes * 60_000 < Date.now();
-  };
-  res.json({ meetings: rows.filter((m) => ended(m) === past).map((m) => presentMeeting(m, me)) });
+  res.json({ meetings: rows.filter((m) => meetingEnded(m, now.getTime()) === past).map((m) => presentMeeting(m, me)) });
 });
 
 /** Whether meetings can be held in the portal, so the form knows if a link is required. */
@@ -286,11 +281,12 @@ meetingsRouter.post('/:id/remove', async (req, res) => {
   const identity = typeof req.body?.identity === 'string' ? req.body.identity : '';
   if (!identity || identity === me.id) return res.status(400).json({ error: 'Choose someone else in the meeting.' });
   if (identity === found.createdById && !mayRun(found, me)) return res.status(403).json({ error: 'The host cannot be removed.' });
-  await prisma.meeting.update({ where: { id: found.id }, data: { removedIds: found.removedIds.includes(identity) ? undefined : { push: identity }, coHostIds: found.coHostIds.filter((id) => id !== identity) } });
   await removeFromRoom(found.id, identity);
   if (found.coHostIds.includes(identity)) {
-    const updated = await findVisible(found.id, me);
-    if (updated) await applyControls(updated.id, controlsOf(updated), moderatorsOf(updated));
+    const updated = await prisma.meeting.update({
+      where: { id: found.id }, data: { coHostIds: found.coHostIds.filter((id) => id !== identity) }, include,
+    });
+    await applyControls(updated.id, controlsOf(updated), moderatorsOf(updated));
   }
   res.status(204).end();
 });
@@ -317,11 +313,11 @@ meetingsRouter.post('/:id/sound', async (req, res) => {
   res.json({ controls: controlsOf(saved) });
 });
 
-/** Lock, chat, screen sharing and co-hosts. */
+/** Chat, screen sharing and co-hosts. */
 meetingsRouter.post('/:id/controls', async (req, res) => {
   const found = await moderated(req, res);
   if (!found) return;
-  const parsed = z.object({ locked: z.boolean().optional(), chatOff: z.boolean().optional(), shareOff: z.boolean().optional(), coHost: z.object({ identity: z.string(), on: z.boolean() }).optional() }).safeParse(req.body);
+  const parsed = z.object({ chatOff: z.boolean().optional(), shareOff: z.boolean().optional(), coHost: z.object({ identity: z.string(), on: z.boolean() }).optional() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Check the request.' });
   const { coHost, ...switches } = parsed.data;
   let coHostIds = found.coHostIds;
@@ -344,22 +340,8 @@ meetingsRouter.post('/:id/invite', async (req, res) => {
   if (!ids.success) return res.status(400).json({ error: 'Choose who to add.' });
   if (found.status !== 'approved') return res.status(409).json({ error: 'This meeting is not approved yet.' });
   const there = new Set(found.attendees.map((a) => a.userId));
-  const users = await prisma.user.findMany({ where: { id: { in: ids.data.filter((id) => !there.has(id) || found.removedIds.includes(id)) } }, select: { id: true, name: true, role: true, photoUpdatedAt: true } });
-  const invited = new Set(users.map((u) => u.id));
-  const removedIds = found.removedIds.filter((id) => !invited.has(id));
-  const saved = await prisma.$transaction(async (tx) => {
-    // A simultaneous removal must never be undone by a stale invite form.
-    if (removedIds.length !== found.removedIds.length) {
-      const result = await tx.meeting.updateMany({
-        where: { id: found.id, endedAt: null, removedIds: { equals: found.removedIds } },
-        data: { removedIds },
-      });
-      if (!result.count) return false;
-    }
-    await tx.meetingAttendee.createMany({ data: users.map((u) => ({ meetingId: found.id, userId: u.id })), skipDuplicates: true });
-    return true;
-  });
-  if (!saved) return res.status(409).json({ error: 'The guest list changed. Open Add people and try again.' });
+  const users = await prisma.user.findMany({ where: { id: { in: ids.data.filter((id) => !there.has(id)) } }, select: { id: true, name: true, role: true, photoUpdatedAt: true } });
+  await prisma.meetingAttendee.createMany({ data: users.map((u) => ({ meetingId: found.id, userId: u.id })), skipDuplicates: true });
   await notify(users.map((u) => u.id), { type: 'meeting', title: 'Join the meeting now', body: found.title, link: `/meetings/${found.id}/room` });
   res.json({ added: users.map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null, lead: isMeetingApprover(u.role) })) });
 });
@@ -371,7 +353,7 @@ meetingsRouter.post('/:id/chat', async (req, res) => {
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
   const text = z.string().trim().min(1).max(1000).safeParse(req.body?.text);
   if (!text.success) return res.status(400).json({ error: 'Write something first.' });
-  if (found.endedAt || found.removedIds.includes(me.id) || !found.attendees.some((a) => a.userId === me.id)) return res.status(403).json({ error: 'You are not in this meeting.' });
+  if (found.endedAt || !found.attendees.some((a) => a.userId === me.id)) return res.status(403).json({ error: 'You are not in this meeting.' });
   if (found.chatOff && !mayModerate(found, me)) return res.status(403).json({ error: 'The host turned chat off.' });
   await prisma.meetingMessage.create({ data: { meetingId: found.id, userId: me.id, name: me.name, text: text.data } });
   res.status(204).end();
@@ -409,7 +391,7 @@ meetingsRouter.put('/:id/board/:page', async (req, res) => {
   const page = z.coerce.number().int().min(0).max(29).safeParse(req.params.page);
   const items = z.array(boardItem).max(3000).safeParse(req.body?.items);
   if (!page.success || !items.success) return res.status(400).json({ error: 'This page could not be saved.' });
-  if (found.endedAt || found.removedIds.includes(me.id) || !found.attendees.some((a) => a.userId === me.id)) return res.status(403).json({ error: 'You are not in this meeting.' });
+  if (found.endedAt || !found.attendees.some((a) => a.userId === me.id)) return res.status(403).json({ error: 'You are not in this meeting.' });
   const key = { meetingId: found.id, page: page.data };
   if (!items.data.length) await prisma.meetingBoard.deleteMany({ where: key });
   else await prisma.meetingBoard.upsert({ where: { meetingId_page: key }, create: { ...key, items: items.data }, update: { items: items.data } });
@@ -438,7 +420,7 @@ async function inMeeting(req: express.Request, res: express.Response) {
   const found = await findVisible(String(req.params.id), req.user!);
   if (!found) { res.status(404).json({ error: 'Meeting not found.' }); return null; }
   if (found.endedAt) { res.status(409).json({ error: 'This meeting has ended.' }); return null; }
-  if (found.removedIds.includes(req.user!.id) || !found.attendees.some((a) => a.userId === req.user!.id)) { res.status(403).json({ error: 'You are not in this meeting.' }); return null; }
+  if (!found.attendees.some((a) => a.userId === req.user!.id)) { res.status(403).json({ error: 'You are not in this meeting.' }); return null; }
   return found;
 }
 

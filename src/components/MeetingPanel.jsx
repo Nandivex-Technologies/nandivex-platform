@@ -45,6 +45,7 @@ function Here({ participant, person, host, coHost, handUp, moderate, pinned, onP
           {!asking && <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${name}`} className={`${action} !text-red-600`}><Icon name="close" size={12} />Remove</button>}
           {asking && (
             <>
+              <span className="w-full text-right text-xs text-muted">They can join again with their invitation.</span>
               <button type="button" onClick={() => { setAsking(false); setOpen(false); moderate.remove(participant.identity); }} className="rounded-full bg-red-600 px-3 py-1 text-[12px] font-semibold text-white">Yes, remove</button>
               <button type="button" onClick={() => setAsking(false)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-muted">Keep</button>
             </>

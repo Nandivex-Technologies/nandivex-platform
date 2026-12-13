@@ -59,7 +59,7 @@ export async function removeFromRoom(meetingId: string, identity: string) {
   await controlRoom(async (service) => { await service.removeParticipant(roomName(meetingId), identity); }, true);
 }
 
-export type Controls = { locked: boolean; chatOff: boolean; shareOff: boolean; coHosts: string[]; voiceBoost: boolean; noiseCancel: boolean };
+export type Controls = { chatOff: boolean; shareOff: boolean; coHosts: string[]; voiceBoost: boolean; noiseCancel: boolean };
 
 /** What a person may send when the host has turned screen sharing off for others. */
 export const CAMERA_AND_MIC = [TrackSource.CAMERA, TrackSource.MICROPHONE];
@@ -171,9 +171,8 @@ livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), asy
   const at = event.createdAt ? new Date(Number(event.createdAt) * 1000) : new Date();
   // Nobody stays in a meeting that is over.
   if (event.event === 'participant_joined' && meetingId && !isRecorder(event.participant)) {
-    const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true, removedIds: true } });
+    const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true } });
     if (!meeting || meeting.endedAt) await closeRoom(meetingId);
-    else if (event.participant && meeting.removedIds.includes(event.participant.identity)) await removeFromRoom(meetingId, event.participant.identity);
     else if (event.participant) await recordVisit(meetingId, event.participant, at, false);
   }
   if (event.event === 'participant_left' && meetingId && event.participant && !isRecorder(event.participant)) {
@@ -185,10 +184,11 @@ livekitWebhookRouter.post('/', express.raw({ type: '*/*', limit: '200kb' }), asy
     const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, select: { endedAt: true } });
     if (meeting && !meeting.endedAt) await ensureRecording(meetingId);
   }
-  // Everyone left. Before the start time this is only someone who looked in early.
+  // An empty LiveKit room is temporary. A delayed event must not close a later visit.
   if (event.event === 'room_finished' && meetingId) {
-    await prisma.meeting.updateMany({ where: { id: meetingId, endedAt: null, startsAt: { lte: new Date() } }, data: { endedAt: new Date() } });
-    await closeVisits(meetingId, at);
+    await prisma.meetingVisit.updateMany({
+      where: { meetingId, leftAt: null, joinedAt: { lte: at } }, data: { leftAt: at },
+    });
   }
   if (event.event === 'egress_ended' && event.egressInfo && recordingOn) {
     const file = event.egressInfo.fileResults[0];

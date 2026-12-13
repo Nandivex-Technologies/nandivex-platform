@@ -737,7 +737,7 @@ model Meeting {
   // The secret part of the link for people outside the company. Whoever has it joins as a guest; none until asked for.
   guestKey      String?
   coHostIds     String[]          @default([])
-  // Removed participants cannot rejoin unless invited back, even when unlocked.
+  // Legacy removal list. Removal now only disconnects the current session.
   removedIds    String[]          @default([])
   attendees     MeetingAttendee[]
 

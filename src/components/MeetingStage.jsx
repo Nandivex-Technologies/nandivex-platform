@@ -263,8 +263,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
   useEffect(() => {
     const was = before.current;
     before.current = controls;
-    const text = was.locked !== controls.locked ? (controls.locked ? 'The meeting is locked' : 'The meeting is unlocked')
-      : was.chatOff !== controls.chatOff ? (controls.chatOff ? 'The host turned chat off' : 'Chat is on again')
+    const text = was.chatOff !== controls.chatOff ? (controls.chatOff ? 'The host turned chat off' : 'Chat is on again')
         : was.shareOff !== controls.shareOff ? (controls.shareOff ? 'Only the host can share a screen now' : 'Everyone can share a screen again')
           : was.voiceBoost !== controls.voiceBoost ? (controls.voiceBoost ? 'Voice boost is on' : 'Voice boost is off')
             : was.noiseCancel !== controls.noiseCancel ? (controls.noiseCancel ? 'Noise cancellation is on' : 'Noise cancellation is off')
@@ -273,7 +272,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
     setSaid(text);
     const timer = setTimeout(() => setSaid(''), 4000);
     return () => clearTimeout(timer);
-  }, [controls.locked, controls.chatOff, controls.shareOff, controls.voiceBoost, controls.noiseCancel, coHost]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [controls.chatOff, controls.shareOff, controls.voiceBoost, controls.noiseCancel, coHost]); // eslint-disable-line react-hooks/exhaustive-deps
   // Not connected yet (also right after a refresh) is "connecting"; a meeting that is really lost goes back to the lobby.
   const state = useConnectionState();
   const joining = state === 'connected' ? '' : state.toLowerCase().includes('reconnecting') ? 'Reconnecting…' : 'Connecting…';
@@ -347,7 +346,6 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
     (!guest || board.open) && { ...boardItem, group: 'meeting', phoneOnly: true },
     mayTask && { label: 'Assign a task', icon: 'task', run: toggleTask, group: 'meeting', active: panel === 'task' },
     runs && { label: 'Add people', icon: 'addPerson', run: toggleAdd, group: 'meeting', active: panel === 'add' },
-    runs && { label: controls.locked ? 'Unlock the meeting' : 'Lock the meeting', icon: controls.locked ? 'unlock' : 'lock', run: () => change({ locked: !controls.locked }), group: 'host', active: controls.locked },
     runs && { label: controls.chatOff ? 'Turn chat on' : 'Turn chat off for others', icon: 'chat', run: () => change({ chatOff: !controls.chatOff }), group: 'host', active: controls.chatOff },
     runs && { label: controls.shareOff ? 'Let everyone share a screen' : 'Stop others sharing screens', icon: 'stop', run: () => change({ shareOff: !controls.shareOff }), group: 'host', active: controls.shareOff },
     pass.canTune && { label: voiceBoost ? 'Turn voice boost off' : 'Turn voice boost on', icon: 'speaker', run: () => tune({ voiceBoost: !voiceBoost }), group: 'host', active: voiceBoost },
@@ -381,7 +379,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
         </div>
         <div className="ml-auto flex items-center gap-2">
           <Clock startsAt={pass.startsAt} />
-          {controls.locked && <span className="grid h-9 w-9 place-items-center rounded-full bg-tint text-accent-dark" role="status" aria-label="The meeting is locked" title="Locked: nobody new can join"><Icon name="lock" size={16} /></span>}
+
           {recording && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-600" role="status" title={pass.recorded ? 'Recorded for the organiser, Admins, Co-Founders and the Super Admin' : undefined}><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /><span className="max-sm:hidden">Recording audio</span><span className="sm:hidden">REC</span></span>}
           {!guest && <InviteMenu onTeam={copyLink} onGuest={pass.canInviteGuests ? inviteGuest : undefined} />}
           {canFullscreen && <button type="button" onClick={() => toggleFull(document.documentElement)} aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen' : 'Full screen'} className={`grid h-9 w-9 place-items-center rounded-full border ${full ? lit : plain}`}><Icon name={full ? 'shrink' : 'expand'} size={16} /></button>}
