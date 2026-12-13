@@ -11,11 +11,20 @@ export type Visit = { userId: string; name: string; joinedAt: Date; leftAt: Date
 type Invited = { id: string; name: string };
 // Everyone still inside when the meeting ends is closed at that moment; that is not walking out.
 const AT_END_MS = 5000;
+const REJOIN_MS = 60_000;
 
 /** Who came, when, how often they left and for how long they stayed; and who was invited but never came. */
-export function attendance(visits: Visit[], invited: Invited[], endedAt: Date | null, now = new Date()) {
+export function attendance(visits: Visit[], invited: Invited[], startsAt: Date, endedAt: Date | null, now = new Date()) {
   const people = new Map<string, Visit[]>();
-  for (const v of [...visits].sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())) people.set(v.userId, [...(people.get(v.userId) ?? []), v]);
+  for (const v of [...visits].sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())) {
+    const own = people.get(v.userId) ?? [];
+    const last = own[own.length - 1];
+    // Back within a minute is a refresh or a dropped line, not leaving: it stays one visit.
+    if (last && (!last.leftAt || v.joinedAt.getTime() - last.leftAt.getTime() <= REJOIN_MS)) {
+      last.leftAt = !v.leftAt ? null : !last.leftAt || v.leftAt > last.leftAt ? v.leftAt : last.leftAt;
+    } else own.push({ ...v });
+    people.set(v.userId, own);
+  }
   return {
     people: [...people].map(([id, own]) => {
       const stillIn = own.some((v) => !v.leftAt) && !endedAt;
@@ -25,6 +34,7 @@ export function attendance(visits: Visit[], invited: Invited[], endedAt: Date | 
         id,
         name: own[own.length - 1].name,
         joins: own.length,
+        lateMinutes: Math.max(0, Math.floor((own[0].joinedAt.getTime() - startsAt.getTime()) / 60_000)),
         left: walkedOut.length,
         firstJoinedAt: own[0].joinedAt.toISOString(),
         lastLeftAt: lastLeft?.toISOString() ?? null,

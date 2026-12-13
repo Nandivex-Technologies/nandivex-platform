@@ -14,35 +14,6 @@ const round = 'grid h-14 w-14 place-items-center rounded-full border transition'
 const plain = 'border-line bg-surface text-ink shadow-card hover:border-accent hover:text-accent';
 const off = 'border-red-600 bg-red-600 text-white shadow-card hover:bg-red-700';
 
-/** A bar that moves with the microphone, so the person can see they are heard. */
-function MicLevel({ track }) {
-  const bar = useRef(null);
-  useEffect(() => {
-    const media = track?.mediaStreamTrack;
-    if (!media) return undefined;
-    const ctx = new AudioContext();
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    ctx.createMediaStreamSource(new MediaStream([media])).connect(analyser);
-    const data = new Uint8Array(analyser.fftSize);
-    let frame;
-    const draw = () => {
-      analyser.getByteTimeDomainData(data);
-      let peak = 0;
-      for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
-      if (bar.current) bar.current.style.width = `${Math.min(100, (peak / 64) * 100)}%`;
-      frame = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => { cancelAnimationFrame(frame); ctx.close(); };
-  }, [track]);
-  return (
-    <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-tint" aria-hidden="true">
-      <div ref={bar} className="h-full w-0 rounded-full bg-gradient-to-r from-emerald-400 to-accent transition-[width] duration-75" />
-    </div>
-  );
-}
-
 function DeviceSelect({ kind, icon, label, value, onChange, disabled }) {
   const devices = useMediaDevices({ kind });
   if (!devices.length) return null;
@@ -56,7 +27,7 @@ function DeviceSelect({ kind, icon, label, value, onChange, disabled }) {
   );
 }
 
-/** Before joining: see yourself, check the microphone and choose devices. */
+/** Before joining: see yourself and choose devices. */
 export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joining }) {
   const set = (patch) => setPrefs({ ...prefs, ...patch });
   const [problem, setProblem] = useState('');
@@ -68,7 +39,6 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
   const failed = useCallback(() => setProblem('Could not use the camera or microphone. Allow them for this site in the browser, then try again.'), []);
   const tracks = usePreviewTracks(options, failed);
   const video = tracks?.find((t) => t.kind === Track.Kind.Video);
-  const audio = tracks?.find((t) => t.kind === Track.Kind.Audio);
   const videoEl = useRef(null);
   useEffect(() => {
     if (!video || !videoEl.current) return undefined;
@@ -94,7 +64,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
         <section className="flex min-w-0 flex-col gap-4 lg:min-h-0">
           <div className="relative aspect-[4/5] max-h-[55vh] w-full min-h-[15rem] sm:aspect-video sm:max-h-none overflow-hidden rounded-3xl bg-tint ring-1 ring-line lg:aspect-auto lg:max-h-none lg:flex-1">
             {prefs.cam && video ? (
-              <video ref={videoEl} muted playsInline className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+              <video ref={videoEl} muted playsInline disablePictureInPicture className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
             ) : (
               <div className="grid h-full place-items-center pb-16">
                 <div className="text-center">
@@ -116,10 +86,6 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
             <DeviceSelect kind="audioinput" icon="mic" label="Microphone" value={prefs.audioDevice} onChange={(v) => set({ audioDevice: v })} disabled={!prefs.mic} />
             <DeviceSelect kind="videoinput" icon="cam" label="Camera" value={prefs.videoDevice} onChange={(v) => set({ videoDevice: v })} disabled={!prefs.cam} />
             {speakers && <DeviceSelect kind="audiooutput" icon="speaker" label="Speaker" value={prefs.outputDevice} onChange={(v) => set({ outputDevice: v })} />}
-            <div className="col-span-full flex items-center gap-3 text-[12.5px] font-semibold text-muted">
-              <span className="flex-none">{prefs.mic ? 'Say something to test' : 'Microphone is off'}</span>
-              <MicLevel track={prefs.mic ? audio : undefined} />
-            </div>
           </div>
         </section>
 
@@ -155,10 +121,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
             </div>
           </div>
 
-          <div className="flex-none space-y-3 border-t border-line p-5 sm:px-6">
-            {meeting.recorded && (
-              <p className="flex items-start gap-2 text-[12px] text-muted"><span className="mt-1 h-2 w-2 flex-none rounded-full bg-red-500" />The sound of this meeting is recorded. Only the organiser, Admins, Co-Founders and the Super Admin can listen to it.</p>
-            )}
+          <div className="hidden flex-none border-t border-line p-5 sm:px-6 lg:block">
             <button type="button" onClick={onJoin} disabled={joining} className="btn-solid hidden w-full justify-center !py-3.5 text-[15px] lg:flex">{joining ? 'Joining…' : 'Join now'}</button>
           </div>
         </aside>

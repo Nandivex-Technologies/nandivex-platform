@@ -47,6 +47,25 @@ export async function removeFromRoom(meetingId: string, identity: string) {
   await rooms?.removeParticipant(roomName(meetingId), identity).catch(() => {});
 }
 
+export type Controls = { locked: boolean; chatOff: boolean; shareOff: boolean; coHosts: string[] };
+
+/** What a person may send when the host has turned screen sharing off for others. */
+export const CAMERA_AND_MIC = [TrackSource.CAMERA, TrackSource.MICROPHONE];
+
+/** Tells everyone in the room what the host has set, and takes or gives back screen sharing. */
+export async function applyControls(meetingId: string, controls: Controls, moderators: string[]) {
+  if (!rooms) return;
+  const room = roomName(meetingId);
+  await rooms.updateRoomMetadata(room, JSON.stringify(controls)).catch(() => {});
+  const people = await rooms.listParticipants(room).catch(() => []);
+  for (const p of people) {
+    if (isRecorder(p)) continue;
+    // An empty list means every source.
+    const canPublishSources = controls.shareOff && !moderators.includes(p.identity) ? CAMERA_AND_MIC : [];
+    await rooms.updateParticipant(room, p.identity, { permission: { canSubscribe: true, canPublish: true, canPublishData: true, canPublishSources } }).catch(() => {});
+  }
+}
+
 // Speech needs less than music, so ask for 64 kbps AAC. The recorder may still write more (about 120 kbps, ~55 MB an hour, in local tests).
 const voice = new EncodingOptions({ audioCodec: AudioCodec.AAC, audioBitrate: 64, audioFrequency: 48000 });
 

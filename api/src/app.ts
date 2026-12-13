@@ -65,6 +65,8 @@ export function createApp() {
   });
   // A material edit can carry descriptions and legacy text for up to 20 items.
   app.patch('/tasks/:id', express.json({ limit: '300kb' }));
+  // A whiteboard page can hold pictures.
+  app.put('/meetings/:id/board/:page', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '50kb' }));
   app.use(cookieParser());
 

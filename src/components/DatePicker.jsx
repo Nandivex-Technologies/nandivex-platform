@@ -30,6 +30,10 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
   const [up, setUp] = useState(false);
   // How far to pull the calendar left so it stays inside the window.
   const [shift, setShift] = useState(0);
+  // In a popup window or a scrolling side panel the calendar takes its own space, so it is scrolled to and never cut off.
+  const [inDialog, setInDialog] = useState(false);
+  const [fit, setFit] = useState(324);
+  const calRef = useRef(null);
   const sel = parse(value);
   const now = parse(referenceDate);
   const maxP = parse(max || '') || null;
@@ -41,15 +45,22 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
     const s = parse(value) || start;
     setView({ y: s.y, m: s.m });
     const rect = wrapRef.current?.getBoundingClientRect();
+    const dialog = wrapRef.current?.closest('[aria-modal="true"], [data-scroll-panel]');
+    setInDialog(!!dialog);
     if (rect) {
       const below = window.innerHeight - rect.bottom;
-      setUp(below < 380 && rect.top > below);
-      const room = document.documentElement.clientWidth - 12;
-      const width = Math.min(324, window.innerWidth - 40);
-      setShift(Math.max(0, Math.min(rect.left + width - room, rect.left - 12)));
+      setUp(!dialog && below < 380 && rect.top > below);
+      const box = dialog?.getBoundingClientRect();
+      const left = box ? box.left + 16 : 12;
+      const right = box ? box.right - 16 : document.documentElement.clientWidth - 12;
+      const width = Math.min(324, right - left);
+      setFit(width);
+      setShift(Math.max(0, Math.min(rect.left + width - right, rect.left - left)));
     }
     setOpen(true);
   }
+
+  useEffect(() => { if (open && inDialog) calRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [open, inDialog]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -109,7 +120,8 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Choose a date" style={{ left: -shift }} className={`select-pop absolute z-40 w-[324px] max-w-[calc(100vw-2.5rem)] rounded-2xl border border-line bg-surface p-4 shadow-lift ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
+        <div className={inDialog ? 'w-0 min-w-full' : 'contents'}>
+        <div ref={calRef} role="dialog" aria-label="Choose a date" style={{ left: -shift, width: inDialog ? fit : undefined }} className={`select-pop z-40 w-[324px] max-w-[calc(100vw-2.5rem)] rounded-2xl border border-line bg-surface p-4 shadow-lift ${inDialog ? 'relative mt-2' : `absolute ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}`}>
           <div className="mb-3 flex items-center gap-1.5">
             <button type="button" onClick={() => step(-1)} disabled={prevDisabled} aria-label="Previous month" className="grid h-8 w-8 flex-none place-items-center rounded-full border border-line text-muted transition enabled:hover:border-accent enabled:hover:text-accent disabled:opacity-40"><Arrow dir="left" /></button>
             <Select aria-label="Month" compact value={String(view.m)} onChange={(v) => setView((x) => ({ ...x, m: +v }))} options={MONTHS.map((m, i) => ({ value: String(i), label: m }))} className="min-w-0 flex-1" />
@@ -139,6 +151,7 @@ export default function DatePicker({ id, value, onChange, max, min = '1940-01-01
             <button type="button" onClick={() => { onChange(''); setOpen(false); }} className="text-muted hover:text-accent">Clear</button>
             {showToday && referenceDate >= min && (!max || referenceDate <= max) && <button type="button" onClick={() => { onChange(referenceDate); setOpen(false); }} className="text-accent hover:text-accent-dark">Today</button>}
           </div>
+        </div>
         </div>
       )}
     </div>

@@ -6,7 +6,7 @@ import { requireAuth } from '../auth';
 import { deleteBlobs, getBlob } from '../blobStore';
 import { config } from '../config';
 import { prisma } from '../db';
-import { closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
+import { applyControls, CAMERA_AND_MIC, closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
 import { attendance, ROOM_OPENS_MS, roomOpen } from '../meetingRules';
 import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
@@ -21,7 +21,8 @@ meetingsRouter.use(requireAuth);
 
 type Me = { id: string; name: string; role: string };
 const include = {
-  attendees: { include: { user: { select: { id: true, name: true, photoUpdatedAt: true } } } },
+  attendees: { include: { user: { select: { id: true, name: true, role: true, photoUpdatedAt: true } } } },
+  _count: { select: { messages: true, boards: true } },
   recordings: { orderBy: { startedAt: 'asc' as const } },
   visits: true,
 };
@@ -38,6 +39,12 @@ const mayChange = (m: Row, me: Me) => isMeetingApprover(me.role) || (m.createdBy
 
 /** The organiser and the Super Admin run the meeting: they may end it, and delete it once it has a recording. */
 const mayRun = (m: Row, me: Me) => m.createdById === me.id || isSuperAdmin(me.role);
+/** Co-hosts help run it: mute, remove, lock, chat and screen sharing, and adding people. */
+const mayModerate = (m: Row, me: Me) => mayRun(m, me) || m.coHostIds.includes(me.id);
+const moderatorsOf = (m: Row) => [...(m.createdById ? [m.createdById] : []), ...m.coHostIds, ...m.attendees.filter((a) => isSuperAdmin(a.user.role)).map((a) => a.userId)];
+const controlsOf = (m: Row) => ({ locked: m.locked, chatOff: m.chatOff, shareOff: m.shareOff, coHosts: m.coHostIds });
+/** The chat is for the people invited and those who may hear the recording. */
+const mayRead = (m: Row, me: Me) => mayHear(m, me) || m.attendees.some((a) => a.userId === me.id);
 /** Recordings are for the organiser, Admins, Co-Founders and the Super Admin. */
 const mayHear = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
 /** A meeting with a recording is deleted only by someone who may hear it. */
@@ -56,6 +63,8 @@ const joinProblem = (m: Row, me: Me) => {
   if (m.endedAt) return 'This meeting has ended.';
   if (Date.now() < opensAt(m, me).getTime()) return `You can join at ${istTime(opensAt(m, me))} IST.`;
   if (!roomOpen(m.startsAt, m.minutes)) return 'This meeting has ended.';
+  // A locked meeting lets back only those who were already in it and were not put out.
+  if (m.locked && !mayModerate(m, me) && (m.removedIds.includes(me.id) || !m.visits.some((v) => v.userId === me.id))) return 'The host has locked this meeting.';
   return null;
 };
 const mayJoin = (m: Row, me: Me) => !joinProblem(m, me);
@@ -76,7 +85,9 @@ export const presentMeeting = (m: Row, me: Me) => ({
   canDelete: mayDelete(m, me),
   recordings: mayHear(m, me) ? m.recordings.map((r) => ({ id: r.id, status: r.status, seconds: r.seconds, size: r.size, startedAt: r.startedAt.toISOString() })) : [],
   // Who came and who did not, once the meeting is over. For those who may also hear its recording.
-  attendance: mayHear(m, me) && m.visits.length && (m.endedAt || !roomOpen(m.startsAt, m.minutes)) ? attendance(m.visits, attendeesOf(m), m.endedAt) : null,
+  attendance: mayHear(m, me) && m.visits.length && (m.endedAt || !roomOpen(m.startsAt, m.minutes)) ? attendance(m.visits, attendeesOf(m), m.startsAt, m.endedAt) : null,
+  messages: mayRead(m, me) ? m._count.messages : 0,
+  boardPages: mayRead(m, me) ? m._count.boards : 0,
   // A manager reviews other people's meetings, never their own.
   canReview: isMeetingApprover(me.role) && m.status === 'pending' && m.createdById !== me.id,
 });
@@ -218,8 +229,9 @@ meetingsRouter.post('/:id/join', async (req, res) => {
   const problem = joinProblem(found, me);
   if (problem) return res.status(403).json({ error: problem });
   const pass = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, { identity: me.id, name: me.name, ttl: '10m' });
-  pass.addGrant({ roomJoin: true, room: roomName(found.id) });
-  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), recorded: recordingOn, attendees: attendeesOf(found) });
+  const noShare = found.shareOff && !moderatorsOf(found).includes(me.id);
+  pass.addGrant({ roomJoin: true, room: roomName(found.id), ...(noShare ? { canPublishSources: CAMERA_AND_MIC } : {}) });
+  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), controls: controlsOf(found), recorded: recordingOn, attendees: attendeesOf(found) });
 });
 
 /** Ends a portal meeting for everyone. Nobody can join it afterwards. */
@@ -239,7 +251,7 @@ meetingsRouter.post('/:id/mute', async (req, res) => {
   const me = req.user!;
   const found = await findVisible(String(req.params.id), me);
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
-  if (!mayRun(found, me)) return res.status(403).json({ error: 'Only the organiser or the Super Admin can mute people.' });
+  if (!mayModerate(found, me)) return res.status(403).json({ error: 'Only the host or a co-host can mute people.' });
   const identity = typeof req.body?.identity === 'string' ? req.body.identity : null;
   await muteRoom(found.id, identity, me.id);
   res.status(204).end();
@@ -250,10 +262,116 @@ meetingsRouter.post('/:id/remove', async (req, res) => {
   const me = req.user!;
   const found = await findVisible(String(req.params.id), me);
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
-  if (!mayRun(found, me)) return res.status(403).json({ error: 'Only the organiser or the Super Admin can remove people.' });
-  if (typeof req.body?.identity !== 'string' || req.body.identity === me.id) return res.status(400).json({ error: 'Choose someone else in the meeting.' });
-  await removeFromRoom(found.id, req.body.identity);
+  if (!mayModerate(found, me)) return res.status(403).json({ error: 'Only the host or a co-host can remove people.' });
+  const identity = typeof req.body?.identity === 'string' ? req.body.identity : '';
+  if (!identity || identity === me.id) return res.status(400).json({ error: 'Choose someone else in the meeting.' });
+  if (identity === found.createdById && !mayRun(found, me)) return res.status(403).json({ error: 'The host cannot be removed.' });
+  await prisma.meeting.update({ where: { id: found.id }, data: { removedIds: [...new Set([...found.removedIds, identity])], coHostIds: found.coHostIds.filter((id) => id !== identity) } });
+  await removeFromRoom(found.id, identity);
   res.status(204).end();
+});
+
+/** The meeting for someone who runs it while it is on, or the answer why not. */
+async function moderated(req: express.Request, res: express.Response) {
+  const found = await findVisible(String(req.params.id), req.user!);
+  if (!found) { res.status(404).json({ error: 'Meeting not found.' }); return null; }
+  if (!mayModerate(found, req.user!)) { res.status(403).json({ error: 'Only the host or a co-host can do this.' }); return null; }
+  if (found.endedAt) { res.status(409).json({ error: 'This meeting has ended.' }); return null; }
+  return found;
+}
+
+/** Lock, chat, screen sharing and co-hosts. */
+meetingsRouter.post('/:id/controls', async (req, res) => {
+  const found = await moderated(req, res);
+  if (!found) return;
+  const parsed = z.object({ locked: z.boolean().optional(), chatOff: z.boolean().optional(), shareOff: z.boolean().optional(), coHost: z.object({ identity: z.string(), on: z.boolean() }).optional() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Check the request.' });
+  const { coHost, ...switches } = parsed.data;
+  let coHostIds = found.coHostIds;
+  if (coHost) {
+    // Only the host (or Super Admin) chooses co-hosts.
+    if (!mayRun(found, req.user!)) return res.status(403).json({ error: 'Only the host can choose co-hosts.' });
+    if (!found.attendees.some((a) => a.userId === coHost.identity)) return res.status(400).json({ error: 'That person is not in this meeting.' });
+    coHostIds = coHost.on ? [...new Set([...coHostIds, coHost.identity])] : coHostIds.filter((id) => id !== coHost.identity);
+  }
+  const saved = await prisma.meeting.update({ where: { id: found.id }, data: { ...switches, coHostIds }, include });
+  await applyControls(saved.id, controlsOf(saved), moderatorsOf(saved));
+  res.json({ controls: controlsOf(saved) });
+});
+
+/** Adds people to a meeting that is running; they are told and can join straight away. */
+meetingsRouter.post('/:id/invite', async (req, res) => {
+  const found = await moderated(req, res);
+  if (!found) return;
+  const ids = z.array(z.string()).min(1).max(100).safeParse(req.body?.userIds);
+  if (!ids.success) return res.status(400).json({ error: 'Choose who to add.' });
+  if (found.status !== 'approved') return res.status(409).json({ error: 'This meeting is not approved yet.' });
+  const there = new Set(found.attendees.map((a) => a.userId));
+  const users = await prisma.user.findMany({ where: { id: { in: ids.data.filter((id) => !there.has(id)) } }, select: { id: true, name: true, photoUpdatedAt: true } });
+  await prisma.meetingAttendee.createMany({ data: users.map((u) => ({ meetingId: found.id, userId: u.id })), skipDuplicates: true });
+  await prisma.meeting.update({ where: { id: found.id }, data: { removedIds: found.removedIds.filter((id) => !ids.data.includes(id)) } });
+  await notify(users.map((u) => u.id), { type: 'meeting', title: 'Join the meeting now', body: found.title, link: `/meetings/${found.id}/room` });
+  res.json({ added: users.map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null })) });
+});
+
+/** A chat message sent in the room is also kept here, under the sender's own name. */
+meetingsRouter.post('/:id/chat', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  const text = z.string().trim().min(1).max(1000).safeParse(req.body?.text);
+  if (!text.success) return res.status(400).json({ error: 'Write something first.' });
+  if (found.endedAt || !found.attendees.some((a) => a.userId === me.id)) return res.status(403).json({ error: 'You are not in this meeting.' });
+  if (found.chatOff && !mayModerate(found, me)) return res.status(403).json({ error: 'The host turned chat off.' });
+  await prisma.meetingMessage.create({ data: { meetingId: found.id, userId: me.id, name: me.name, text: text.data } });
+  res.status(204).end();
+});
+
+meetingsRouter.get('/:id/chat', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found || !mayRead(found, me)) return res.status(404).json({ error: 'Meeting not found.' });
+  const rows = await prisma.meetingMessage.findMany({ where: { meetingId: found.id }, orderBy: { sentAt: 'asc' }, take: 1000 });
+  res.json({ messages: rows.map((r) => ({ id: r.id, userId: r.userId, name: r.name, text: r.text, sentAt: r.sentAt.toISOString() })) });
+});
+
+/* The whiteboard is drawn and shared in the room itself; whoever holds the pen saves the page here, so it can be read
+   afterwards and comes back if everyone leaves and returns. */
+const point = z.tuple([z.number().finite(), z.number().finite()]);
+const boardItem = z.object({
+  id: z.string().min(1).max(64),
+  page: z.number().int().min(0).max(29),
+  type: z.enum(['pen', 'erase', 'line', 'arrow', 'rect', 'ellipse', 'text', 'note', 'table', 'image']),
+  color: z.string().max(20).optional(),
+  width: z.number().min(0).max(200).optional(),
+  points: z.array(point).min(1).max(6000),
+  text: z.string().max(600).optional(),
+  rows: z.number().int().min(1).max(8).optional(),
+  cols: z.number().int().min(1).max(8).optional(),
+  cells: z.array(z.string().max(200)).max(64).optional(),
+  src: z.string().max(600_000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/).optional(),
+});
+
+meetingsRouter.put('/:id/board/:page', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  const page = z.coerce.number().int().min(0).max(29).safeParse(req.params.page);
+  const items = z.array(boardItem).max(3000).safeParse(req.body?.items);
+  if (!page.success || !items.success) return res.status(400).json({ error: 'This page could not be saved.' });
+  if (found.endedAt || !found.attendees.some((a) => a.userId === me.id)) return res.status(403).json({ error: 'You are not in this meeting.' });
+  const key = { meetingId: found.id, page: page.data };
+  if (!items.data.length) await prisma.meetingBoard.deleteMany({ where: key });
+  else await prisma.meetingBoard.upsert({ where: { meetingId_page: key }, create: { ...key, items: items.data }, update: { items: items.data } });
+  res.status(204).end();
+});
+
+meetingsRouter.get('/:id/board', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found || !mayRead(found, me)) return res.status(404).json({ error: 'Meeting not found.' });
+  const rows = await prisma.meetingBoard.findMany({ where: { meetingId: found.id }, orderBy: { page: 'asc' } });
+  res.json({ pages: rows.map((r) => ({ page: r.page, items: r.items })) });
 });
 
 meetingsRouter.get('/:id/recordings/:recordingId', async (req, res) => {

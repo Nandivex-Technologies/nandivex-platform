@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDataChannel, useRoomContext } from '@livekit/components-react';
 import { RoomEvent } from 'livekit-client';
+import { play } from './meetingSounds.js';
 
 /* The small things people send each other in a meeting besides sound, video and chat text: raised hands, emoji that
    float up the screen and reactions on a chat message. They travel as LiveKit data messages and are not stored. */
@@ -8,13 +9,16 @@ import { RoomEvent } from 'livekit-client';
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '👏', '🎉'];
 export const EMOJIS = [...REACTIONS, '😀', '😊', '😍', '🤔', '😅', '😎', '😢', '😡', '🙏', '👌', '🙌', '💯', '🔥', '✅', '❌', '👋', '🤝', '💪', '⭐', '🚀', '☕', '🎯', '👀', '💡'];
 
-export function useMeetingSignals(hostId) {
+export function useMeetingSignals(moderators) {
   const room = useRoomContext();
   const [hands, setHands] = useState({}); // identity -> when the hand went up
   const [floating, setFloating] = useState([]);
   const [reactions, setReactions] = useState({}); // message id -> emoji -> identities
   const [notices, setNotices] = useState([]);
   const myHand = useRef(false);
+  // The host and co-hosts, read when a message arrives.
+  const runs = useRef(moderators);
+  runs.current = moderators;
 
   const hand = (identity, up) => setHands((all) => {
     const next = { ...all };
@@ -46,17 +50,18 @@ export function useMeetingSignals(hostId) {
     try { data = JSON.parse(new TextDecoder().decode(message.payload)); } catch { return; }
     if (data.type === 'hand') {
       hand(from.identity, !!data.up);
-      if (data.up) notice(`${from.name || 'Someone'} raised a hand ✋`);
-    } else if (data.type === 'lower' && from.identity === hostId) {
-      // The host asked for all hands down.
+      if (data.up) { notice(`${from.name || 'Someone'} raised a hand ✋`); play('hand'); }
+    } else if (data.type === 'lower' && runs.current.includes(from.identity)) {
+      // The host or a co-host asked for all hands down.
       myHand.current = false;
       setHands({});
     } else if (data.type === 'emoji' && EMOJIS.includes(data.emoji)) {
       float(data.emoji, from.name || 'Guest');
+      play('react');
     } else if (data.type === 'react' && typeof data.messageId === 'string' && EMOJIS.includes(data.emoji)) {
       mark(data.messageId, data.emoji, from.identity, !!data.on);
     }
-  }, [hostId]);
+  }, []);
   const { send } = useDataChannel('nv', receive);
   const sender = useRef(send);
   sender.current = send;
@@ -64,11 +69,12 @@ export function useMeetingSignals(hostId) {
 
   useEffect(() => {
     const joined = (p) => {
+      play('join');
       notice(`${p.name || 'Someone'} joined`);
       // Someone who arrives later has not seen a hand that is already up.
       if (myHand.current) setTimeout(() => publish({ type: 'hand', up: true }), 1500);
     };
-    const left = (p) => { notice(`${p.name || 'Someone'} left`); hand(p.identity, false); };
+    const left = (p) => { play('leave'); notice(`${p.name || 'Someone'} left`); hand(p.identity, false); };
     room.on(RoomEvent.ParticipantConnected, joined).on(RoomEvent.ParticipantDisconnected, left);
     return () => { room.off(RoomEvent.ParticipantConnected, joined).off(RoomEvent.ParticipantDisconnected, left); };
   }, [room, publish]);
@@ -81,6 +87,7 @@ export function useMeetingSignals(hostId) {
     notices,
     raise(up) {
       myHand.current = up;
+      if (up) play('hand');
       hand(me().identity, up);
       publish({ type: 'hand', up });
     },
@@ -91,6 +98,7 @@ export function useMeetingSignals(hostId) {
     },
     emoji(emoji) {
       float(emoji, 'You');
+      play('react');
       publish({ type: 'emoji', emoji });
     },
     react(messageId, emoji) {

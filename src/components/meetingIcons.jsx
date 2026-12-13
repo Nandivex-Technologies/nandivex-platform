@@ -1,7 +1,9 @@
 import {
   CalendarBlank, CameraRotate, CaretLeft, CaretUp, ChatCircleDots, Clock, CornersOut, HandPalm, LinkSimple,
   Microphone, MicrophoneSlash, MonitorArrowUp, PaperPlaneRight, PushPin, SignOut, Smiley, SpeakerHigh, User,
-  UsersThree, VideoCamera, VideoCameraSlash, X, CornersIn, DotsThreeVertical, Eye, EyeSlash, PictureInPicture,
+  UsersThree, VideoCamera, VideoCameraSlash, X, CornersIn, DotsThreeVertical, Eye, EyeSlash, 
+  Cursor, PencilSimple, Eraser, LineSegment, Rectangle, Circle, ArrowUpRight, TextT, ArrowCounterClockwise, Trash, DownloadSimple, ChalkboardSimple,
+  SquaresFour, ListChecks, Image as Picture, Note, Table, LockSimple, LockSimpleOpen, ProhibitInset, Star, UserPlus,
 } from '@phosphor-icons/react';
 
 /* The icons on the meeting screens (Phosphor, two-tone). Small arrows and crosses stay solid lines. */
@@ -10,7 +12,9 @@ const ICONS = {
   chat: ChatCircleDots, leave: SignOut, people: UsersThree, close: X, send: PaperPlaneRight, speaker: SpeakerHigh,
   back: CaretLeft, calendar: CalendarBlank, clock: Clock, user: User, flip: CameraRotate, up: CaretUp, smile: Smiley,
   hand: HandPalm, pin: PushPin, expand: CornersOut, link: LinkSimple,
-  shrink: CornersIn, more: DotsThreeVertical, eye: Eye, eyeOff: EyeSlash, pip: PictureInPicture,
+  shrink: CornersIn, more: DotsThreeVertical, eye: Eye, eyeOff: EyeSlash,
+  move: Cursor, board: ChalkboardSimple, pen: PencilSimple, eraser: Eraser, line: LineSegment, rect: Rectangle, ellipse: Circle, arrow: ArrowUpRight, text: TextT, undo: ArrowCounterClockwise, trash: Trash, download: DownloadSimple,
+  image: Picture, note: Note, table: Table, layout: SquaresFour, task: ListChecks, lock: LockSimple, unlock: LockSimpleOpen, stop: ProhibitInset, star: Star, addPerson: UserPlus,
 };
 const WEIGHT = { close: 'bold', back: 'bold', up: 'bold', link: 'bold', send: 'fill', more: 'bold' };
 

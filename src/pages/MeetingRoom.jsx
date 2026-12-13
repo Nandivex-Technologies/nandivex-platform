@@ -18,6 +18,8 @@ import { useWakeLock } from '../lib/useWakeLock.js';
 
 // Which meeting this tab is in, so that a refresh goes straight back into it.
 const LIVE = 'nv-meeting-live';
+// What the call says about its own unfinished work when it closes. Nothing for the person to act on.
+const CLOSING_NOISE = /client initiated disconnect|publication cancelled|cancell?ed by (the )?client|abort/i;
 const live = {
   get: () => { try { return sessionStorage.getItem(LIVE); } catch { return null; } },
   set: (id) => { try { if (id) sessionStorage.setItem(LIVE, id); else sessionStorage.removeItem(LIVE); } catch { /* private mode */ } },
@@ -103,6 +105,11 @@ export default function MeetingRoom() {
     navigate('/meetings', { replace: true });
   }
 
+  function failed(e) {
+    if (leaving.current || CLOSING_NOISE.test(e?.message ?? '')) console.warn('meeting', e);
+    else toast.error(e.message);
+  }
+
   async function end() {
     setBusy(true);
     try {
@@ -146,8 +153,9 @@ export default function MeetingRoom() {
         <LiveKitRoom serverUrl={pass.url} token={pass.token} connect options={roomOptions}
           audio={prefs.mic ? { deviceId: prefs.audioDevice || undefined } : false}
           video={prefs.cam ? { deviceId: prefs.videoDevice || undefined } : false}
-          onDisconnected={left} onError={(e) => toast.error(e.message)}
-          onMediaDeviceFailure={() => toast.error('Could not use the camera or microphone. Allow it in the browser and try again.')}
+          onDisconnected={left} onError={failed}
+          // Screen sharing reports here too, with no device kind (also when its box is simply cancelled).
+          onMediaDeviceFailure={(_, kind) => kind && toast.error('Could not use the camera or microphone. Allow it in the browser and try again.')}
           className="flex h-full flex-col">
           <MeetingStage meetingId={id} pass={pass} onEnd={() => setEnding(true)} onLeave={() => setAsking(true)} />
         </LiveKitRoom>
