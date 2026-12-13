@@ -1,7 +1,7 @@
 import { isMeetingApprover } from './roles';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entryDenied, meetingVisibility, attendance, pollView, meetingEnded, ROOM_OPENS_MS } from './meetingRules';
+import { entryDenied, meetingVisibility, attendance, pollView, meetingEnded, meetingStarted, ROOM_OPENS_MS } from './meetingRules';
 
 const start = new Date('2026-12-14T10:00:00Z');
 const meeting = { startsAt: start, status: 'approved', link: null, minutes: 30, endedAt: null };
@@ -66,4 +66,12 @@ test('only invitees and validated guests can return until the host ends the meet
   assert.equal(meetingEnded(ended, later), true);
   assert.match(entryDenied(ended, true, start, later)!, /ended/);
   assert.equal(meetingEnded({ ...meeting, link: 'https://example.org' }, later), true);
+});
+
+test('an approved meeting cannot be edited once its time comes', () => {
+  const at = start.getTime();
+  assert.equal(meetingStarted(meeting, at - 1), false);
+  assert.equal(meetingStarted(meeting, at), true);
+  // One still waiting for approval can be given a new time.
+  assert.equal(meetingStarted({ ...meeting, status: 'pending' }, at + 1), false);
 });

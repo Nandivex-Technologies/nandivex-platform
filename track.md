@@ -356,3 +356,4 @@
 [2026-12-13 10:11:59 IST] [Claude] Polls has its own button in the meeting bar (out of More); the phone bar holds it in one line down to 360 px. Local only.
 [2026-12-13 10:14:46 IST] [Claude] Layout choice (Auto, Tiles, Spotlight) removed from More; tiles are the only layout, a shared or pinned tile still shows large. Local only.
 [2026-12-13 10:24:11 IST] [Claude] Guest link: people outside the company join one meeting with just their name, shown as "Name (Guest)". New routes /guest-meetings, migration 20261214120000_meeting_guests. Local only.
+[2026-12-13 17:16:21 IST] [Claude] An approved meeting can no longer be edited once its time comes; cancelling still works.

@@ -8,7 +8,7 @@ import { deleteBlobs, getBlob } from '../blobStore';
 import { config } from '../config';
 import { prisma } from '../db';
 import { RoomControlError, applyControls, CAMERA_AND_MIC, closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
-import { meetingVisibility, entryDenied, attendance, pollView, ROOM_OPENS_MS, meetingEnded } from '../meetingRules';
+import { meetingVisibility, entryDenied, attendance, pollView, ROOM_OPENS_MS, meetingEnded, meetingStarted } from '../meetingRules';
 import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
 
@@ -16,7 +16,8 @@ import { isMeetingApprover, isSuperAdmin } from '../roles';
    Anyone may propose one. It waits for the Super Admin, a Co-Founder or an Admin to approve it; only then is it
    published to the people invited. Their own meetings are published straight away.
    Until it is approved, only its organiser and managers see it. The organiser may change or withdraw it until it is
-   approved; changing one that was sent back sends it for approval again. */
+   approved; changing one that was sent back sends it for approval again.
+   Once an approved meeting's time comes, nobody may change it; it can still be cancelled. */
 export const meetingsRouter = Router();
 meetingsRouter.use(requireAuth);
 
@@ -73,7 +74,8 @@ export const presentMeeting = (m: Row, me: Me) => ({
   link: m.link ?? '', agenda: m.agenda ?? '', by: m.createdByName, byId: m.createdById,
   attendees: attendeesOf(m),
   status: m.status, reviewNote: m.reviewNote ?? '',
-  canManage: mayChange(m, me),
+  canManage: mayChange(m, me) && !meetingStarted(m),
+  started: meetingStarted(m),
   // Held in the portal (no outside link), and whether this person can enter right now.
   inPortal: roomsOn && !m.link,
   canJoin: mayJoin(m, me),
@@ -179,6 +181,7 @@ meetingsRouter.put('/:id', async (req, res) => {
   const found = await findVisible(String(req.params.id), me);
   if (!found) return res.status(404).json({ error: 'Meeting not found.' });
   if (!mayChange(found, me)) return res.status(403).json({ error: 'This meeting is already approved. Ask a manager to change it.' });
+  if (meetingStarted(found)) return res.status(409).json({ error: 'The meeting time has come, so it can no longer be changed.' });
   const input = await read(req.body, me);
   if (!input.data) return res.status(400).json({ error: input.error });
   const moved = input.data.startsAt.getTime() !== found.startsAt.getTime();
