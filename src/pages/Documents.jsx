@@ -575,17 +575,33 @@ function SignatureDialog({ onClose }) {
     return () => { active = false; };
   }, []);
 
-  const [preview, setPreview] = useState('');
+  const preview = useRef(null);
+  const source = file ?? image;
+  const [decoded, setDecoded] = useState(null);
   useEffect(() => {
-    const source = file ?? image;
-    const url = source ? URL.createObjectURL(source) : '';
-    setPreview(url);
-    return () => { if (url) URL.revokeObjectURL(url); };
-  }, [file, image]);
+    if (!source) return;
+    preview.current.width = 0;
+    let active = true;
+    createImageBitmap(source).then((bitmap) => {
+      try {
+        const canvas = preview.current;
+        if (!active || !canvas) return;
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext('2d').drawImage(bitmap, 0, 0);
+        setDecoded(source);
+      } finally {
+        bitmap.close();
+      }
+    }).catch(() => {
+      if (active) setError('Could not preview this signature. Choose a valid PNG image.');
+    });
+    return () => { active = false; };
+  }, [source]);
 
   async function save(event) {
     event.preventDefault();
-    if (!file || busy) return;
+    if (!file || decoded !== file || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -602,8 +618,8 @@ function SignatureDialog({ onClose }) {
     <Dialog title="My letter signature" description="Your signature is used when a draft you prepared is issued." onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-line bg-soft p-4">
-          {preview
-            ? <img src={preview} alt={file ? 'New signature preview' : 'Saved signature'} className="h-24 w-full rounded-xl border border-line bg-white object-contain p-3" />
+          {source
+            ? <canvas ref={preview} role="img" aria-label={file ? 'New signature preview' : 'Saved signature'} className="h-24 w-full rounded-xl border border-line bg-white object-contain p-3" />
             : <><PenNib size={29} weight="duotone" className="text-accent" /><p className="mt-2 text-sm text-muted">{loading ? 'Loading signature…' : 'No signature uploaded yet.'}</p></>}
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-line p-4 text-muted transition hover:border-accent hover:text-accent focus-within:border-accent">
@@ -619,7 +635,7 @@ function SignatureDialog({ onClose }) {
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-line" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="btn-solid" disabled={!file || busy}>{busy ? 'Saving…' : 'Save signature'}</button>
+          <button type="submit" className="btn-solid" disabled={!file || decoded !== file || busy}>{busy ? 'Saving…' : 'Save signature'}</button>
         </div>
       </form>
     </Dialog>
