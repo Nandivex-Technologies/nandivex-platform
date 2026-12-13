@@ -348,15 +348,6 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
             {joining && <p className="rounded-full bg-black/80 px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-lift">{joining}</p>}
             {signals.notices.slice(-2).map((n) => <p key={n.id} className="toast-in max-w-[90%] truncate rounded-full bg-black/80 px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-lift">{withEmoji(n.text)}</p>)}
           </div>
-          <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
-            {signals.floating.map((f) => (
-              <span key={f.id} className="meeting-float absolute bottom-4 flex flex-col items-center" style={{ left: `${f.left}%` }}>
-                <Emoji e={f.emoji} size={52} />
-                <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">{f.name}</span>
-              </span>
-            ))}
-          </div>
-
           <aside className={`absolute inset-3 z-10 flex overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-all duration-300 ease-out motion-reduce:transition-none sm:static sm:flex-none ${panel ? `visible ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'}` : 'invisible max-sm:translate-x-[110%] sm:-ml-4 sm:w-0 sm:border-0'}`}
           aria-label={{ people: 'People', chat: 'Chat', task: 'Assign a task', add: 'Add people' }[view]}>
           <div className={`flex min-h-0 w-full flex-none flex-col ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'}`}>
@@ -388,7 +379,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
         <Toggle source={Track.Source.Camera} text="Camera" label="Start camera" on="Stop camera" icon="cam" iconOff="camOff" kind="videoinput" />
         {canShareScreen && !shareOff && <Toggle source={Track.Source.ScreenShare} text="Share screen" label="Share screen" on="Stop sharing" icon="screen" iconOff="screen" offStyle={plain} onStyle={lit}
           captureOptions={screenCapture} publishOptions={screenPublish} />}
-        <ReactionButton onPick={signals.emoji} />
+        <ReactionButton onPick={signals.emoji} floating={signals.floating} />
         <Labelled text={handUp ? 'Lower hand' : 'Raise hand'}>
           <button type="button" onClick={() => signals.raise(!handUp)} aria-pressed={handUp} aria-label={handUp ? 'Lower hand' : 'Raise hand'} title={handUp ? 'Lower hand' : 'Raise hand'} className={`${round} ${handUp ? lit : plain}`}><Icon name="hand" /></button>
         </Labelled>

@@ -27,7 +27,8 @@ export function useMeetingSignals(moderators) {
   });
   const float = (emoji, name) => {
     const id = crypto.randomUUID();
-    setFloating((all) => [...all.slice(-19), { id, emoji, name, left: 5 + Math.random() * 30 }]);
+    // A little to one side or the other, so that several do not sit on top of each other.
+    setFloating((all) => [...all.slice(-19), { id, emoji, name, drift: Math.round(Math.random() * 120 - 60) }]);
     setTimeout(() => setFloating((all) => all.filter((f) => f.id !== id)), 3500);
   };
   const mark = (messageId, emoji, identity, on) => setReactions((all) => {

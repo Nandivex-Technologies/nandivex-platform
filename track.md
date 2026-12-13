@@ -339,3 +339,5 @@
 [2026-12-13 08:33:33 IST] [Claude] Ending a meeting no longer shows the call library closing messages as errors. Local only.
 [2026-12-13 08:35:21 IST] [Claude] Removed the unfinished agenda timer (API, tests, schema column and its migration); local database cleaned. Local only.
 [2026-12-13 08:37:40 IST] [Claude] Committing the meeting tools and UI work for release (approved by the user).
+[2026-12-13 08:42:15 IST] [Claude] PR #134 merged and deployed: web and API live, database up to date, API health ok. No meeting was running at deploy.
+[2026-12-13 08:51:26 IST] [Claude] Fix: meeting cards no longer shake when the side panel opens (measured on a box that never scrolls); reactions rise from the React button with names. Local only.

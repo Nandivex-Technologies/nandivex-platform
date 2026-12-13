@@ -18,7 +18,7 @@ export function fit(count, width, height) {
     if (w * h > best.w * best.h) best = { w: Math.floor(w), h: Math.floor(h) };
   }
   // A very full room scrolls instead of shrinking faces to dots.
-  return { w: Math.max(best.w, 120), h: Math.max(best.h, 90) };
+  return { w: Math.max(best.w, 120), h: Math.max(best.h, 90), crowded: best.w < 120 || best.h < 90 };
 }
 
 /** Everyone in equal tiles, resized as people come and go; an incomplete last row is centred. */
@@ -30,12 +30,16 @@ export default function MeetingGrid({ items }) {
     watch.observe(box.current);
     return () => watch.disconnect();
   }, []);
-  const { w, h } = fit(items.length, size.width, size.height);
+  const { w, h, crowded } = fit(items.length, size.width, size.height);
+  // The space is measured on a box that never scrolls. A scroll bar that came and went used to change the measure,
+  // which changed the tiles, which brought the bar back: the cards shook while the side panel slid.
   return (
-    <div ref={box} className="min-h-0 min-w-0 flex-1 overflow-auto">
-      <ul className="flex min-h-full flex-wrap content-center justify-center" style={{ gap: GAP }}>
-        {items.map((item) => <li key={item.key} className="meeting-cell" style={{ width: w, height: h }}>{item.tile(Math.min(w, h) < 260)}</li>)}
-      </ul>
+    <div ref={box} className="relative min-h-0 min-w-0 flex-1">
+      <div className={`absolute inset-0 ${crowded ? 'overflow-auto' : 'overflow-hidden'}`}>
+        <ul className="flex min-h-full flex-wrap content-center justify-center" style={{ gap: GAP }}>
+          {items.map((item) => <li key={item.key} className="meeting-cell" style={{ width: w, height: h }}>{item.tile(Math.min(w, h) < 260)}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }
