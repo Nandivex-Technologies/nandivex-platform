@@ -726,10 +726,13 @@ model Meeting {
   visits        MeetingVisit[]
   messages      MeetingMessage[]
   boards        MeetingBoard[]
+  polls         MeetingPoll[]
   // Set by the host while the meeting runs.
   locked        Boolean           @default(false)
   chatOff       Boolean           @default(false)
   shareOff      Boolean           @default(false)
+  // The secret part of the link for people outside the company. Whoever has it joins as a guest; none until asked for.
+  guestKey      String?
   coHostIds     String[]          @default([])
   // Put out of the meeting; they cannot come back while it is locked.
   removedIds    String[]          @default([])
@@ -764,6 +767,31 @@ model MeetingMessage {
   sentAt    DateTime @default(now())
 
   @@index([meetingId, sentAt])
+}
+
+// A question put to a portal meeting by its host or a manager. Everyone invited may vote, once each.
+model MeetingPoll {
+  id          String              @id @default(uuid())
+  meetingId   String
+  meeting     Meeting             @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  question    String
+  options     String[]
+  createdById String
+  createdName String
+  createdAt   DateTime            @default(now())
+  closedAt    DateTime?
+  votes       MeetingPollVote[]
+
+  @@index([meetingId, createdAt])
+}
+
+model MeetingPollVote {
+  pollId String
+  poll   MeetingPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId String
+  option Int
+
+  @@id([pollId, userId])
 }
 
 // The whiteboard of a portal meeting, one row for each page with something on it.

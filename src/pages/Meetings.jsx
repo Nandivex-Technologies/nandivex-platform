@@ -5,6 +5,7 @@ import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import MeetingRecord from '../components/MeetingRecord.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { copyGuestLink } from '../lib/guestLink.js';
 import { useSession } from '../lib/session.jsx';
 import { approveMeeting, cancelMeeting, listMeetings, rejectMeeting } from '../lib/teamApi.js';
 
@@ -30,6 +31,7 @@ const TONES = {
 };
 
 function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
+  const toast = useToast();
   const tone = past ? { tile: 'bg-soft text-muted' } : TONES[m.status] ?? TONES.approved;
   const hint = !past && m.status === 'approved' ? soon(m.startsAt) : '';
   const extra = Math.max(0, m.attendees.length - SHOWN);
@@ -99,6 +101,7 @@ function MeetingCard({ m, past, busy, onApprove, onSendBack, onCancel }) {
               {!past && m.status === 'approved' && m.link && <a href={m.link} target="_blank" rel="noreferrer noopener" className="btn-solid !py-2 text-[13px]">Join meeting</a>}
               {m.canJoin && <Link to={`/meetings/${m.id}/room`} className="btn-solid !py-2 text-[13px]">Join meeting</Link>}
               {!past && m.status === 'approved' && m.inPortal && !m.canJoin && !m.ended && new Date(m.startsAt) > Date.now() && <span className="text-[12.5px] text-muted">{m.joinNote}</span>}
+              {m.canInviteGuests && !past && <button type="button" onClick={() => copyGuestLink(m.id).then(toast.success).catch((e) => toast.error(e.message))} className="btn-line !py-2 text-[13px]">Copy guest link</button>}
               {m.canManage && !past && <Link to={`/meetings/${m.id}/edit`} className="btn-line !py-2 text-[13px]">Edit</Link>}
               {m.canDelete && <button type="button" onClick={onCancel} className="btn-line !py-2 text-[13px] !text-red-600">{past ? 'Delete' : 'Cancel meeting'}</button>}
             </div>

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Labelled, plain, lit, popup, round, useDismiss } from './MeetingControls.jsx';
 import Icon from './meetingIcons.jsx';
 
-export const LAYOUTS = [['auto', 'Auto'], ['tiles', 'Tiles'], ['spotlight', 'Spotlight']];
 const SHORTCUTS = [['Ctrl + D', 'Microphone'], ['Ctrl + E', 'Camera'], ['Hold Space', 'Talk while muted']];
 
 /** One of the menu's things as a button. */
@@ -17,7 +16,7 @@ export function BarButton({ text, label, icon, run, active }) {
 const SECTIONS = [['view', 'View'], ['meeting', 'Meeting'], ['host', 'Host controls']];
 
 /** Everything that is not needed all the time: the view, meeting tools and the host's controls. */
-export default function MoreMenu({ layout, onLayout, items }) {
+export default function MoreMenu({ items }) {
   const [open, setOpen] = useState(false);
   const [close] = useState(() => () => setOpen(false));
   const box = useDismiss(open, close);
@@ -29,18 +28,11 @@ export default function MoreMenu({ layout, onLayout, items }) {
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="More options" title="More options" className={`${round} ${open ? lit : plain}`}><Icon name="more" /></button>
         {open && (
           <div role="menu" className={`${popup} right-2 max-h-[70vh] w-72 overflow-y-auto sm:left-1/2 sm:right-auto sm:-translate-x-1/2`}>
-            <p className={heading}>Layout</p>
-            <div className="mx-1.5 flex rounded-full bg-soft p-1">
-              {LAYOUTS.map(([value, label]) => (
-                <button key={value} type="button" role="menuitemradio" aria-checked={layout === value} onClick={() => { close(); onLayout(value); }}
-                  className={`flex-1 rounded-full py-1.5 text-[12.5px] font-semibold ${layout === value ? 'bg-surface text-accent shadow-card' : 'text-muted hover:text-accent'}`}>{label}</button>
-              ))}
-            </div>
             {SECTIONS.map(([group, name]) => {
               const own = shown.filter((item) => item.group === group);
               // A section whose only things are already on the bar is not shown on wider screens.
               return own.length > 0 && (
-                <div key={group} role="group" aria-label={name} className={`mt-1.5 border-t border-line pt-0.5 ${own.every((item) => item.phoneOnly) ? 'sm:hidden' : ''}`}>
+                <div key={group} role="group" aria-label={name} className={`border-line [&:not(:first-child)]:mt-1.5 [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-0.5 ${own.every((item) => item.phoneOnly) ? 'sm:hidden' : ''}`}>
                   <p className={heading}>{name}</p>
                   {own.map((item) => (
                     <button key={item.label} type="button" role="menuitem" onClick={() => { close(); item.run(); }}

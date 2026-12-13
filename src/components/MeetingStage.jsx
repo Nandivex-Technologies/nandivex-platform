@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ConnectionQualityIndicator, RoomAudioRenderer, StartAudio, VideoTrack,
-  isTrackReference, useChat, useConnectionState, useIsMuted, useIsRecording, useIsSpeaking, useLocalParticipant, useParticipants, useRoomInfo, useSpeakingParticipants, useTracks,
+  isTrackReference, useChat, useConnectionState, useIsMuted, useIsRecording, useIsSpeaking, useLocalParticipant, useParticipants, useRoomInfo, useTracks,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
 import Avatar from './Avatar.jsx';
 import Emoji, { withEmoji } from './Emoji.jsx';
 import Icon from './meetingIcons.jsx';
+import MeetingPolls from './MeetingPolls.jsx';
+import InviteMenu from './InviteMenu.jsx';
+import { copyGuestLink } from '../lib/guestLink.js';
+import { useMeetingPolls } from '../lib/meetingPolls.js';
 import { Labelled, NoiseKeeper, ReactionButton, Toggle, lit, plain, round } from './MeetingControls.jsx';
 import MeetingGrid from './MeetingGrid.jsx';
 import MeetingInvite from './MeetingInvite.jsx';
@@ -17,7 +21,7 @@ import MoreMenu, { BarButton } from './MeetingMore.jsx';
 import { Chat, People } from './MeetingPanel.jsx';
 import { useToast } from './Toast.jsx';
 import { useMeetingSignals } from '../lib/meetingSignals.js';
-import { play, setSounds, soundsOn } from '../lib/meetingSounds.js';
+import { play } from '../lib/meetingSounds.js';
 import { canAssign, useSession } from '../lib/session.jsx';
 import { muteInMeeting, removeFromMeeting, saveMeetingChat, setMeetingControls } from '../lib/teamApi.js';
 
@@ -123,9 +127,16 @@ function Clock({ startsAt }) {
   }, []);
   const diff = Math.round((now - new Date(startsAt).getTime()) / 1000);
   const s = Math.abs(diff);
-  const two = (n) => String(n).padStart(2, '0');
-  const text = `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
-  return <span className="tabular-nums">{diff < 0 ? `Starts in ${text}` : text}</span>;
+  const parts = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0'));
+  const soon = diff < 0;
+  return (
+    <span role="timer" title={soon ? 'Time until the meeting starts' : 'How long the meeting has been going'}
+      className="inline-flex h-9 flex-none items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-ink">
+      <span className="text-muted"><Icon name="clock" size={15} /></span>
+      {soon && <span className="text-[12px] font-semibold text-muted max-sm:hidden">Starts in</span>}
+      <span className="text-[13.5px] font-semibold leading-none tabular-nums">{parts.join(':')}</span>
+    </span>
+  );
 }
 
 /** Ctrl+D turns the microphone on and off, Ctrl+E the camera, as in other meeting apps. */
@@ -168,7 +179,8 @@ function useShortcuts() {
   }, [localParticipant]);
 }
 
-export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
+/** `guest` is set for someone outside the company: it stands in for the login in the few things they may do. */
+export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest }) {
   const toast = useToast();
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }, { source: Track.Source.ScreenShare, withPlaceholder: false }]);
   const everyone = useParticipants();
@@ -189,7 +201,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
   const mayCloseBoard = runs || board.open?.by === localParticipant.identity;
   useEffect(() => { if (!board.open) setBoardAway(false); }, [board.open]);
   const toggleBoard = () => {
-    if (!board.open) board.show();
+    if (!board.open) { if (!guest) board.show(); }
     else if (boardAway) setBoardAway(false);
     else if (mayCloseBoard) board.close();
     else setBoardAway(true);
@@ -238,9 +250,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
   useShortcuts();
   const [onFull, toggleFull] = useFullscreen();
   const full = !!onFull && onFull === document.documentElement;
-  const [layout, setLayout] = useState('auto');
   const [selfHidden, setSelfHidden] = useState(false);
-  const speaker = useSpeakingParticipants()[0];
   const stage = useRef(null);
   // The side panel: people, chat, task, add or closed. It slides in from the right when asked for.
   const [panel, setPanel] = useState(null);
@@ -253,8 +263,16 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
   const unread = panel === 'chat' ? 0 : chat.chatMessages.length - seen;
   useEffect(() => { if (panel === 'chat') setSeen(chat.chatMessages.length); }, [panel, chat.chatMessages.length]);
   const toggle = (name) => setPanel((p) => (p === name ? null : name));
-  const [sounds, setSoundsShown] = useState(soundsOn);
-  const toggleSounds = () => { setSounds(!sounds); setSoundsShown(!sounds); if (!sounds) play('chat'); };
+  // A new poll opens its panel, unless another panel is in use.
+  const polls = useMeetingPolls(meetingId, {
+    guest,
+    onNew: (poll) => {
+      play('chat');
+      if (panel) toast.success(`New poll: ${poll.question}`);
+      else setPanel('polls');
+    },
+    onError: (message) => toast.error(message),
+  });
   // A sound for a new message from someone else, and for the whiteboard coming out.
   const heard = useRef(chat.chatMessages.length);
   useEffect(() => {
@@ -280,13 +298,10 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
   const ordered = selfHidden && everyone.length > 1 ? all.filter((t) => !(t.participant.isLocal && t.source === Track.Source.Camera)) : all;
   const pinnedTile = ordered.find((t) => keyOf(t) === pin);
   const shared = ordered.find((t) => t.source === Track.Source.ScreenShare);
-  // Spotlight follows whoever is talking; it keeps the last one when the room goes quiet.
-  const lastSpeaker = useRef(null);
-  if (speaker && !speaker.isLocal) lastSpeaker.current = speaker.identity;
-  const talking = ordered.find((t) => t.participant.identity === lastSpeaker.current) ?? ordered.find((t) => !t.participant.isLocal) ?? ordered[0];
-  const focus = pinnedTile ?? (layout === 'spotlight' ? shared ?? talking : layout === 'auto' ? shared : undefined);
+  // Tiles, unless a tile is pinned or a screen is being shared: that one is shown large, the rest beside it.
+  const focus = pinnedTile ?? shared;
   // With the board out, everyone's video moves to the side.
-  const others = boardShown ? ordered : focus ? (layout === 'spotlight' ? [] : ordered.filter((t) => t !== focus)) : ordered;
+  const others = boardShown || !focus ? ordered : ordered.filter((t) => t !== focus);
   const togglePin = (key) => setPin((p) => (p === key ? null : key));
   const tile = (t, extra) => (
     <Tile trackRef={t} person={person(t)} host={t.participant.identity === pass.hostId} handUp={!!signals.hands[t.participant.identity]}
@@ -299,8 +314,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
     { label: 'People', icon: 'people', run: () => toggle('people'), group: 'view', phoneOnly: true },
     canFullscreen && { label: full ? 'Exit full screen' : 'Full screen', icon: full ? 'shrink' : 'expand', run: () => toggleFull(document.documentElement), group: 'view' },
     { label: selfHidden ? 'Show my video' : 'Hide my video for me', icon: selfHidden ? 'eye' : 'eyeOff', run: () => setSelfHidden((v) => !v), group: 'view', active: selfHidden },
-    { label: 'Meeting sounds', icon: 'speaker', run: toggleSounds, group: 'view', active: sounds },
-    { ...boardItem, group: 'meeting', phoneOnly: true },
+    (!guest || board.open) && { ...boardItem, group: 'meeting', phoneOnly: true },
     mayTask && { label: 'Assign a task', icon: 'task', run: toggleTask, group: 'meeting', active: panel === 'task' },
     runs && { label: 'Add people', icon: 'addPerson', run: toggleAdd, group: 'meeting', active: panel === 'add' },
     runs && { label: controls.locked ? 'Unlock the meeting' : 'Lock the meeting', icon: controls.locked ? 'unlock' : 'lock', run: () => change({ locked: !controls.locked }), group: 'host', active: controls.locked },
@@ -308,13 +322,13 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
     runs && { label: controls.shareOff ? 'Let everyone share a screen' : 'Stop others sharing screens', icon: 'stop', run: () => change({ shareOff: !controls.shareOff }), group: 'host', active: controls.shareOff },
     runs && Object.keys(signals.hands).length > 0 && { label: 'Lower all hands', icon: 'hand', run: signals.lowerAll, group: 'host' },
   ];
-  const setView = (value) => { setLayout(value); setPin(null); };
 
   const moderate = runs ? {
     mute: (identity) => muteInMeeting(meetingId, identity).catch((e) => toast.error(e.message)),
     remove: (identity) => removeFromMeeting(meetingId, identity).catch((e) => toast.error(e.message)),
   } : null;
 
+  const inviteGuest = (reset) => copyGuestLink(meetingId, reset).then(toast.success).catch((e) => toast.error(e.message));
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/meetings/${meetingId}/room`);
@@ -330,14 +344,14 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
         <div className="flex min-w-0 items-center gap-4">
           <img src="/brand/logo-horizontal.png" alt="NandiVex Technologies" className="hidden h-8 w-auto sm:block" />
           <div className="min-w-0 sm:border-l sm:border-line sm:pl-4">
-            <h1 className="truncate text-base">{pass.title}</h1>
-            <p className="text-[12.5px] text-muted"><Clock startsAt={pass.startsAt} /></p>
+            <h1 className="truncate text-base sm:text-lg">{pass.title}</h1>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          <Clock startsAt={pass.startsAt} />
           {controls.locked && <span className="grid h-9 w-9 place-items-center rounded-full bg-tint text-accent-dark" role="status" aria-label="The meeting is locked" title="Locked: nobody new can join"><Icon name="lock" size={16} /></span>}
           {recording && <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-[12.5px] font-semibold text-red-600" role="status" title={pass.recorded ? 'Recorded for the organiser, Admins, Co-Founders and the Super Admin' : undefined}><span className="h-2 w-2 animate-pulse rounded-full bg-red-500" /><span className="max-sm:hidden">Recording audio</span><span className="sm:hidden">REC</span></span>}
-          <button type="button" onClick={copyLink} aria-label="Copy meeting link" title="Copy meeting link" className={`grid h-9 w-9 place-items-center rounded-full border ${plain}`}><Icon name="link" size={16} /></button>
+          {!guest && <InviteMenu onTeam={copyLink} onGuest={pass.canInviteGuests ? inviteGuest : undefined} />}
           {canFullscreen && <button type="button" onClick={() => toggleFull(document.documentElement)} aria-label={full ? 'Exit full screen' : 'Full screen'} title={full ? 'Exit full screen' : 'Full screen'} className={`grid h-9 w-9 place-items-center rounded-full border ${full ? lit : plain}`}><Icon name={full ? 'shrink' : 'expand'} size={16} /></button>}
           {pass.canEnd && <button type="button" onClick={onEnd} className="rounded-full bg-red-600 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-red-700">End<span className="max-sm:hidden"> meeting</span></button>}
         </div>
@@ -363,20 +377,21 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
             {signals.notices.slice(-2).map((n) => <p key={n.id} className="toast-in max-w-[90%] truncate rounded-full bg-black/80 px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-lift">{withEmoji(n.text)}</p>)}
           </div>
           <aside className={`absolute inset-3 z-10 flex overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:flex-none ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'} ${panel ? 'visible translate-x-0 sm:relative sm:inset-auto' : 'invisible translate-x-[110%] sm:inset-y-4 sm:left-auto sm:right-4'}`}
-          aria-label={{ people: 'People', chat: 'Chat', task: 'Assign a task', add: 'Add people' }[view]}>
+          aria-label={{ people: 'People', chat: 'Chat', task: 'Assign a task', add: 'Add people', polls: 'Polls' }[view]}>
           <div className={`flex min-h-0 w-full flex-none flex-col ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'}`}>
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-              <h2 className="text-[16px] font-bold">{{ people: `People · ${participants.length}`, chat: 'Chat', task: 'Assign a task', add: 'Add people' }[view]}</h2>
+              <h2 className="text-[16px] font-bold">{{ people: `People · ${participants.length}`, chat: 'Chat', task: 'Assign a task', add: 'Add people', polls: 'Polls' }[view]}</h2>
               <button type="button" onClick={view === 'task' ? closeTask : () => setPanel(null)} aria-label="Close panel" className="rounded-full p-1.5 text-muted hover:bg-soft hover:text-ink"><Icon name="close" size={16} /></button>
             </div>
             {task && (
               <div className={view === 'task' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
-                <MeetingTask key={task.key} meetingTitle={pass.title} invited={invited} assignee={task.assignee} onClose={closeTask} />
+                <MeetingTask key={task.key} invited={invited} assignee={task.assignee} onClose={closeTask} />
               </div>
             )}
+            {view === 'polls' && <MeetingPolls {...polls} />}
             {view === 'add' && <MeetingInvite key={addRound} meetingId={meetingId} invited={invited} onAdded={(added) => setInvited((all) => [...all, ...added])} onClose={() => setPanel(null)} />}
             {view === 'chat' && <Chat chat={chat} hostId={pass.hostId} reactions={signals.reactions} onReact={signals.react} me={localParticipant.identity} off={chatOff}
-              onSent={(text) => saveMeetingChat(meetingId, text).catch(() => toast.error('This message was not saved.'))} />}
+              onSent={(text) => (guest ? guest.chat(text) : saveMeetingChat(meetingId, text)).catch(() => toast.error('This message was not saved.'))} />}
             {view === 'people' && <People participants={participants} attendees={invited} hostId={pass.hostId} coHosts={controls.coHosts} hands={signals.hands} moderate={moderate}
               onAdd={runs ? openAdd : undefined}
               pinned={pin?.split(':')[0]} onPin={(identity) => togglePin(`${identity}:${Track.Source.Camera}`)} />}
@@ -385,14 +400,14 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
       </div>
 
       {/* The everyday buttons sit in the middle, people and chat on the right; everything else is under More. */}
-      <footer className="relative flex flex-none flex-wrap items-start justify-center gap-1 border-t border-line bg-surface px-1.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+      <footer className="meeting-bar relative flex flex-none flex-wrap items-start justify-center gap-1 border-t border-line bg-surface px-1.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <span aria-hidden="true" className="hidden lg:block" />
         <div className="contents lg:flex lg:items-start lg:gap-3">
         <Toggle source={Track.Source.Microphone} text="Microphone" label="Unmute" on="Mute" icon="mic" iconOff="micOff" kind="audioinput" />
         <Toggle source={Track.Source.Camera} text="Camera" label="Start camera" on="Stop camera" icon="cam" iconOff="camOff" kind="videoinput" />
         {canShareScreen && !shareOff && <Toggle source={Track.Source.ScreenShare} text="Share screen" label="Share screen" on="Stop sharing" icon="screen" iconOff="screen" offStyle={plain} onStyle={lit}
           captureOptions={screenCapture} publishOptions={screenPublish} />}
-        {!canShareScreen && !shareOff && (
+        {!canShareScreen && !shareOff && !guest && (
           <Labelled text="Screenshot">
             <button type="button" onClick={pickShot} aria-label="Share a screenshot" title="Share a screenshot" className={`${round} ${plain}`}><Icon name="screen" /></button>
             <input ref={shotPicker} type="file" accept="image/*" className="hidden" onChange={(e) => { showShot(e.target.files[0]); e.target.value = ''; }} />
@@ -402,14 +417,22 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
         <Labelled text={handUp ? 'Lower hand' : 'Raise hand'}>
           <button type="button" onClick={() => signals.raise(!handUp)} aria-pressed={handUp} aria-label={handUp ? 'Lower hand' : 'Raise hand'} title={handUp ? 'Lower hand' : 'Raise hand'} className={`${round} ${handUp ? lit : plain}`}><Icon name="hand" /></button>
         </Labelled>
-        <div className="max-sm:hidden"><BarButton text="Board" {...boardItem} /></div>
-        <div className="max-lg:order-2"><MoreMenu layout={layout} onLayout={setView} items={more} /></div>
+        {(!guest || board.open) && <div className="max-sm:hidden"><BarButton text="Board" {...boardItem} /></div>}
+        <div className="max-lg:order-2"><MoreMenu items={more} /></div>
         <button type="button" onClick={onLeave} aria-label="Leave" title="Leave" className="meeting-leave max-lg:order-3 lg:ml-2 lg:self-center"><Icon name="leave" /><span className="hidden sm:inline">Leave</span></button>
         </div>
         <div className="contents lg:flex lg:items-start lg:justify-end lg:gap-3">
         <div className="max-sm:hidden max-lg:order-1">
           <Labelled text="People">
             <button type="button" onClick={() => toggle('people')} aria-pressed={panel === 'people'} aria-label="People" title="People" className={`${round} ${panel === 'people' ? lit : plain}`}><Icon name="people" /></button>
+          </Labelled>
+        </div>
+        <div className="max-lg:order-1">
+          <Labelled text="Polls">
+            <button type="button" onClick={() => toggle('polls')} aria-pressed={panel === 'polls'} aria-label="Polls" title="Polls" className={`relative ${round} ${panel === 'polls' ? lit : plain}`}>
+              <Icon name="poll" />
+              {polls.waiting > 0 && panel !== 'polls' && <span key={polls.waiting} className="meeting-pop absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-sun px-1 text-[11px] font-bold text-night">{polls.waiting}</span>}
+            </button>
           </Labelled>
         </div>
         <div className="max-lg:order-1">

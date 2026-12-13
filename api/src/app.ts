@@ -29,6 +29,7 @@ import { profileRouter } from './routes/profile';
 import { rolesRouter } from './routes/roles';
 import { storageRouter } from './routes/storage';
 import { tasksRouter } from './routes/tasks';
+import { guestMeetingsRouter } from './routes/guestMeetings';
 
 export function createApp() {
   const app = express();
@@ -100,6 +101,8 @@ export function createApp() {
   app.use('/search', searchRouter);
   app.use('/standups', standupsRouter);
   app.use('/meetings', meetingsRouter);
+  // No account: the meeting's guest link is checked on each request.
+  app.use('/guest-meetings', guestMeetingsRouter);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

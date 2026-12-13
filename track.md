@@ -348,3 +348,11 @@
 [2026-12-13 09:13:33 IST] [Claude] Phone full screen board: tools moved to a side column, so the board takes the whole height. Local only.
 [2026-12-13 09:16:45 IST] [Claude] Phone full screen board: drawing tools in one side strip, back/Done/pages/save/close in a second strip; colours and thickness folded into one button each. Local only.
 [2026-12-13 09:19:52 IST] [Claude] Phone board: tools down the side, the rest on top, board fills all the space; a turned page slides in. Local only.
+[2026-12-13 09:24:27 IST] [Claude] PR #136 (meeting grid and phone whiteboard) merged and deployed: web and API live. No meeting was running at deploy.
+[2026-12-13 09:55:24 IST] [Claude] Meeting sounds are always on and much louder; the toggle is gone from More. Local only.
+[2026-12-13 09:59:33 IST] [Claude] Meeting time moved to the right of the header as a plain pill (hh:mm:ss). Local only.
+[2026-12-13 10:02:43 IST] [Claude] Meeting side panel now uses the same new-task form as the Tasks page (shared TaskForm), description empty by default. Local only.
+[2026-12-13 10:10:17 IST] [Claude] Meeting polls: host, Admins, Co-Founders and the Super Admin start and end them, everyone invited votes, results show under past meetings. New migration 20261214090000_meeting_polls. Local only.
+[2026-12-13 10:11:59 IST] [Claude] Polls has its own button in the meeting bar (out of More); the phone bar holds it in one line down to 360 px. Local only.
+[2026-12-13 10:14:46 IST] [Claude] Layout choice (Auto, Tiles, Spotlight) removed from More; tiles are the only layout, a shared or pinned tile still shows large. Local only.
+[2026-12-13 10:24:11 IST] [Claude] Guest link: people outside the company join one meeting with just their name, shown as "Name (Guest)". New routes /guest-meetings, migration 20261214120000_meeting_guests. Local only.

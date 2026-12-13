@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import { randomBytes } from 'node:crypto';
 import { AccessToken } from 'livekit-server-sdk';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -7,7 +8,7 @@ import { deleteBlobs, getBlob } from '../blobStore';
 import { config } from '../config';
 import { prisma } from '../db';
 import { applyControls, CAMERA_AND_MIC, closeRoom, closeVisits, muteRoom, removeFromRoom, recordingOn, roomName, roomsOn, settleRecordings } from '../meetingRoom';
-import { attendance, ROOM_OPENS_MS, roomOpen } from '../meetingRules';
+import { attendance, pollView, ROOM_OPENS_MS, roomOpen } from '../meetingRules';
 import { notify } from '../notify';
 import { isMeetingApprover, isSuperAdmin } from '../roles';
 
@@ -22,7 +23,7 @@ meetingsRouter.use(requireAuth);
 type Me = { id: string; name: string; role: string };
 const include = {
   attendees: { include: { user: { select: { id: true, name: true, role: true, photoUpdatedAt: true } } } },
-  _count: { select: { messages: true, boards: true } },
+  _count: { select: { messages: true, boards: true, polls: true } },
   recordings: { orderBy: { startedAt: 'asc' as const } },
   visits: true,
 };
@@ -42,6 +43,10 @@ const mayRun = (m: Row, me: Me) => m.createdById === me.id || isSuperAdmin(me.ro
 /** Co-hosts help run it: mute, remove, lock, chat and screen sharing, and adding people. */
 const mayModerate = (m: Row, me: Me) => mayRun(m, me) || m.coHostIds.includes(me.id);
 const moderatorsOf = (m: Row) => [...(m.createdById ? [m.createdById] : []), ...m.coHostIds, ...m.attendees.filter((a) => isSuperAdmin(a.user.role)).map((a) => a.userId)];
+/** Polls are asked and ended by the host, the Super Admin, Co-Founders and Admins. */
+const mayPoll = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
+/** The link for people outside is given out by those who run the meeting, and by managers. */
+const mayInviteGuests = (m: Row, me: Me) => roomsOn && !m.link && !m.endedAt && m.status === 'approved' && (mayModerate(m, me) || isMeetingApprover(me.role));
 const controlsOf = (m: Row) => ({ locked: m.locked, chatOff: m.chatOff, shareOff: m.shareOff, coHosts: m.coHostIds });
 /** The chat is for the people invited and those who may hear the recording. */
 const mayRead = (m: Row, me: Me) => mayHear(m, me) || m.attendees.some((a) => a.userId === me.id);
@@ -83,11 +88,13 @@ export const presentMeeting = (m: Row, me: Me) => ({
   ended: !!m.endedAt,
   recorded: recordingOn && roomsOn && !m.link,
   canDelete: mayDelete(m, me),
+  canInviteGuests: mayInviteGuests(m, me),
   recordings: mayHear(m, me) ? m.recordings.map((r) => ({ id: r.id, status: r.status, seconds: r.seconds, size: r.size, startedAt: r.startedAt.toISOString() })) : [],
   // Who came and who did not, once the meeting is over. For those who may also hear its recording.
   attendance: mayHear(m, me) && m.visits.length && (m.endedAt || !roomOpen(m.startsAt, m.minutes)) ? attendance(m.visits, attendeesOf(m), m.startsAt, m.endedAt) : null,
   messages: mayRead(m, me) ? m._count.messages : 0,
   boardPages: mayRead(m, me) ? m._count.boards : 0,
+  polls: mayRead(m, me) ? m._count.polls : 0,
   // A manager reviews other people's meetings, never their own.
   canReview: isMeetingApprover(me.role) && m.status === 'pending' && m.createdById !== me.id,
 });
@@ -231,7 +238,19 @@ meetingsRouter.post('/:id/join', async (req, res) => {
   const pass = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, { identity: me.id, name: me.name, ttl: '10m' });
   const noShare = found.shareOff && !moderatorsOf(found).includes(me.id);
   pass.addGrant({ roomJoin: true, room: roomName(found.id), ...(noShare ? { canPublishSources: CAMERA_AND_MIC } : {}) });
-  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), controls: controlsOf(found), recorded: recordingOn, attendees: attendeesOf(found) });
+  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), controls: controlsOf(found), recorded: recordingOn, attendees: attendeesOf(found), canInviteGuests: mayInviteGuests(found, me) });
+});
+
+/** The secret part of the guest link, made the first time it is asked for. `reset` makes a new one, so the old link stops. */
+meetingsRouter.post('/:id/guest-link', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  if (!mayInviteGuests(found, me)) return res.status(403).json({ error: 'Only the host or an Admin can invite guests to this meeting.' });
+  if (found.guestKey && req.body?.reset !== true) return res.json({ key: found.guestKey });
+  const key = randomBytes(18).toString('base64url');
+  await prisma.meeting.update({ where: { id: found.id }, data: { guestKey: key } });
+  res.json({ key });
 });
 
 /** Ends a portal meeting for everyone. Nobody can join it afterwards. */
@@ -372,6 +391,58 @@ meetingsRouter.get('/:id/board', async (req, res) => {
   if (!found || !mayRead(found, me)) return res.status(404).json({ error: 'Meeting not found.' });
   const rows = await prisma.meetingBoard.findMany({ where: { meetingId: found.id }, orderBy: { page: 'asc' } });
   res.json({ pages: rows.map((r) => ({ page: r.page, items: r.items })) });
+});
+
+/* Polls. The room is told to look again by the person who changed something; the answers live here. */
+meetingsRouter.get('/:id/polls', async (req, res) => {
+  const me = req.user!;
+  const found = await findVisible(String(req.params.id), me);
+  if (!found || !mayRead(found, me)) return res.status(404).json({ error: 'Meeting not found.' });
+  const rows = await prisma.meetingPoll.findMany({ where: { meetingId: found.id }, include: { votes: true }, orderBy: { createdAt: 'desc' } });
+  res.json({ polls: rows.map((p) => pollView(p, me.id, !!found.endedAt)), canRun: mayPoll(found, me) && !found.endedAt });
+});
+
+/** The running meeting this person is invited to, or an answer saying why not. */
+async function inMeeting(req: express.Request, res: express.Response) {
+  const found = await findVisible(String(req.params.id), req.user!);
+  if (!found) { res.status(404).json({ error: 'Meeting not found.' }); return null; }
+  if (found.endedAt) { res.status(409).json({ error: 'This meeting has ended.' }); return null; }
+  if (!found.attendees.some((a) => a.userId === req.user!.id)) { res.status(403).json({ error: 'You are not in this meeting.' }); return null; }
+  return found;
+}
+
+meetingsRouter.post('/:id/polls', async (req, res) => {
+  const me = req.user!;
+  const found = await inMeeting(req, res);
+  if (!found) return;
+  if (!mayPoll(found, me)) return res.status(403).json({ error: 'Only the host, an Admin or the Super Admin can start a poll.' });
+  const parsed = z.object({ question: z.string().trim().min(2).max(200), options: z.array(z.string().trim().min(1).max(80)).min(2).max(6) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Write a question and at least two answers.' });
+  if (found._count.polls >= 30) return res.status(400).json({ error: 'This meeting has enough polls.' });
+  await prisma.meetingPoll.create({ data: { ...parsed.data, meetingId: found.id, createdById: me.id, createdName: me.name } });
+  res.status(204).end();
+});
+
+meetingsRouter.post('/:id/polls/:pollId/vote', async (req, res) => {
+  const me = req.user!;
+  const found = await inMeeting(req, res);
+  if (!found) return;
+  const poll = await prisma.meetingPoll.findFirst({ where: { id: String(req.params.pollId), meetingId: found.id } });
+  if (!poll) return res.status(404).json({ error: 'Poll not found.' });
+  if (poll.closedAt) return res.status(409).json({ error: 'This poll has ended.' });
+  const option = z.number().int().min(0).max(poll.options.length - 1).safeParse(req.body?.option);
+  if (!option.success) return res.status(400).json({ error: 'Choose one of the answers.' });
+  const key = { pollId: poll.id, userId: me.id };
+  await prisma.meetingPollVote.upsert({ where: { pollId_userId: key }, create: { ...key, option: option.data }, update: { option: option.data } });
+  res.status(204).end();
+});
+
+meetingsRouter.post('/:id/polls/:pollId/close', async (req, res) => {
+  const found = await inMeeting(req, res);
+  if (!found) return;
+  if (!mayPoll(found, req.user!)) return res.status(403).json({ error: 'Only the host, an Admin or the Super Admin can end a poll.' });
+  await prisma.meetingPoll.updateMany({ where: { id: String(req.params.pollId), meetingId: found.id, closedAt: null }, data: { closedAt: new Date() } });
+  res.status(204).end();
 });
 
 meetingsRouter.get('/:id/recordings/:recordingId', async (req, res) => {

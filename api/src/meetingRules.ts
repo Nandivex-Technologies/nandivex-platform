@@ -45,3 +45,16 @@ export function attendance(visits: Visit[], invited: Invited[], startsAt: Date, 
     missing: invited.filter((p) => !people.has(p.id)).map((p) => ({ id: p.id, name: p.name })),
   };
 }
+
+type Poll = { id: string; question: string; options: string[]; createdName: string; createdAt: Date; closedAt: Date | null; votes: { userId: string; option: number }[] };
+
+/** A poll as one person sees it: how many chose each answer and which one was theirs. Who chose what is not told. */
+export function pollView(poll: Poll, meId: string, meetingEnded: boolean) {
+  return {
+    id: poll.id, question: poll.question, by: poll.createdName, askedAt: poll.createdAt.toISOString(),
+    open: !poll.closedAt && !meetingEnded,
+    options: poll.options.map((text, i) => ({ text, votes: poll.votes.filter((v) => v.option === i).length })),
+    total: poll.votes.length,
+    mine: poll.votes.find((v) => v.userId === meId)?.option ?? null,
+  };
+}

@@ -52,6 +52,7 @@ const StandupWrite = APP_ENABLED ? lazy(() => import('./pages/StandupWrite.jsx')
 const Meetings = APP_ENABLED ? lazy(() => import('./pages/Meetings.jsx')) : null;
 const MeetingEdit = APP_ENABLED ? lazy(() => import('./pages/MeetingEdit.jsx')) : null;
 const MeetingRoom = APP_ENABLED ? lazy(() => import('./pages/MeetingRoom.jsx')) : null;
+const GuestMeeting = APP_ENABLED ? lazy(() => import('./pages/GuestMeeting.jsx')) : null;
 const Announcements = APP_ENABLED ? lazy(() => import('./pages/Announcements.jsx')) : null;
 const Reports = APP_ENABLED ? lazy(() => import('./pages/admin/Reports.jsx')) : null;
 const Activity = APP_ENABLED ? lazy(() => import('./pages/admin/Activity.jsx')) : null;
@@ -79,6 +80,7 @@ const TITLES = [
   ['/issues', 'Issues'],
   ['/standup', 'Standup'],
   ['/meetings', 'Meetings'],
+  ['/guest', 'Join meeting'],
   ['/admin/reports', 'Reports'],
   ['/admin/activity', 'Activity log'],
   ['/notifications', 'Notifications'],
@@ -120,6 +122,7 @@ function App() {
                 </>
               )}
             </Route>
+            {APP_ENABLED && <Route path="/guest/:id" element={<GuestMeeting />} />}
             {APP_ENABLED && (
               <Route element={<RequireAuth><WorkspaceLayout /></RequireAuth>}>
                 <Route path="/home" element={<Home />} />
@@ -167,7 +170,8 @@ function App() {
 // One catch-all route renders the whole app above.
 const router = createBrowserRouter([{ path: '*', element: <App /> }]);
 
-if (APP_ENABLED) { registerServiceWorker(); askPermissionEarly(); }
+// A guest from outside is not asked for notification permission.
+if (APP_ENABLED) { registerServiceWorker(); if (!window.location.pathname.startsWith('/guest')) askPermissionEarly(); }
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

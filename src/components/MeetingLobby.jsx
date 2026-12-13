@@ -28,7 +28,9 @@ function DeviceSelect({ kind, icon, label, value, onChange, disabled }) {
 }
 
 /** Before joining: see yourself and choose devices. */
-export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joining }) {
+/** `guest` ({ name, setName }) is someone outside the company: they write their name, and see no list of people. */
+export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joining, guest }) {
+  const unnamed = !!guest && guest.name.trim().length < 2;
   const set = (patch) => setPrefs({ ...prefs, ...patch });
   const [problem, setProblem] = useState('');
   const options = useMemo(() => ({
@@ -57,7 +59,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
           <img src="/brand/logo-horizontal.png" alt="NandiVex Technologies" className="h-8 w-auto" />
           <span className="hidden border-l border-line pl-4 text-[13.5px] font-semibold text-muted sm:block">Meetings</span>
         </div>
-        <Link to="/meetings" className="btn-line !py-2 text-[13px]"><Icon name="back" size={16} />Back<span className="hidden sm:inline">&nbsp;to meetings</span></Link>
+        {!guest && <Link to="/meetings" className="btn-line !py-2 text-[13px]"><Icon name="back" size={16} />Back<span className="hidden sm:inline">&nbsp;to meetings</span></Link>}
       </header>
 
       <main className="grid flex-1 gap-4 p-4 pb-28 sm:gap-6 sm:p-6 sm:pb-28 lg:pb-6 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_26rem]">
@@ -68,12 +70,12 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
             ) : (
               <div className="grid h-full place-items-center pb-16">
                 <div className="text-center">
-                  <Avatar user={me} className="mx-auto grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-accent-dark font-display text-4xl font-extrabold text-white shadow-lift sm:h-36 sm:w-36 sm:text-6xl" />
+                  <Avatar user={guest ? { name: guest.name.trim() || 'Guest' } : me} className="mx-auto grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-accent to-accent-dark font-display text-4xl font-extrabold text-white shadow-lift sm:h-36 sm:w-36 sm:text-6xl" />
                   <p className="mt-4 text-[13.5px] font-medium text-muted">{prefs.cam ? 'Starting the camera…' : 'Your camera is off'}</p>
                 </div>
               </div>
             )}
-            <span className="absolute left-4 top-4 rounded-full bg-black/55 px-3 py-1 text-[12.5px] font-semibold text-white backdrop-blur">{me?.name}</span>
+            <span className="absolute left-4 top-4 rounded-full bg-black/55 px-3 py-1 text-[12.5px] font-semibold text-white backdrop-blur">{guest ? guest.name.trim() || 'You' : me?.name}</span>
             <div className="absolute inset-x-0 bottom-4 flex items-center justify-center gap-4">
               <button type="button" onClick={() => set({ mic: !prefs.mic })} aria-pressed={prefs.mic} aria-label={micName} title={micName} className={`${round} ${prefs.mic ? plain : off}`}><Icon name={prefs.mic ? 'mic' : 'micOff'} size={22} /></button>
               <button type="button" onClick={() => set({ cam: !prefs.cam })} aria-pressed={prefs.cam} aria-label={camName} title={camName} className={`${round} ${prefs.cam ? plain : off}`}><Icon name={prefs.cam ? 'cam' : 'camOff'} size={22} /></button>
@@ -101,6 +103,16 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
               </ul>
             </div>
 
+            {guest && (
+              <form onSubmit={(e) => { e.preventDefault(); if (!unnamed && !joining) onJoin(); }} className="space-y-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-semibold">Your name</span>
+                  <input value={guest.name} onChange={(e) => guest.setName(e.target.value)} maxLength={40} autoComplete="name" placeholder="e.g. Rahul Sharma" className="field" />
+                </label>
+                <p className="text-[12.5px] text-muted">You join as a guest.{meeting.recorded ? ' The sound of this meeting is recorded.' : ''}</p>
+              </form>
+            )}
+
             {meeting.agenda && (
               <div className="rounded-xl bg-soft px-4 py-3">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Agenda</p>
@@ -108,7 +120,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
               </div>
             )}
 
-            <div>
+            {!guest && <div>
               <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Invited · {meeting.attendees.length}</p>
               <ul className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
                 {meeting.attendees.map((a) => (
@@ -118,11 +130,11 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
                   </li>
                 ))}
               </ul>
-            </div>
+            </div>}
           </div>
 
           <div className="hidden flex-none border-t border-line p-5 sm:px-6 lg:block">
-            <button type="button" onClick={onJoin} disabled={joining} className="btn-solid hidden w-full justify-center !py-3.5 text-[15px] lg:flex">{joining ? 'Joining…' : 'Join now'}</button>
+            <button type="button" onClick={onJoin} disabled={joining || unnamed} className="btn-solid hidden w-full justify-center !py-3.5 text-[15px] lg:flex">{joining ? 'Joining…' : 'Join now'}</button>
           </div>
         </aside>
       </main>
@@ -132,7 +144,7 @@ export default function MeetingLobby({ meeting, me, prefs, setPrefs, onJoin, joi
           <p className="truncate text-[14px] font-bold">{meeting.title}</p>
           <p className="truncate text-[12px] text-muted">{clock(meeting.startsAt)} IST{meeting.recorded ? ' · Recorded' : ''}</p>
         </div>
-        <button type="button" onClick={onJoin} disabled={joining} className="btn-solid flex-none justify-center !px-7 !py-3 text-[15px]">{joining ? 'Joining…' : 'Join now'}</button>
+        <button type="button" onClick={onJoin} disabled={joining || unnamed} className="btn-solid flex-none justify-center !px-7 !py-3 text-[15px]">{joining ? 'Joining…' : 'Join now'}</button>
       </div>
     </div>
   );
