@@ -33,7 +33,27 @@ const SEND_EVERY_MS = 80;
 const button = (on) => `grid h-9 w-9 flex-none place-items-center rounded-full transition ${on ? 'bg-accent text-white' : 'text-ink hover:bg-tint hover:text-accent'}`;
 const divider = <span aria-hidden="true" className="mx-1 h-6 w-px flex-none bg-muted/30" />;
 
-export default function MeetingWhiteboard({ board, canTake, canClose }) {
+/** Whether a CSS media query holds right now. */
+function useMedia(query) {
+  const [holds, setHolds] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const check = () => setHolds(list.matches);
+    list.addEventListener('change', check);
+    check();
+    return () => list.removeEventListener('change', check);
+  }, [query]);
+  return holds;
+}
+
+/** `shot` is a picture chosen outside the board (a phone's screenshot), put on as soon as the pen is in hand. */
+export default function MeetingWhiteboard({ board, canTake, canClose, onAway, shot, onShot }) {
+  // A phone's board would be tiny inside the meeting, so there it takes the whole screen. Held upright, it is drawn
+  // turned a quarter, which gives the wide board the long side of the phone.
+  const full = useMedia('(max-width: 639px), (max-height: 500px)');
+  const upright = useMedia('(orientation: portrait)');
+  const turned = full && upright;
+  const [palette, setPalette] = useState(false); // the colours, opened over the full screen board
   const [tool, setTool] = useState('pen');
   const [color, setColor] = useState(COLORS[0][0]);
   const [width, setWidth] = useState(WIDTHS[1][0]);
@@ -58,14 +78,14 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
       if (!box) return;
       const { clientWidth: w, clientHeight: h } = box;
       const scale = Math.min(w / BOARD.width, h / BOARD.height);
-      const wide = w / h >= 1.4 && w / h <= 3;
+      const wide = full || (w / h >= 1.4 && w / h <= 3);
       setSize(wide ? { width: w, height: h } : { width: Math.floor(BOARD.width * scale), height: Math.floor(BOARD.height * scale) });
     };
     const watch = new ResizeObserver(fit);
     watch.observe(area.current);
     fit();
     return () => watch.disconnect();
-  }, []);
+  }, [full]);
 
   useEffect(() => {
     const ctx = canvas.current.getContext('2d');
@@ -103,7 +123,9 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
 
   const at = (e) => {
     const r = canvas.current.getBoundingClientRect();
-    return [Math.round(((e.clientX - r.left) / r.width) * BOARD.width), Math.round(((e.clientY - r.top) / r.height) * BOARD.height)];
+    // Turned a quarter, the board's left edge is at the top of the screen and its top edge on the right.
+    const [x, y] = turned ? [(e.clientY - r.top) / r.height, (r.right - e.clientX) / r.width] : [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+    return [Math.round(x * BOARD.width), Math.round(y * BOARD.height)];
   };
 
   // A new box left empty simply goes away; emptying an old text removes it (a note or table stays).
@@ -173,6 +195,21 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
   }
 
   const remove = (id) => { board.remove(id); setPicked(null); };
+
+  // A turned page slides in from the side it was turned to, also for those who are only watching.
+  const lastPage = useRef(board.page);
+  useEffect(() => {
+    const was = lastPage.current;
+    lastPage.current = board.page;
+    if (was === board.page || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    canvas.current.animate([{ transform: `translateX(${board.page > was ? 22 : -22}%)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }, [board.page]);
+
+  useEffect(() => {
+    if (!shot || !board.mine) return;
+    addPicture(shot);
+    onShot();
+  }, [shot, board.mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A screenshot can be pasted straight on to the board, and Delete removes what is picked.
   const keys = useRef({});
@@ -305,24 +342,54 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
     link.click();
   }
 
+  // The drawing tools: in the toolbar on a wide screen, down the side of a phone.
+  const toolButtons = (
+    <>
+      {TOOLS.map(([value, icon, label]) => (
+        <button key={value} type="button" onClick={() => { write(); setPicked(null); setTool(value); }} aria-pressed={tool === value} aria-label={label} title={label} className={button(tool === value)}><Icon name={icon} size={18} /></button>
+      ))}
+      <button type="button" onClick={() => file.current.click()} aria-label="Add a picture" title="Add a picture or screenshot (or paste it with Ctrl+V)" className={button(false)}><Icon name="image" size={18} /></button>
+      <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files[0]); e.target.value = ''; }} />
+    </>
+  );
+  const done = <button type="button" onClick={() => { write(); board.release(); }} title="Let someone else use the board" className="rounded-full border border-accent px-3 py-1.5 text-[12px] font-semibold text-accent hover:bg-tint">Done</button>;
+  const pageTools = (
+    <div className="flex flex-none items-center gap-1">
+        {board.mine && <button type="button" onClick={() => { write(); board.turn(board.page - 1); }} disabled={board.page === 0} aria-label="Previous page" title="Previous page" className={`${button(false)} disabled:opacity-30`}><Icon name="back" size={16} /></button>}
+        <span className="whitespace-nowrap px-1 text-[12.5px] font-semibold tabular-nums">{full ? `${board.page + 1}/${board.pages}` : `Page ${board.page + 1} of ${board.pages}`}</span>
+        {board.mine && (
+          <>
+            <button type="button" onClick={() => { write(); board.turn(board.page + 1); }} disabled={board.page >= board.pages - 1} aria-label="Next page" title="Next page" className={`${button(false)} rotate-180 disabled:opacity-30`}><Icon name="back" size={16} /></button>
+            <button type="button" onClick={() => { write(); board.addPage(); }} disabled={!board.mayAddPage} aria-label="New page" title="New page" className={`${button(false)} text-lg font-semibold disabled:opacity-30`}>+</button>
+          </>
+        )}
+        {divider}
+        <button type="button" onClick={download} aria-label="Save this page as a picture" title="Save this page as a picture" className={button(false)}><Icon name="download" size={18} /></button>
+        {canClose && <button type="button" onClick={board.close} aria-label="Close the whiteboard for everyone" title="Close for everyone" className={button(false)}><Icon name="close" size={18} /></button>}
+    </div>
+  );
+
   const sx = size.width / BOARD.width;
   const sy = size.height / BOARD.height;
   return (
-    <section aria-label="Whiteboard" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-soft">
-      <div className="flex flex-none flex-wrap items-center justify-center gap-1 border-b border-line bg-surface px-2 py-1.5">
-        <p role="status" className={`mr-1 flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold ${board.holder ? 'bg-tint text-accent-dark' : 'text-muted'}`}>
+    <section aria-label="Whiteboard" className={`flex min-h-0 min-w-0 overflow-hidden bg-soft ${full ? 'board-full fixed z-[60]' : 'flex-1 flex-col rounded-2xl border border-line'}`}
+      style={turned ? { top: 0, left: '100vw', width: '100dvh', height: '100vw', transform: 'rotate(90deg)', transformOrigin: '0 0' } : full ? { inset: 0 } : undefined}>
+      <div className={`flex flex-none items-center gap-1 border-b border-line bg-surface px-2 py-1.5 ${full ? 'board-row' : 'flex-wrap justify-center'}`}>
+        {full && <button type="button" onClick={() => { write(); onAway(); }} aria-label="Back to the meeting" title="Back to the meeting" className={button(false)}><Icon name="back" size={16} /></button>}
+        <p role="status" className={`${full && board.mine ? 'sr-only ' : ''}mr-1 flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold ${board.holder ? 'bg-tint text-accent-dark' : 'text-muted'}`}>
           <Icon name="pen" size={13} />
           <span className="truncate">{!board.holder ? 'The board is free' : board.mine ? `${board.holderName} (you) is using the board` : `${board.holderName} is using the board`}</span>
         </p>
         {board.mine ? (
           <>
-            {TOOLS.map(([value, icon, label]) => (
-              <button key={value} type="button" onClick={() => { write(); setPicked(null); setTool(value); }} aria-pressed={tool === value} aria-label={label} title={label} className={button(tool === value)}><Icon name={icon} size={18} /></button>
-            ))}
-            <button type="button" onClick={() => file.current.click()} aria-label="Add a picture" title="Add a picture or screenshot (or paste it with Ctrl+V)" className={button(false)}><Icon name="image" size={18} /></button>
-            <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { addPicture(e.target.files[0]); e.target.value = ''; }} />
-            {divider}
-            {(tool === 'note' ? NOTE_COLORS : COLORS).map(([value, label]) => {
+            {!full && toolButtons}
+            {!full && divider}
+            {full && (
+              <button type="button" onClick={() => setPalette((v) => !v)} aria-expanded={palette} aria-label="Colour" title="Colour" className={button(false)}>
+                <span className="h-5 w-5 rounded-full ring-1 ring-line" style={{ background: tool === 'note' ? noteColor : color }} />
+              </button>
+            )}
+            {!full && (tool === 'note' ? NOTE_COLORS : COLORS).map(([value, label]) => {
               const on = (tool === 'note' ? noteColor : color) === value;
               return (
                 <button key={value} type="button" onClick={() => (tool === 'note' ? setNoteColor(value) : setColor(value))} aria-pressed={on} aria-label={label} title={label}
@@ -339,7 +406,12 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
             ))}
             {divider}
             <div className="flex flex-none items-center gap-1">
-            {WIDTHS.map(([value, label]) => (
+            {full && (
+              <button type="button" onClick={() => setWidth(WIDTHS[(WIDTHS.findIndex(([v]) => v === width) + 1) % WIDTHS.length][0])} aria-label="Line thickness" title="Line thickness" className={button(false)}>
+                <span className="rounded-full bg-ink" style={{ width, height: width }} />
+              </button>
+            )}
+            {!full && WIDTHS.map(([value, label]) => (
               <button key={value} type="button" onClick={() => setWidth(value)} aria-pressed={width === value} aria-label={label} title={label}
                 className={`grid h-9 w-9 flex-none place-items-center rounded-full ${width === value ? 'bg-tint' : 'hover:bg-tint'}`}><span className="rounded-full bg-ink" style={{ width: value, height: value }} /></button>
             ))}
@@ -355,7 +427,7 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
                 <button type="button" onClick={() => setAsking(false)} className="rounded-full px-2 py-1.5 text-[12px] font-semibold text-muted">Keep</button>
               </>
             )}
-            <button type="button" onClick={() => { write(); board.release(); }} title="Let someone else use the board" className="rounded-full border border-accent px-3 py-1.5 text-[12px] font-semibold text-accent hover:bg-tint">Done</button>
+            {done}
             </div>
           </>
         ) : (
@@ -365,22 +437,20 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
           </>
         )}
         {divider}
-        <div className="flex flex-none items-center gap-1">
-        {board.mine && <button type="button" onClick={() => { write(); board.turn(board.page - 1); }} disabled={board.page === 0} aria-label="Previous page" title="Previous page" className={`${button(false)} disabled:opacity-30`}><Icon name="back" size={16} /></button>}
-        <span className="px-1 text-[12.5px] font-semibold tabular-nums">Page {board.page + 1} of {board.pages}</span>
-        {board.mine && (
-          <>
-            <button type="button" onClick={() => { write(); board.turn(board.page + 1); }} disabled={board.page >= board.pages - 1} aria-label="Next page" title="Next page" className={`${button(false)} rotate-180 disabled:opacity-30`}><Icon name="back" size={16} /></button>
-            <button type="button" onClick={() => { write(); board.addPage(); }} disabled={!board.mayAddPage} aria-label="New page" title="New page" className={`${button(false)} text-lg font-semibold disabled:opacity-30`}>+</button>
-          </>
-        )}
-        {divider}
-        <button type="button" onClick={download} aria-label="Save this page as a picture" title="Save this page as a picture" className={button(false)}><Icon name="download" size={18} /></button>
-        {canClose && <button type="button" onClick={board.close} aria-label="Close the whiteboard for everyone" title="Close for everyone" className={button(false)}><Icon name="close" size={18} /></button>}
-        </div>
+        {pageTools}
       </div>
-      <div ref={area} className="relative m-1.5 min-h-0 flex-1">
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl bg-white shadow-card" style={size}>
+      {full && palette && board.mine && (
+        <div role="menu" aria-label="Colours" className="absolute left-1/2 top-12 z-10 flex -translate-x-1/2 gap-3 rounded-full border border-line bg-surface px-4 py-2 shadow-lift">
+          {(tool === 'note' ? NOTE_COLORS : COLORS).map(([value, label]) => (
+            <button key={value} type="button" role="menuitem" onClick={() => { (tool === 'note' ? setNoteColor : setColor)(value); setPalette(false); }} aria-label={label}
+              className={`h-8 w-8 rounded-full border-2 border-surface ${(tool === 'note' ? noteColor : color) === value ? 'ring-2 ring-accent' : 'ring-1 ring-line'}`} style={{ background: value }} />
+          ))}
+        </div>
+      )}
+      <div className={full ? 'contents' : 'flex min-h-0 min-w-0 flex-1'}>
+      {full && board.mine && <div className="board-col">{toolButtons}</div>}
+      <div ref={area} className={`relative min-h-0 min-w-0 flex-1 ${full ? 'board-area' : 'm-1.5'}`}>
+        <div className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden bg-white ${full ? '' : 'rounded-xl shadow-card'}`} style={size}>
           <canvas ref={canvas} onPointerDown={down} onPointerMove={(e) => move(e)} onPointerUp={(e) => move(e, true)} onPointerCancel={(e) => move(e, true)}
             onDoubleClick={(e) => { const item = board.mine && tool === 'move' && found(e); if (item) rewrite(item, at(e)); }}
             className={`h-full w-full ${!board.mine ? 'cursor-default' : tool === 'text' || tool === 'note' ? 'touch-none cursor-text' : tool === 'move' ? 'touch-none cursor-default' : 'touch-none cursor-crosshair'}`} />
@@ -399,6 +469,7 @@ export default function MeetingWhiteboard({ board, canTake, canClose }) {
               style={{ left: writing.at[0] * sx, top: writing.at[1] * sy, color: writing.color, fontSize: Math.max(12, (22 + writing.width * 3) * Math.min(sx, sy)) }} />
           )}
         </div>
+      </div>
       </div>
     </section>
   );

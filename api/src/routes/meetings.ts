@@ -49,7 +49,7 @@ const mayRead = (m: Row, me: Me) => mayHear(m, me) || m.attendees.some((a) => a.
 const mayHear = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
 /** A meeting with a recording is deleted only by someone who may hear it. */
 const mayDelete = (m: Row, me: Me) => mayChange(m, me) && (!m.recordings.length || mayRun(m, me));
-const attendeesOf = (m: Row) => m.attendees.map((a) => ({ id: a.user.id, name: a.user.name, photoVersion: a.user.photoUpdatedAt?.getTime() ?? null })).sort((a, b) => a.name.localeCompare(b.name));
+const attendeesOf = (m: Row) => m.attendees.map((a) => ({ id: a.user.id, name: a.user.name, photoVersion: a.user.photoUpdatedAt?.getTime() ?? null, lead: isMeetingApprover(a.user.role) })).sort((a, b) => a.name.localeCompare(b.name));
 /** A meeting without an outside link is held in the portal's own room. Only the people invited may enter it. */
 /** The organiser and managers may come in early; everyone else from the time set. */
 const mayComeEarly = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
@@ -307,11 +307,11 @@ meetingsRouter.post('/:id/invite', async (req, res) => {
   if (!ids.success) return res.status(400).json({ error: 'Choose who to add.' });
   if (found.status !== 'approved') return res.status(409).json({ error: 'This meeting is not approved yet.' });
   const there = new Set(found.attendees.map((a) => a.userId));
-  const users = await prisma.user.findMany({ where: { id: { in: ids.data.filter((id) => !there.has(id)) } }, select: { id: true, name: true, photoUpdatedAt: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: ids.data.filter((id) => !there.has(id)) } }, select: { id: true, name: true, role: true, photoUpdatedAt: true } });
   await prisma.meetingAttendee.createMany({ data: users.map((u) => ({ meetingId: found.id, userId: u.id })), skipDuplicates: true });
   await prisma.meeting.update({ where: { id: found.id }, data: { removedIds: found.removedIds.filter((id) => !ids.data.includes(id)) } });
   await notify(users.map((u) => u.id), { type: 'meeting', title: 'Join the meeting now', body: found.title, link: `/meetings/${found.id}/room` });
-  res.json({ added: users.map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null })) });
+  res.json({ added: users.map((u) => ({ id: u.id, name: u.name, photoVersion: u.photoUpdatedAt?.getTime() ?? null, lead: isMeetingApprover(u.role) })) });
 });
 
 /** A chat message sent in the room is also kept here, under the sender's own name. */

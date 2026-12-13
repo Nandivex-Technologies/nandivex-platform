@@ -194,6 +194,21 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
     else if (mayCloseBoard) board.close();
     else setBoardAway(true);
   };
+  // A phone's browser cannot share its screen. Instead a screenshot is picked and put on the board for everyone.
+  const [shot, setShot] = useState(null);
+  const shotPicker = useRef(null);
+  const pickShot = () => {
+    if (board.open && board.holder && !board.mine) { toast.error(`${board.holderName} is using the board. Ask them to press Done.`); return; }
+    toast.success('A phone cannot share its screen live. Choose a screenshot and everyone sees it on the board.');
+    shotPicker.current.click();
+  };
+  const showShot = (file) => {
+    if (!file) return;
+    setShot(file);
+    setBoardAway(false);
+    if (!board.open) board.show();
+    else if (!board.mine) board.take();
+  };
   const { user } = useSession();
   const mayTask = canAssign(user);
   const [invited, setInvited] = useState(pass.attendees);
@@ -250,11 +265,10 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
   const boardOpen = !!board.open;
   useEffect(() => { if (boardOpen) play('board'); }, [boardOpen]);
   // A new form each time; switching to people or chat and back keeps what was typed.
-  const giveTask = (assignee) => { setTask({ assignee, key: Date.now() }); setPanel('task'); };
   const closeTask = () => { setTask(null); setPanel(null); };
   const openAdd = () => { setAddRound((n) => n + 1); setPanel('add'); };
   const toggleAdd = () => (panel === 'add' ? setPanel(null) : openAdd());
-  const toggleTask = () => (panel === 'task' ? setPanel(null) : task ? setPanel('task') : giveTask(''));
+  const toggleTask = () => (panel === 'task' ? setPanel(null) : task ? setPanel('task') : (setTask({ assignee: '', key: Date.now() }), setPanel('task')));
   const handUp = !!signals.hands[localParticipant.identity];
 
   // The host comes first, then raised hands in the order they went up, then everyone else.
@@ -332,7 +346,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
       <div ref={stage} className="relative flex min-h-0 flex-1 gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4">
         {boardShown || focus ? (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:flex-row">
-              {boardShown ? <MeetingWhiteboard board={board} canTake={runs} canClose={mayCloseBoard} /> : <div className="min-h-0 flex-1">{tile(focus)}</div>}
+              {boardShown ? <MeetingWhiteboard board={board} canTake={runs} canClose={mayCloseBoard} onAway={() => setBoardAway(true)} shot={shot} onShot={() => setShot(null)} /> : <div className="min-h-0 flex-1">{tile(focus)}</div>}
               {others.length > 0 && (
                 <ul className={`flex flex-none gap-3 overflow-auto p-0.5 md:flex-col ${boardShown ? 'md:w-44' : 'md:w-56'}`}>
                   {others.map((t) => <li key={keyOf(t)} className="aspect-video w-40 flex-none md:w-full">{tile(t, { compact: true })}</li>)}
@@ -340,7 +354,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
               )}
             </div>
           ) : (
-            <MeetingGrid items={others.map((t) => ({ key: keyOf(t), tile: (compact) => tile(t, { compact }) }))} />
+            <MeetingGrid items={others.map((t) => ({ key: keyOf(t), big: t.participant.identity === pass.hostId || !!person(t)?.lead, tile: (compact) => tile(t, { compact }) }))} />
           )}
 
           <div className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-40 flex flex-col items-center gap-1.5" role="status" aria-live="polite">
@@ -348,7 +362,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
             {joining && <p className="rounded-full bg-black/80 px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-lift">{joining}</p>}
             {signals.notices.slice(-2).map((n) => <p key={n.id} className="toast-in max-w-[90%] truncate rounded-full bg-black/80 px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-lift">{withEmoji(n.text)}</p>)}
           </div>
-          <aside className={`absolute inset-3 z-10 flex overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-all duration-300 ease-out motion-reduce:transition-none sm:static sm:flex-none ${panel ? `visible ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'}` : 'invisible max-sm:translate-x-[110%] sm:-ml-4 sm:w-0 sm:border-0'}`}
+          <aside className={`absolute inset-3 z-10 flex overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:flex-none ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'} ${panel ? 'visible translate-x-0 sm:relative sm:inset-auto' : 'invisible translate-x-[110%] sm:inset-y-4 sm:left-auto sm:right-4'}`}
           aria-label={{ people: 'People', chat: 'Chat', task: 'Assign a task', add: 'Add people' }[view]}>
           <div className={`flex min-h-0 w-full flex-none flex-col ${view === 'task' ? 'sm:w-96 xl:w-[26rem]' : 'sm:w-80 xl:w-96'}`}>
             <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
@@ -364,8 +378,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
             {view === 'chat' && <Chat chat={chat} hostId={pass.hostId} reactions={signals.reactions} onReact={signals.react} me={localParticipant.identity} off={chatOff}
               onSent={(text) => saveMeetingChat(meetingId, text).catch(() => toast.error('This message was not saved.'))} />}
             {view === 'people' && <People participants={participants} attendees={invited} hostId={pass.hostId} coHosts={controls.coHosts} hands={signals.hands} moderate={moderate}
-              onAdd={runs ? openAdd : undefined} onTask={mayTask ? giveTask : undefined}
-              onCoHost={pass.canEnd ? (identity, on) => change({ coHost: { identity, on } }) : undefined}
+              onAdd={runs ? openAdd : undefined}
               pinned={pin?.split(':')[0]} onPin={(identity) => togglePin(`${identity}:${Track.Source.Camera}`)} />}
           </div>
         </aside>
@@ -379,6 +392,12 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave }) {
         <Toggle source={Track.Source.Camera} text="Camera" label="Start camera" on="Stop camera" icon="cam" iconOff="camOff" kind="videoinput" />
         {canShareScreen && !shareOff && <Toggle source={Track.Source.ScreenShare} text="Share screen" label="Share screen" on="Stop sharing" icon="screen" iconOff="screen" offStyle={plain} onStyle={lit}
           captureOptions={screenCapture} publishOptions={screenPublish} />}
+        {!canShareScreen && !shareOff && (
+          <Labelled text="Screenshot">
+            <button type="button" onClick={pickShot} aria-label="Share a screenshot" title="Share a screenshot" className={`${round} ${plain}`}><Icon name="screen" /></button>
+            <input ref={shotPicker} type="file" accept="image/*" className="hidden" onChange={(e) => { showShot(e.target.files[0]); e.target.value = ''; }} />
+          </Labelled>
+        )}
         <ReactionButton onPick={signals.emoji} floating={signals.floating} />
         <Labelled text={handUp ? 'Lower hand' : 'Raise hand'}>
           <button type="button" onClick={() => signals.raise(!handUp)} aria-pressed={handUp} aria-label={handUp ? 'Lower hand' : 'Raise hand'} title={handUp ? 'Lower hand' : 'Raise hand'} className={`${round} ${handUp ? lit : plain}`}><Icon name="hand" /></button>
