@@ -11,7 +11,6 @@ import MeetingLobby from '../components/MeetingLobby.jsx';
 import MeetingStage from '../components/MeetingStage.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { loadMeetingPrefs, saveMeetingPrefs } from '../lib/meetingPrefs.js';
-import { noiseContext, noiseFilterSupported } from '../lib/noiseFilter.js';
 import { useSession } from '../lib/session.jsx';
 import { endMeeting, getMeeting, joinMeeting } from '../lib/teamApi.js';
 import { useWakeLock } from '../lib/useWakeLock.js';
@@ -76,8 +75,6 @@ export default function MeetingRoom() {
 
   async function join() {
     setJoining(true);
-    // Started from this click, so the browser allows the noise filter's audio.
-    if (noiseFilterSupported) noiseContext();
     try {
       leaving.current = false;
       setPass(await joinMeeting(id));
@@ -128,7 +125,7 @@ export default function MeetingRoom() {
     // pixelDensity: sharp pictures on high resolution screens too.
     adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
-    // The browser's own echo, noise and volume control is always on; the noise filter works on top of it.
+    // The browser's own echo, noise and volume control is always on.
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true },
     videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
     publishDefaults: { dtx: true, red: true, simulcast: true },

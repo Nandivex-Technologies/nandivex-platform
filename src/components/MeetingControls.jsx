@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocalParticipant, useMediaDeviceSelect, useTrackToggle } from '@livekit/components-react';
 import Emoji from './Emoji.jsx';
 import Icon from './meetingIcons.jsx';
-import { applyNoiseFilter, noiseContext, noiseFilterSupported } from '../lib/noiseFilter.js';
 import { REACTIONS } from '../lib/meetingSignals.js';
 
 export const round = 'grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full border transition disabled:opacity-50';
@@ -120,25 +119,4 @@ export function ReactionButton({ onPick, floating = [] }) {
       </div>
     </Labelled>
   );
-}
-
-/** Noise cancellation is always on in a meeting: puts the filter on the microphone, also after a device change. */
-export function NoiseKeeper() {
-  const { microphoneTrack } = useLocalParticipant();
-  const track = microphoneTrack?.audioTrack;
-  useEffect(() => {
-    if (!track || !noiseFilterSupported) return undefined;
-    let done = false;
-    const context = noiseContext();
-    // After a page refresh the browser holds audio back until the first click; the filter goes on then, so that
-    // the microphone is never silent in the meantime.
-    const wake = () => { context.resume().catch(() => {}); };
-    window.addEventListener('pointerdown', wake);
-    window.addEventListener('keydown', wake);
-    context.resume()
-      .then(() => (done ? undefined : applyNoiseFilter(track, true)))
-      .catch((err) => console.warn('noise filter', err));
-    return () => { done = true; window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
-  }, [track]);
-  return null;
 }

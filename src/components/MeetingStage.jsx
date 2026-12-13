@@ -11,7 +11,7 @@ import MeetingPolls from './MeetingPolls.jsx';
 import InviteMenu from './InviteMenu.jsx';
 import { copyGuestLink } from '../lib/guestLink.js';
 import { useMeetingPolls } from '../lib/meetingPolls.js';
-import { Labelled, NoiseKeeper, ReactionButton, Toggle, lit, plain, round } from './MeetingControls.jsx';
+import { Labelled, ReactionButton, Toggle, lit, plain, round } from './MeetingControls.jsx';
 import MeetingGrid from './MeetingGrid.jsx';
 import MeetingInvite from './MeetingInvite.jsx';
 import MeetingTask from './MeetingTask.jsx';
@@ -445,7 +445,6 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
         </div>
         </div>
       </footer>
-      <NoiseKeeper />
       <RoomAudioRenderer />
       <StartAudio label="Turn on sound" className="!absolute !left-1/2 !top-20 !-translate-x-1/2" />
     </>

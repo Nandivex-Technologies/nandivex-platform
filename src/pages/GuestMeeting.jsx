@@ -11,7 +11,6 @@ import MeetingStage from '../components/MeetingStage.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { guestRoom } from '../lib/guestApi.js';
 import { loadMeetingPrefs, saveMeetingPrefs } from '../lib/meetingPrefs.js';
-import { noiseContext, noiseFilterSupported } from '../lib/noiseFilter.js';
 import { useWakeLock } from '../lib/useWakeLock.js';
 
 const savedName = () => { try { return localStorage.getItem('nv-guest-name') ?? ''; } catch { return ''; } };
@@ -66,7 +65,6 @@ export default function GuestMeeting() {
 
   async function join() {
     setJoining(true);
-    if (noiseFilterSupported) noiseContext();
     try {
       leaving.current = false;
       setPass(await room.join(name.trim()));
