@@ -15,8 +15,11 @@ const ist = (d) => new Date(d.getTime() + 5.5 * 3600 * 1000).toISOString();
 const ymd = (d) => ist(d).slice(0, 10);
 
 function toDraft(meeting) {
-  // A new meeting starts at today and the time now.
-  if (!meeting) return { title: '', date: ymd(new Date()), time: ist(new Date()).slice(11, 16), link: '', agenda: '', attendeeIds: [] };
+  // A new meeting starts two minutes from now; date and time come from the same moment, so midnight is safe.
+  if (!meeting) {
+    const soon = new Date(Date.now() + 2 * 60 * 1000);
+    return { title: '', date: ymd(soon), time: ist(soon).slice(11, 16), link: '', agenda: '', attendeeIds: [] };
+  }
   const at = new Date(meeting.startsAt);
   return { id: meeting.id, title: meeting.title, date: ymd(at), time: ist(at).slice(11, 16), link: meeting.link, agenda: meeting.agenda, attendeeIds: meeting.attendees.map((a) => a.id) };
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
+import DatePicker from '../../components/DatePicker.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { productCodesApi } from '../../lib/productCodesApi.js';
 
@@ -105,6 +106,7 @@ export default function ProductCodes({ product, name }) {
 
   async function saveSettings(e) {
     e.preventDefault();
+    if (Boolean(offerPrice) !== Boolean(offerEnds)) { toast.error('An offer needs both its price and its last day.'); return; }
     setBusy(true);
     try {
       showSettings(await codesApi.saveSettings({ price: Number(price), validDays: Number(days), offerPrice, offerEndsOn: offerEnds }));
@@ -214,11 +216,11 @@ export default function ProductCodes({ product, name }) {
                   </div>
                   <span className="mt-1.5 block text-xs text-muted">Lower than the regular price. Clear both offer boxes to end an offer.</span>
                 </label>
-                <label className="block">
-                  <span className="text-[13px] font-semibold">Offer valid till</span>
-                  <input required={Boolean(offerPrice)} type="date" min={offerPrice ? today() : undefined} value={offerEnds} onChange={(e) => setOfferEnds(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-accent focus:ring-4 focus:ring-accent/15" />
+                <div className="block">
+                  <label htmlFor="offer-ends" className="text-[13px] font-semibold">Offer valid till</label>
+                  <DatePicker id="offer-ends" className="mt-1.5" value={offerEnds} onChange={setOfferEnds} min={offerPrice ? today() : undefined} placeholder="No offer" />
                   <span className="mt-1.5 block text-xs text-muted">The last day of the offer. The regular price returns the next day.</span>
-                </label>
+                </div>
               </div>
               <div className="mx-6 mb-6 rounded-xl bg-soft/60 px-4 py-3 text-sm sm:mx-8">
                 {Number(price) > 0 && Number(days) > 0
