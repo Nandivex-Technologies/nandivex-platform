@@ -357,3 +357,18 @@
 [2026-12-13 10:14:46 IST] [Claude] Layout choice (Auto, Tiles, Spotlight) removed from More; tiles are the only layout, a shared or pinned tile still shows large. Local only.
 [2026-12-13 10:24:11 IST] [Claude] Guest link: people outside the company join one meeting with just their name, shown as "Name (Guest)". New routes /guest-meetings, migration 20261214120000_meeting_guests. Local only.
 [2026-12-13 17:16:21 IST] [Claude] An approved meeting can no longer be edited once its time comes; cancelling still works.
+[2026-12-13 20:00:21 IST] [Claude] Whiteboard: typing, pointer and table drag show live to others; added highlighter, diamond, triangle, fill, laser, grid/dots, redo, shortcuts, duplicate, front/back. API save accepts the new shapes.
+[2026-12-13 20:04:01 IST] [Claude] Whiteboard: arrows tie to shapes and follow them; zoom and pan per viewer; all pages can be saved as one PDF (board and past meetings). API save accepts arrow ties.
+[2026-12-13 20:06:50 IST] [Claude] New meeting form: default time is two minutes from now.
+[2026-12-13 20:12:14 IST] [Claude] Whiteboard: page styles (lines, squares, dots) saved per page, text that sits on the lines with Enter going to the next one, and a pencil.
+[2026-12-13 20:15:47 IST] [Claude] Whiteboard: the text box grows with its letters so nothing is cut off; phone tool strip is two columns.
+[2026-12-13 20:19:57 IST] [Claude] Whiteboard: Word-style ribbon (Home, Insert, Draw, View) on wide screens; titles and headings, font, size, bold, italic, underline, strikethrough, lists and page alignment for text.
+[2026-12-13 20:49:11 IST] [Claude] Whiteboard: full-width modern ribbon; Title, Heading and list buttons start writing at once; a list no longer carries over to the next box; on wide screens the page fills the width and scrolls, and viewers follow the typing.
+[2026-12-13 20:52:42 IST] [Claude] Whiteboard kept a plain whiteboard: removed the ribbon tabs, text styles, list and alignment buttons, ruled page styles and the scrolling page; one tool row, board fills the area.
+[2026-12-13 20:54:05 IST] [Claude] Whiteboard top bar: grouped undo/redo, page and export buttons, solid Done button, stray dividers removed (wide screens).
+[2026-12-13 20:54:56 IST] [Claude] Whiteboard page switcher redesigned on wide screens: arrows only when there is more than one page, a labelled New button.
+[2026-12-13 20:57:11 IST] [Claude] Whiteboard: Auto shape (on by default) turns hand-drawn pen or pencil strokes into straight lines, circles/ovals, boxes, triangles and diamonds (src/lib/shapeSnap.js); undo gives the drawing back.
+[2026-12-13 20:59:51 IST] [Claude] Whiteboard: resize handles for shapes, lines, arrows, pen strokes, notes, tables and pictures (src/lib/boardResize.js); Auto shape also straightens other 3 to 6 sided figures.
+[2026-12-13 21:02:31 IST] [Claude] Whiteboard: Clear page is now a text button and Delete selected is red; tooltips rewritten without dashes, shortcuts in brackets.
+[2026-12-13 21:06:00 IST] [Claude] Whiteboard: table size is a grid picker and text size uses the app's Select; Select closes on pointerdown; admin product codes offer date uses the app's DatePicker.
+[2026-12-13 21:08:03 IST] [Claude] Whiteboard: toolbar stays one row; text, table and selection options float over the board so its size never changes; board cannot be scrolled by the cursor; new text stays inside the bottom edge.

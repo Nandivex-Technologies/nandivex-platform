@@ -1,24 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { getMeetingBoard } from '../lib/teamApi.js';
-import { BOARD, drawItem } from '../lib/whiteboard.js';
+import { renderPage, savePdf } from '../lib/boardExport.js';
+import { BOARD } from '../lib/whiteboard.js';
 
 /** One saved page, painted as it was left. */
 function Page({ items, number, title }) {
   const canvas = useRef(null);
   useEffect(() => {
-    const draw = () => {
-      if (!canvas.current) return;
-      // Drawn on a clear layer first, so that the eraser rubs out ink and not the white paper.
-      const layer = document.createElement('canvas');
-      layer.width = BOARD.width;
-      layer.height = BOARD.height;
-      for (const item of items) drawItem(layer.getContext('2d'), item, 1, 1, draw);
-      const ctx = canvas.current.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, BOARD.width, BOARD.height);
-      ctx.drawImage(layer, 0, 0);
-    };
-    draw();
+    renderPage(items).then((page) => canvas.current?.getContext('2d').drawImage(page, 0, 0));
   }, [items]);
   function download() {
     const link = document.createElement('a');
@@ -44,9 +33,13 @@ export default function MeetingBoardLog({ meetingId, title }) {
   useEffect(() => { getMeetingBoard(meetingId).then(setPages).catch((e) => setError(e.message)); }, [meetingId]);
   if (error) return <p role="alert" className="text-[13px] text-red-600">{error}</p>;
   if (!pages) return <p className="text-[13px] text-muted">Loading…</p>;
+  const name = `${title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'meeting'}-board.pdf`;
   return (
-    <ul className="grid gap-4 md:grid-cols-2">
-      {pages.map((p) => <Page key={p.page} items={p.items} number={p.page + 1} title={title} />)}
-    </ul>
+    <>
+      {pages.length > 0 && <button type="button" onClick={() => savePdf(pages.map((p) => p.items), name).catch(() => setError('The PDF could not be made.'))} className="mb-3 text-[12.5px] font-semibold text-accent hover:text-accent-dark">Download all pages (PDF)</button>}
+      <ul className="grid gap-4 md:grid-cols-2">
+        {pages.map((p) => <Page key={p.page} items={p.items} number={p.page + 1} title={title} />)}
+      </ul>
+    </>
   );
 }

@@ -25,7 +25,7 @@ function Check() {
  */
 export default function Select({
   id, value, onChange, options, placeholder = 'Select', clearLabel, invalid = false, disabled = false, compact = false,
-  className = '', 'aria-label': ariaLabel, 'aria-describedby': describedBy,
+  drop, className = '', 'aria-label': ariaLabel, 'aria-describedby': describedBy,
 }) {
   const auto = useId();
   const baseId = id || auto;
@@ -45,7 +45,7 @@ export default function Select({
     const rect = wrapRef.current?.getBoundingClientRect();
     if (rect) {
       const below = window.innerHeight - rect.bottom;
-      setUp(below < 280 && rect.top > below);
+      setUp(drop ? drop === 'up' : below < 280 && rect.top > below);
     }
     const i = items.findIndex((o) => o.value === value);
     setActive(i >= 0 ? i : 0);
@@ -63,8 +63,8 @@ export default function Select({
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
   }, [open]);
 
   // Keep the highlighted option in view.
