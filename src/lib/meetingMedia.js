@@ -17,7 +17,8 @@ export function audioCapture(on) {
 function matches(settings, on) {
   const flags = [settings.voiceIsolation, settings.noiseSuppression].filter((v) => typeof v === 'boolean');
   if (!flags.length) return undefined;
-  return on ? (settings.voiceIsolation ?? settings.noiseSuppression) : !flags.includes(true);
+  // Chromium can suppress noise even when hardware voice isolation is off.
+  return flags.includes(true) === on;
 }
 
 export async function updateNoise(track, on, cancelled) {

@@ -55,3 +55,22 @@ test('an ignored setting is reported after retry', async () => {
     restartTrack: async () => {},
   }, false, () => false), /did not apply/);
 });
+
+test('either noise filter is enough on join, and both must be off to disable', async () => {
+  for (const voiceIsolation of [false, true]) {
+    const settings = { voiceIsolation, noiseSuppression: !voiceIsolation };
+    const track = { mediaStreamTrack: { getSettings: () => settings } };
+    await updateNoise(track, true, () => false);
+    await assert.rejects(updateNoise({ ...track, applyConstraints: async () => {}, restartTrack: async () => {} }, false, () => false), /did not apply/);
+  }
+});
+
+test('Chromium can enable suppression without hardware isolation', async () => {
+  const settings = { voiceIsolation: false, noiseSuppression: false };
+  await updateNoise({
+    mediaStreamTrack: { getSettings: () => settings },
+    applyConstraints: async () => {},
+    restartTrack: async (options) => { settings.noiseSuppression = options.noiseSuppression; },
+  }, true, () => false);
+  assert.equal(settings.noiseSuppression, true);
+});
