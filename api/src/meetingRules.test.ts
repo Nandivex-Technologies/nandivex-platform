@@ -1,7 +1,7 @@
 import { isMeetingApprover } from './roles';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attendance, pollView, roomOpen } from './meetingRules';
+import { entryDenied, meetingVisibility, attendance, pollView, roomOpen } from './meetingRules';
 
 const start = new Date('2026-12-14T10:00:00Z');
 const at = (iso: string) => roomOpen(start, 30, new Date(iso));
@@ -45,4 +45,21 @@ test('a poll counts the answers and shows a person only their own choice', () =>
   assert.equal(pollView(poll, 'u3', false).mine, null);
   assert.equal(pollView(poll, 'u1', true).open, false);
   assert.equal(pollView({ ...poll, closedAt: start }, 'u1', false).open, false);
+});
+
+test('approved meetings require an invitation except for organisers and reviewers', () => {
+  assert.deepEqual(meetingVisibility({ id: 'me', role: 'Employee' }), {
+    OR: [{ createdById: 'me' }, { status: 'approved', attendees: { some: { userId: 'me' } } }],
+  });
+  assert.deepEqual(meetingVisibility({ id: 'manager', role: 'Admin' }), {});
+});
+
+test('removal overrides prior visits and lock state until the person is invited back', () => {
+  for (const locked of [true, false]) {
+    const room = { locked, removedIds: ['me'], visits: [{ userId: 'me' }] };
+    assert.match(entryDenied(room, 'me', false)!, /removed/);
+    assert.match(entryDenied(room, 'me', true)!, /removed/);
+    assert.equal(entryDenied({ ...room, removedIds: [] }, 'me', false), null);
+    assert.equal(Boolean(entryDenied(room, 'first-time', false)), locked);
+  }
 });

@@ -10,6 +10,7 @@ import MeetingLobby from '../components/MeetingLobby.jsx';
 import MeetingStage from '../components/MeetingStage.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { guestRoom } from '../lib/guestApi.js';
+import { audioCapture } from '../lib/meetingMedia.js';
 import { loadMeetingPrefs, saveMeetingPrefs } from '../lib/meetingPrefs.js';
 import { useWakeLock } from '../lib/useWakeLock.js';
 
@@ -97,10 +98,9 @@ export default function GuestMeeting() {
     dynacast: true,
     // Plays through Web Audio, so that voices can be made louder than sent.
     webAudioMix: true,
-    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true },
+    audioCaptureDefaults: audioCapture(pass?.controls.noiseCancel !== false),
     videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
     publishDefaults: { dtx: true, red: true, simulcast: true },
-    audioOutput: prefs.outputDevice ? { deviceId: prefs.outputDevice } : undefined,
   }), [pass]); // eslint-disable-line react-hooks/exhaustive-deps
 
   let content;
@@ -114,7 +114,7 @@ export default function GuestMeeting() {
         onDisconnected={left} onError={(e) => console.warn('meeting', e)}
         onMediaDeviceFailure={(_, kind) => kind && toast.error('Could not use the camera or microphone. Allow it in the browser and try again.')}
         className="flex h-full flex-col">
-        <MeetingStage meetingId={id} pass={pass} guest={room} onLeave={() => setAsking(true)} />
+        <MeetingStage outputDevice={prefs.outputDevice} meetingId={id} pass={pass} guest={room} onLeave={() => setAsking(true)} />
       </LiveKitRoom>
     );
   } else if (error) {

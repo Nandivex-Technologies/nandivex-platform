@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ConnectionQualityIndicator, RoomAudioRenderer, StartAudio, VideoTrack,
+  AudioTrack, ConnectionQualityIndicator, useRoomContext, StartAudio, VideoTrack,
   isTrackReference, useChat, useConnectionState, useIsMuted, useIsRecording, useIsSpeaking, useLocalParticipant, useParticipants, useRoomInfo, useTracks,
 } from '@livekit/components-react';
 import { Track } from 'livekit-client';
+import { canChooseSpeaker, flippedCamera, playbackVolume } from '../lib/meetingMedia.js';
 import Avatar from './Avatar.jsx';
 import Emoji, { withEmoji } from './Emoji.jsx';
 import Icon from './meetingIcons.jsx';
@@ -32,9 +33,27 @@ const canShareScreen = typeof navigator !== 'undefined' && !!navigator.mediaDevi
 const screenCapture = { audio: true, selfBrowserSurface: 'exclude', surfaceSwitching: 'include', contentHint: 'detail', resolution: { width: 1920, height: 1080, frameRate: 15 } };
 const screenPublish = { simulcast: false, screenShareEncoding: { maxBitrate: 3_000_000, maxFramerate: 15 }, degradationPreference: 'maintain-resolution' };
 
-// How much louder than sent the others are played; a media element alone cannot go above 1, so the room needs
-// `webAudioMix`.
-const VOICE_BOOST = 1.8;
+// Render each remote track once. Shared media stays at its original level.
+function MeetingAudio({ boost, outputDevice }) {
+  const room = useRoomContext();
+  const state = useConnectionState();
+  const toast = useToast();
+  const selected = useRef(false);
+  const tracks = useTracks([Track.Source.Microphone, Track.Source.ScreenShareAudio, Track.Source.Unknown], { onlySubscribed: true });
+  useEffect(() => {
+    if (!outputDevice || selected.current || !canChooseSpeaker || state !== 'connected') return;
+    selected.current = true;
+    const failed = () => toast.error('Could not use the selected speaker. Check your audio output.');
+    room.switchActiveDevice('audiooutput', outputDevice).then((ok) => { if (!ok) failed(); }, failed);
+  }, [room, state, outputDevice, toast]);
+  return (
+    <div hidden>
+      {tracks.filter((t) => !t.participant.isLocal && t.publication.kind === Track.Kind.Audio).map((t) => (
+        <AudioTrack key={t.publication.trackSid} trackRef={t} volume={playbackVolume(t.source, boost)} />
+      ))}
+    </div>
+  );
+}
 
 // A touch screen with no mouse: a phone or tablet, with a front and a back camera.
 const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
@@ -50,7 +69,7 @@ function FlipCamera() {
     setBusy(true);
     try {
       const facing = track.mediaStreamTrack.getSettings().facingMode;
-      await track.restartTrack({ facingMode: facing === 'environment' ? 'user' : 'environment' });
+      await track.restartTrack(flippedCamera(facing));
     } catch {
       toast.error('Could not switch the camera.');
     } finally {
@@ -185,7 +204,7 @@ function useShortcuts() {
 }
 
 /** `guest` is set for someone outside the company: it stands in for the login in the few things they may do. */
-export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest }) {
+export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, outputDevice }) {
   const toast = useToast();
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }, { source: Track.Source.ScreenShare, withPlaceholder: false }]);
   const everyone = useParticipants();
@@ -402,7 +421,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
               </div>
             )}
             {view === 'polls' && <MeetingPolls {...polls} />}
-            {view === 'add' && <MeetingInvite key={addRound} meetingId={meetingId} invited={invited} onAdded={(added) => setInvited((all) => [...all, ...added])} onClose={() => setPanel(null)} />}
+            {view === 'add' && <MeetingInvite key={addRound} meetingId={meetingId} onAdded={(added) => setInvited((all) => [...all.filter((p) => !added.some((a) => a.id === p.id)), ...added])} onClose={() => setPanel(null)} />}
             {view === 'chat' && <Chat chat={chat} hostId={pass.hostId} reactions={signals.reactions} onReact={signals.react} me={localParticipant.identity} off={chatOff}
               onSent={(text) => (guest ? guest.chat(text) : saveMeetingChat(meetingId, text)).catch(() => toast.error('This message was not saved.'))} />}
             {view === 'people' && <People participants={participants} attendees={invited} hostId={pass.hostId} coHosts={controls.coHosts} hands={signals.hands} moderate={moderate}
@@ -458,7 +477,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
         </div>
         </div>
       </footer>
-      <RoomAudioRenderer volume={voiceBoost ? VOICE_BOOST : 1} />
+      <MeetingAudio boost={voiceBoost} outputDevice={outputDevice} />
       <StartAudio label="Turn on sound" className="!absolute !left-1/2 !top-20 !-translate-x-1/2" />
     </>
   );

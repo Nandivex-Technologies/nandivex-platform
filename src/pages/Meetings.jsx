@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
@@ -125,8 +125,30 @@ export default function Meetings() {
   const closeRemove = useCallback(() => setRemoving(null), []);
   const closeBack = useCallback(() => setSendingBack(null), []);
 
-  const load = useCallback(() => listMeetings(past).then((m) => { setList(m); setError(''); }).catch((e) => setError(e.message)), [past]);
-  useEffect(() => { setList(null); load(); }, [load]);
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const id = ++request.current;
+    try {
+      const rows = await listMeetings(past);
+      if (request.current === id) { setList(rows); setError(''); }
+    } catch (err) {
+      if (request.current === id) setError(err.message);
+    }
+  }, [past]);
+  useEffect(() => {
+    setList(null);
+    load();
+    const refresh = () => { if (!document.hidden) load(); };
+    const timer = past ? undefined : setInterval(refresh, 15000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      request.current++;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [load, past]);
   // Shows the Join button by itself when the next meeting opens.
   useEffect(() => {
     const waits = (list ?? []).map((m) => Date.parse(m.opensAt) - Date.now()).filter((ms) => ms > 0);
