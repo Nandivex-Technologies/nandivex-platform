@@ -67,6 +67,7 @@ const TITLES = [
   ['/', 'Sign in'],
   ['/forgot-password', 'Forgot password'],
   ['/reset-password', 'Reset password'],
+  ['/accept-invite', 'Set up portal access'],
   ['/change-password', 'Change password'],
   ['/home', 'Home'],
   ['/profile', 'Profile'],
@@ -118,6 +119,7 @@ function App() {
                   <Route path="/forgot-password" element={<ForgotPassword />} />
                   <Route path="/document/:token" element={<DocumentLink />} />
                   <Route path="/reset-password" element={<ResetPassword />} />
+                  <Route path="/accept-invite" element={<ResetPassword invite />} />
                   <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
                 </>
               )}

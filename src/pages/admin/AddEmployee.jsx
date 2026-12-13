@@ -1,75 +1,70 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Select from '../../components/Select.jsx';
-import { roleLabel } from '../../data/roles.js';
+import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
 import { createEmployee } from '../../lib/employeesApi.js';
-import { listJoiners } from '../../lib/documentsApi.js';
 
-const LETTER = { offer: 'offer letter', appointment: 'appointment letter' };
-const longDay = (ymd) => new Date(`${ymd}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
-
-/** Adding someone is a confirmation: their name, email and role were filled in with their joining letters. */
 export default function AddEmployee() {
   const navigate = useNavigate();
-  const [joiners, setJoiners] = useState(null);
-  const [picked, setPicked] = useState('');
+  const [role, setRole] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { listJoiners().then(setJoiners).catch((e) => { setJoiners([]); setError(e.message); }); }, []);
 
-  const joiner = joiners?.find((j) => j.email === picked);
-  const none = joiners?.length === 0;
-  const blocked = !joiner ? '' : !joiner.role ? 'No role is chosen yet. Edit the offer letter and choose one.'
-    : joiner.missing.length ? `The ${joiner.missing.map((k) => LETTER[k]).join(' and ')} is not prepared yet.` : joiner.problem;
-  const rows = joiner && [
-    ['Full name', joiner.name], ['Email', joiner.email], ['Role', joiner.role ? roleLabel(joiner.role) : '—'],
-    ['Joining date', joiner.joiningDate ? longDay(joiner.joiningDate) : '—'],
-    ['Letters', joiner.kinds.map((k) => LETTER[k]).join(', ')],
-  ];
-
-  async function confirm() {
+  async function submit(event) {
+    event.preventDefault();
+    if (!roleNameOk(role)) {
+      setError('Choose or enter a valid portal role.');
+      return;
+    }
+    const details = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setError('');
     try {
-      const { employee } = await createEmployee({ name: joiner.name, email: joiner.email, role: joiner.role });
-      navigate('/admin', { state: { toast: `Account created. Offer letter and login details emailed to ${employee.email}.` } });
+      const { emailSent } = await createEmployee({ ...details, role, joiningDate: details.joiningDate || null });
+      navigate('/admin', {
+        state: { toast: emailSent ? 'Portal invitation sent.' : 'Account saved. The invitation email failed. Retry it from this profile.', ok: emailSent },
+      });
     } catch (err) {
-      setError(err.message || 'Could not create the account. Try again.');
+      setError(err.message);
       setBusy(false);
     }
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-surface shadow-card">
+    <form onSubmit={submit} className="rounded-2xl border border-line bg-surface shadow-card">
       <div className="space-y-5 p-6 sm:p-8">
-        {!joiners && <p className="text-sm text-muted">Loading…</p>}
-        {none && !error && (
-          <div className="py-6 text-center">
-            <p className="font-display text-lg font-bold">No one available</p>
-            <p className="mt-1 text-sm text-muted">The letters come first. HR prepares them, or the Founder for HR and admin roles, in <Link to="/documents" className="font-semibold text-accent hover:underline">Documents</Link>.</p>
-          </div>
-        )}
-        {joiners && !none && (
+        <p className="text-sm text-muted">The invite lets this person set their own password. Offer and appointment letters are handled from <Link to="/documents" className="font-semibold text-accent hover:underline">HR Letters</Link>.</p>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="space-y-1.5 text-sm font-semibold">
+            <span>Full name</span>
+            <input required name="name" autoComplete="name" maxLength={100} minLength={2} className="field" />
+          </label>
+          <label className="space-y-1.5 text-sm font-semibold">
+            <span>Email</span>
+            <input required name="email" type="email" autoComplete="email" className="field" />
+          </label>
           <div>
-            <span className="mb-1.5 block text-sm font-semibold">Person with letters ready</span>
-            <Select
-              value={picked} onChange={(v) => { setPicked(v); setError(''); }} aria-label="Person with letters ready" placeholder="Choose the person"
-              options={joiners.map((j) => ({ value: j.email, label: `${j.name} (${j.email})` }))}
-            />
+            <label htmlFor="invite-role" className="mb-1.5 block text-sm font-semibold">Portal role</label>
+            <RoleSelect id="invite-role" value={role} onChange={setRole} />
           </div>
-        )}
-        {rows && (
-          <dl className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2">
-            {rows.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[13px] text-muted">{label}</dt><dd className="break-words text-sm font-semibold">{value}</dd></div>)}
-          </dl>
-        )}
-        {joiner && !blocked && <p className="text-[13px] text-muted">A password is generated and emailed to them with the offer letter.</p>}
-        {(blocked || error) && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{blocked || error}</p>}
+          <label className="space-y-1.5 text-sm font-semibold">
+            <span>Designation (optional)</span>
+            <input name="designation" maxLength={100} className="field" />
+          </label>
+          <label className="space-y-1.5 text-sm font-semibold">
+            <span>Reporting contact (optional)</span>
+            <input name="reportingContact" maxLength={100} className="field" />
+          </label>
+          <label className="space-y-1.5 text-sm font-semibold">
+            <span>Joining date (optional)</span>
+            <input name="joiningDate" type="date" className="field" />
+          </label>
+        </div>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       </div>
       <div className="flex flex-col-reverse gap-3 border-t border-line px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
         <Link to="/admin" className="btn-line">Cancel</Link>
-        {!none && <button type="button" onClick={confirm} disabled={busy || !joiner || Boolean(blocked)} className="btn-solid">{busy ? 'Adding…' : 'Add employee'}</button>}
+        <button type="submit" disabled={busy} className="btn-solid">{busy ? 'Sending…' : 'Send portal invitation'}</button>
       </div>
-    </section>
+    </form>
   );
 }

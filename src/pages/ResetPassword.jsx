@@ -4,12 +4,13 @@ import AuthShell from '../components/AuthShell.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { api } from '../lib/api.js';
 
-export default function ResetPassword() {
+export default function ResetPassword({ invite = false }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const label = invite ? 'Portal invitation' : 'Reset password';
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -27,8 +28,8 @@ export default function ResetPassword() {
     setError('');
     setBusy(true);
     try {
-      await api('/auth/reset-password', { method: 'POST', body: { token, newPassword } });
-      navigate('/', { replace: true, state: { notice: 'Your password has been changed. Sign in with the new password.' } });
+      await api(invite ? '/auth/accept-invite' : '/auth/reset-password', { method: 'POST', body: { token, newPassword } });
+      navigate('/', { replace: true, state: { notice: invite ? 'Your portal account is ready. Sign in with the password you chose.' : 'Your password has been changed. Sign in with the new password.' } });
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -38,18 +39,18 @@ export default function ResetPassword() {
   if (!token) {
     return (
       <AuthShell>
-        <p className="label">Reset password</p>
+        <p className="label">{label}</p>
         <h1 className="mt-3 text-3xl sm:text-[34px]">This link is incomplete</h1>
         <p className="mt-2 text-[15px] text-muted">Open the link from the email exactly as it was sent, or ask for a new one.</p>
-        <Link to="/forgot-password" className="btn-solid mt-8 inline-block text-center">Ask for a new link</Link>
+        <Link to={invite ? '/' : '/forgot-password'} className="btn-solid mt-8 inline-block text-center">{invite ? 'Back to sign in' : 'Ask for a new link'}</Link>
       </AuthShell>
     );
   }
 
   return (
     <AuthShell>
-      <p className="label">Reset password</p>
-      <h1 className="mt-3 text-3xl sm:text-[34px]">Choose a new password</h1>
+      <p className="label">{label}</p>
+      <h1 className="mt-3 text-3xl sm:text-[34px]">{invite ? 'Set your portal password' : 'Choose a new password'}</h1>
       <p className="mt-2 text-[15px] text-muted">Pick a password you have not used before. You will sign in with it right after.</p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
@@ -66,7 +67,7 @@ export default function ResetPassword() {
         {error && (
           <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">
             {error}{' '}
-            {/not valid any more/i.test(error) && <Link to="/forgot-password" className="font-semibold underline">Ask for a new link</Link>}
+            {!invite && /not valid any more/i.test(error) && <Link to="/forgot-password" className="font-semibold underline">Ask for a new link</Link>}
           </p>
         )}
 

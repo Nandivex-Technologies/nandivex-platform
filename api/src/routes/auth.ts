@@ -38,7 +38,7 @@ authRouter.post('/login', loginLimiter, accountLimiter, async (req, res) => {
   const { email, password, remember } = parsed.data;
 
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
+  if (!user || user.deactivatedAt || user.inviteRequired) {
     await burnVerify(password);
     return res.status(401).json({ error: 'Incorrect email or password.' });
   }
@@ -47,17 +47,18 @@ authRouter.post('/login', loginLimiter, accountLimiter, async (req, res) => {
     await prisma.loginEvent.create({ data: { userId: user.id, success: false, ...clientInfo } }).catch((err) => console.error('login history failed', err));
     return res.status(401).json({ error: 'Incorrect email or password.' });
   }
-  await prisma.loginEvent.create({ data: { userId: user.id, success: true, ...clientInfo } }).catch((err) => console.error('login history failed', err));
-
-  const updated = await prisma.user.update({
-    where: { id: user.id },
+  const updated = await prisma.user.updateMany({
+    where: { id: user.id, deactivatedAt: null, inviteRequired: false, sessionVersion: user.sessionVersion, passwordHash: user.passwordHash },
     data: { status: 'ACTIVE', lastLoginAt: new Date(), lastActiveAt: new Date() },
   });
-  setSession(res, updated, remember === true);
+  if (!updated.count) return res.status(401).json({ error: 'Incorrect email or password.' });
+  await prisma.loginEvent.create({ data: { userId: user.id, success: true, ...clientInfo } }).catch((err) => console.error('login history failed', err));
+  const signedIn = { ...user, status: 'ACTIVE' as const, lastLoginAt: new Date(), lastActiveAt: new Date() };
+  setSession(res, signedIn, remember === true);
   if (user.status === 'INVITED') {
     await notifyManagers({ type: 'first_signin', title: `${user.name} signed in for the first time`, link: `/admin/employees/${user.id}` }, user.id);
   }
-  return res.json({ user: toDto(updated) });
+  return res.json({ user: toDto(signedIn) });
 });
 
 authRouter.get('/me', requireAuth, (req, res) => res.json({ user: toDto(req.user!) }));
@@ -117,7 +118,7 @@ authRouter.post('/forgot-password', resetLimiter, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
 
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-  if (!user) return res.status(404).json({ error: 'No account was found with this email address.' });
+  if (!user || user.deactivatedAt || user.inviteRequired) return res.status(404).json({ error: 'No account was found with this email address.' });
 
   const recent = await prisma.passwordResetToken.findFirst({
     where: { userId: user.id, usedAt: null, createdAt: { gt: new Date(Date.now() - RESET_COOLDOWN_MS) } },
@@ -143,6 +144,22 @@ authRouter.post('/forgot-password', resetLimiter, async (req, res) => {
 
 const resetBody = z.object({ token: z.string().min(20).max(200), newPassword: passwordSchema });
 
+authRouter.post('/accept-invite', resetLimiter, async (req, res) => {
+  const parsed = resetBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const inviteTokenHash = sha256(parsed.data.token);
+  const eligible = { inviteTokenHash, inviteRequired: true, deactivatedAt: null, inviteExpiresAt: { gt: new Date() } };
+  const invalid = { error: 'This invite link is invalid or expired. Ask your portal admin for a new invite.' };
+  if (!(await prisma.user.findFirst({ where: eligible, select: { id: true } }))) return res.status(400).json(invalid);
+  const passwordHash = await hashPassword(parsed.data.newPassword);
+  const claimed = await prisma.user.updateMany({
+    where: { ...eligible, inviteExpiresAt: { gt: new Date() } },
+    data: { passwordHash, mustChangePassword: false, inviteRequired: false, inviteTokenHash: null, inviteExpiresAt: null },
+  });
+  if (!claimed.count) return res.status(400).json(invalid);
+  return res.json({ ok: true });
+});
+
 authRouter.post('/reset-password', resetLimiter, async (req, res) => {
   const parsed = resetBody.safeParse(req.body);
   if (!parsed.success) {
@@ -154,20 +171,21 @@ authRouter.post('/reset-password', resetLimiter, async (req, res) => {
   const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash: sha256(token) } });
   if (!record || record.usedAt || record.expiresAt < new Date()) return res.status(400).json(invalid);
 
-  // Mark the link used first, and only continue if this request is the one that did it.
-  const claimed = await prisma.passwordResetToken.updateMany({
-    where: { id: record.id, usedAt: null },
-    data: { usedAt: new Date() },
+  const passwordHash = await hashPassword(newPassword);
+  // The account row is updated first, the same order as deactivation. The link is
+  // consumed in the same transaction, so an unusable link cannot change a password.
+  const claimed = await prisma.$transaction(async (tx) => {
+    const updated = await tx.user.updateMany({
+      where: {
+        id: record.userId, deactivatedAt: null, inviteRequired: false,
+        resetTokens: { some: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } } },
+      },
+      data: { passwordHash, mustChangePassword: false },
+    });
+    if (updated.count) await tx.passwordResetToken.deleteMany({ where: { userId: record.userId } });
+    return updated.count;
   });
-  if (claimed.count !== 1) return res.status(400).json(invalid);
-
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: record.userId },
-      data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false },
-    }),
-    prisma.passwordResetToken.deleteMany({ where: { userId: record.userId } }),
-  ]);
+  if (!claimed) return res.status(400).json(invalid);
   await notify([record.userId], { type: 'password_changed', title: 'Your password was changed', body: 'If this was not you, tell an admin right away.' });
   return res.json({ ok: true });
 });

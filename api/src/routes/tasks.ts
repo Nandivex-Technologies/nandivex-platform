@@ -162,7 +162,11 @@ function requireManagerHere(req: Request, res: Response): boolean {
 // People a task can be given to, for anyone allowed to assign (the Employees list is for managers only).
 tasksRouter.get('/assignees', async (req, res) => {
   if (!canAssign(req.user!)) return res.status(403).json({ error: 'You are not allowed to assign tasks.' });
-  const users = await prisma.user.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, email: true, role: true, photoUpdatedAt: true } });
+  const users = await prisma.user.findMany({
+    where: { deactivatedAt: null, inviteRequired: false, offerPending: false },
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true, email: true, role: true, photoUpdatedAt: true },
+  });
   res.json({ people: users.filter((u) => canHaveTasks(u.role)).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, photoVersion: u.photoUpdatedAt ? u.photoUpdatedAt.getTime() : null })) });
 });
 
@@ -190,8 +194,11 @@ tasksRouter.post('/', async (req, res) => {
   const problem = scheduleProblem(scheduledAt, d.dueDate, true);
   if (problem) return res.status(400).json({ error: problem });
   if (d.prepareSchedule && !scheduledAt) return res.status(400).json({ error: 'Pick an assignment date and time before preparing a schedule.' });
-  const assignee = await prisma.user.findUnique({ where: { id: d.assigneeId }, select: { id: true, role: true } });
-  if (!assignee) return res.status(400).json({ error: 'That person was not found.' });
+  const assignee = await prisma.user.findFirst({
+    where: { id: d.assigneeId, deactivatedAt: null, inviteRequired: false, offerPending: false },
+    select: { id: true, role: true },
+  });
+  if (!assignee) return res.status(400).json({ error: 'Choose someone with active portal access.' });
   if (!canHaveTasks(assignee.role)) return res.status(400).json({ error: 'Tasks cannot be given to the Super Admin.' });
   const task = await prisma.task.create({
     data: {

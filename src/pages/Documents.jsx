@@ -73,7 +73,8 @@ function fill(template, values) {
     if (only && only[1] in blocks) return Boolean(blocks[only[1]]);
     const before = /^\{\{(\w+)\}\}$/.exec((lines[i - 1] ?? '').trim());
     if (!lines[i].trim() && before && before[1] in blocks && !blocks[before[1]]) return false;
-    return !(only && optional.has(only[1]) && !(values[only[1]] || '').trim());
+    const optionalLine = only ?? /^[^:]+:\s*\{\{(\w+)\}\}$/.exec(line);
+    return !(optionalLine && optional.has(optionalLine[1]) && !(values[optionalLine[1]] || '').trim());
   }).join('\n').replace('{{documents}}', blocks.documents).replace('{{responsibilities}}', blocks.responsibilities);
   return kept.replace(/\{\{(\w+)\}\}/g, (match, key) => {
     const value = (values[key] || '').trim();
@@ -220,7 +221,7 @@ function Editor({ doc, seed, templates, people, roles, onSaved, onCancel }) {
             <label className="block">
               <Label>Email address</Label>
               <input type="email" value={joiner.email} onChange={(e) => setJoiner((j) => ({ ...j, email: e.target.value }))} maxLength={200} autoComplete="off" className="field" />
-              <span className="mt-1.5 block text-[13px] text-muted">The letters go out when this person is added with this email.</span>
+              <span className="mt-1.5 block text-[13px] text-muted">Existing letters will link to an account created with this email.</span>
             </label>
             <div>
               <Label>Role</Label>
@@ -351,7 +352,7 @@ function Details({ doc, onClose, onChanged, onRemoved, onEdit, onNext }) {
           {history.map(([label, at]) => <div key={label}><dt className="text-[13px] text-muted">{label}</dt><dd className="font-medium">{day(at)}</dd></div>)}
         </dl>
         {doc.locked && <p className="text-sm text-muted">You can read this letter. The Founder writes for HR and admin roles, HR for everyone else.</p>}
-        {draft && !doc.userId && <p className="text-sm text-muted">This person is not added yet. The letter goes out by itself when they are added{doc.kind === 'appointment' ? ' and accept the offer' : ''}.</p>}
+        {draft && !doc.userId && <p className="text-sm text-muted">{doc.kind === 'offer' ? 'The candidate can respond using the link in the email.' : 'Add the person before sending their appointment letter.'}</p>}
         {doc.waiting && <p className="text-sm text-muted">This goes out by itself when they accept the offer.</p>}
         {doc.termsAgreedAt && <p className="text-sm">Terms accepted on <strong>{day(doc.termsAgreedAt)}</strong>.</p>}
         {doc.responseName && <p className="text-sm">Answered as <strong>{doc.responseName}</strong>{doc.declineReason ? `: ${doc.declineReason}` : '.'}</p>}
@@ -368,7 +369,7 @@ function Details({ doc, onClose, onChanged, onRemoved, onEdit, onNext }) {
             {open && doc.removable !== false && <button type="button" className="mr-auto text-sm font-semibold text-red-600 hover:underline" onClick={() => setAsking('withdraw')}>Withdraw</button>}
             <button type="button" className="btn-line" onClick={() => setViewing(true)}>View PDF</button>
             {draft && !doc.locked && <button type="button" className="btn-line" onClick={() => onEdit(doc)}>Edit</button>}
-            {draft && !doc.locked && !doc.waiting && doc.userId && !doc.expired && <button type="button" className="btn-solid" onClick={() => setAsking('send')}>Send</button>}
+            {draft && !doc.locked && !doc.waiting && (doc.userId || doc.kind === 'offer') && !doc.expired && <button type="button" className="btn-solid" onClick={() => setAsking('send')}>Send</button>}
             {draft && !doc.locked && !doc.userId && doc.kind === 'offer' && <button type="button" className="btn-solid" onClick={() => onNext(doc)}>Prepare appointment letter</button>}
           </div>
         )}

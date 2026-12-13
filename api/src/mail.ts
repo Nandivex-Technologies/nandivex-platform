@@ -90,6 +90,20 @@ async function send(to: string, subject: string, text: string, html: string, fro
   });
 }
 
+export async function sendPortalInvite(m: { to: string; name: string; token: string }): Promise<void> {
+  const url = `${webBase()}/accept-invite?token=${encodeURIComponent(m.token)}`;
+  const subject = `Your ${COMPANY} portal invitation`;
+  const lead = 'Set a password to activate your portal account. This link can be used once and expires after 48 hours.';
+  await send(m.to, subject, `Hello ${firstNameOf(m.name)},\n\n${lead}\n\n${url}`, renderShell({
+    subject,
+    preheader: 'Set your portal password',
+    heading: 'Set up your portal access',
+    introHtml: intro(firstNameOf(m.name), lead),
+    button: { label: 'Set password', url },
+    noteHtml: 'If your link expires, ask your portal admin for another invitation.',
+  }));
+}
+
 interface LoginEmail {
   to: string;
   name: string;

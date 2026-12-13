@@ -2,7 +2,7 @@ import { isManagerRole } from '../roles';
 import express, { Router } from 'express';
 import type { Profile, User } from '@prisma/client';
 import { z } from 'zod';
-import { formatEmployeeId, requireAuth, toDto } from '../auth';
+import { accessStatus, formatEmployeeId, requireAuth, toDto } from '../auth';
 import { encryptField, last4 } from '../crypto';
 import { rawBody } from '../rawBody';
 import { prisma } from '../db';
@@ -32,6 +32,11 @@ export function profileDto(user: User, p: Profile | null) {
     fullName: user.name,
     email: user.email,
     role: user.role,
+    status: accessStatus(user),
+    inviteRequired: user.inviteRequired,
+    designation: user.designation ?? '',
+    joiningDate: user.joiningDate?.toISOString().slice(0, 10) ?? '',
+    reportingContact: user.reportingContact ?? '',
     canAssignTasks: isManagerRole(user.role) || user.canAssignTasks,
     createdAt: user.createdAt.toISOString(),
     photoVersion: user.photoUpdatedAt ? user.photoUpdatedAt.getTime() : null,

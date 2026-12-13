@@ -40,6 +40,14 @@ model User {
   // A new joiner who has not accepted the offer yet. Until they do, only the offer is open to them.
   offerPending       Boolean              @default(false)
   status             UserStatus           @default(INVITED)
+  deactivatedAt      DateTime?
+  sessionVersion     Int                  @default(0)
+  inviteRequired     Boolean              @default(false)
+  inviteTokenHash    String?              @unique
+  inviteExpiresAt    DateTime?
+  joiningDate        DateTime?            @db.Date
+  designation        String?
+  reportingContact   String?
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
   lastLoginAt        DateTime?
@@ -838,7 +846,7 @@ model ReminderSent {
   createdAt DateTime @default(now())
 }
 
-// Offer letters and other HR documents. The wording is stored as sent; the PDF is drawn from it on demand.
+// Offer letters and other HR documents. New sends retain the exact PDF that was issued.
 model HrDocument {
   id            String    @id @default(uuid())
   // Running number behind the reference, e.g. NVX/OFR/2026/0001.
@@ -868,9 +876,16 @@ model HrDocument {
   // The terms and conditions agreed to on accepting, as they read at that moment, and when.
   termsText     String?
   termsAgreedAt DateTime?
+  issuedPdf     HrIssuedPdf?
 
   @@index([userId])
   @@index([email])
+}
+
+model HrIssuedPdf {
+  documentId String     @id
+  pdf        Bytes
+  document   HrDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 }
 
 // Settings for the HR letters. There is only ever one row (id 1).

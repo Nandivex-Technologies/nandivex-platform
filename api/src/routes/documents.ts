@@ -12,9 +12,8 @@ import { sendDocumentEmail } from '../mail';
 import { notify, notifyManagers } from '../notify';
 import { founderWrites, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema } from '../roles';
 
-/* HR documents. Managers and HR write them. For someone not added yet, the offer and appointment letters wait as
-   drafts: adding the person sends the offer with their sign-in details, and accepting it sends the appointment
-   letter. For people already on the portal, HR sends each letter by hand. */
+/* HR issues letters independently of portal invitations. Legacy pending offers
+   still let existing joiners finish their original sign-in flow. */
 
 const OPEN = ['sent', 'viewed'];
 
@@ -64,13 +63,18 @@ const dto = (d: HrDocument) => ({
 const SIGNATURE_KEY = 'private/founder-signature.png';
 export const hasSignature = async () => Boolean(await getBlob(SIGNATURE_KEY));
 
-export const pdfOf = async (d: HrDocument) => renderLetter({
+const renderPdf = (d: HrDocument, signature: Buffer | null) => renderLetter({
   reference: reference(d),
   title: templateOf(d.kind)?.title ?? 'Document',
   date: d.sentAt ?? d.createdAt,
   body: d.body,
-  signature: await getBlob(SIGNATURE_KEY),
+  signature,
 });
+
+export async function pdfOf(d: HrDocument) {
+  const issued = d.sentAt && await prisma.hrIssuedPdf.findUnique({ where: { documentId: d.id } });
+  return issued ? Buffer.from(issued.pdf) : renderPdf(d, await getBlob(SIGNATURE_KEY));
+}
 
 export const fileName = (d: HrDocument) => `${templateOf(d.kind)?.title ?? 'Document'} - ${d.name}.pdf`.replace(/[^\w .()-]+/g, '').trim();
 
@@ -143,8 +147,7 @@ async function read(raw: unknown, by: User, ownId?: string) {
   // HR work does not include writing your own letters.
   if (!isSuperAdmin(by.role) && (d.userId === by.id || person.email === by.email)) return { error: 'Ask the Founder to prepare your own letters.' };
   const who = d.userId ? { userId: d.userId } : { userId: null, email: person.email };
-  // Without an account, only drafts count: anything already sent belongs to an account that has since been removed.
-  const same = await prisma.hrDocument.findFirst({ where: { ...who, kind: d.kind, status: { in: d.userId ? ['draft', ...DELIVERED] : ['draft'] }, ...(ownId ? { id: { not: ownId } } : {}) } });
+  const same = await prisma.hrDocument.findFirst({ where: { ...who, kind: d.kind, status: { in: ['draft', ...DELIVERED] }, ...(ownId ? { id: { not: ownId } } : {}) } });
   if (same) return { error: same.status === 'draft' ? `There is already a draft of this letter for ${person.name}.` : `${person.name} has already been sent this letter.` };
   const till = d.fields.validTill;
   if (till && Number.isNaN(Date.parse(till))) return { error: 'Choose a valid date.' };
@@ -156,14 +159,33 @@ async function read(raw: unknown, by: User, ownId?: string) {
 
 /** Emails a draft with its private link and marks it sent. Null, and still a draft, when the email fails. */
 async function deliver(doc: HrDocument, email: string) {
+  const signature = await getBlob(SIGNATURE_KEY);
+  if (!signature) return null;
   const token = randomBytes(32).toString('base64url');
-  const next = await prisma.hrDocument.update({ where: { id: doc.id }, data: { email, tokenHash: hash(token), status: 'sent', sentAt: new Date() } });
+  const tokenHash = hash(token);
+  const next = { ...doc, email, tokenHash, status: 'sent', sentAt: new Date() };
+  const pdf = await renderPdf(next, signature);
+  const claimed = await prisma.$transaction(async (tx) => {
+    const changed = await tx.hrDocument.updateMany({
+      where: { id: doc.id, status: 'draft', body: doc.body, email: doc.email, name: doc.name, respondBy: doc.respondBy },
+      data: { email, tokenHash, status: 'sent', sentAt: next.sentAt },
+    });
+    if (changed.count) await tx.hrIssuedPdf.create({ data: { documentId: doc.id, pdf: new Uint8Array(pdf) } });
+    return changed.count;
+  });
+  if (!claimed) return null;
   const template = templateOf(next.kind)!;
   try {
-    await sendDocumentEmail({ to: next.email, name: next.name, title: template.title, reference: reference(next), token, needsResponse: template.needsResponse, bring: documentsOf(next.body), pdf: await pdfOf(next), fileName: fileName(next) });
+    await sendDocumentEmail({ to: next.email, name: next.name, title: template.title, reference: reference(next), token, needsResponse: template.needsResponse, bring: documentsOf(next.body), pdf, fileName: fileName(next) });
   } catch (err) {
     console.error('document email failed', err);
-    await prisma.hrDocument.update({ where: { id: doc.id }, data: { tokenHash: doc.tokenHash, status: doc.status, sentAt: doc.sentAt } });
+    await prisma.$transaction(async (tx) => {
+      const reverted = await tx.hrDocument.updateMany({
+        where: { id: doc.id, tokenHash, status: 'sent' },
+        data: { tokenHash: doc.tokenHash, status: 'draft', sentAt: doc.sentAt },
+      });
+      if (reverted.count) await tx.hrIssuedPdf.deleteMany({ where: { documentId: doc.id } });
+    });
     return null;
   }
   if (next.userId) void notify([next.userId], { type: 'document_received', title: `${template.title} sent to you`, body: reference(next), link: '/documents' });
@@ -208,12 +230,13 @@ async function answer(doc: HrDocument, { decision, name, reason, agreed }: z.inf
   }
 
   if (decision === 'declined') {
-    // The account goes; the letter stays as the record of who declined, when and why.
+    // Keep the account and its existing records while ending access.
     await prisma.$transaction([
       prisma.hrDocument.updateMany({ where: { userId: joiner.id, status: { in: ['draft', ...OPEN] } }, data: { status: 'withdrawn' } }),
-      prisma.user.delete({ where: { id: joiner.id } }),
+      prisma.user.update({ where: { id: joiner.id }, data: { deactivatedAt: new Date(), sessionVersion: { increment: 1 } } }),
+      prisma.passwordResetToken.deleteMany({ where: { userId: joiner.id } }),
     ]);
-    void tellHr(`${joiner.name} declined the offer`, `${joiner.email}. Their account was removed.${reason ? ` Reason: ${reason}` : ''}`);
+    void tellHr(`${joiner.name} declined the offer`, `${joiner.email}. Their portal access was deactivated.${reason ? ` Reason: ${reason}` : ''}`);
     return { removed: true };
   }
 
@@ -387,8 +410,9 @@ documentsRouter.put('/:id', async (req, res) => {
   if (no) return res.status(403).json({ error: no });
   const result = await read(req.body, req.user!, existing.id);
   if (!result.data) return res.status(400).json({ error: result.error });
-  const saved = await prisma.hrDocument.update({ where: { id: existing.id }, data: result.data });
-  res.json({ document: dto(saved) });
+  const saved = await prisma.hrDocument.updateMany({ where: { id: existing.id, status: 'draft' }, data: result.data });
+  if (!saved.count) return res.status(409).json({ error: 'This letter is no longer a draft. Refresh the list.' });
+  res.json({ document: dto(await prisma.hrDocument.findUniqueOrThrow({ where: { id: existing.id } })) });
 });
 
 documentsRouter.post('/:id/send', async (req, res) => {
@@ -401,16 +425,17 @@ documentsRouter.post('/:id/send', async (req, res) => {
   // A letter must never go out unsigned.
   if (!(await hasSignature())) return res.status(409).json({ error: "The Founder's signature is not set up on this server yet." });
   const person = existing.userId ? await prisma.user.findUnique({ where: { id: existing.userId } }) : null;
-  if (!person) return res.status(409).json({ error: 'This person is not added yet. Their letters go out when they are added.' });
-  if (!isManagerRole(req.user!.role) && person.id === req.user!.id) return res.status(403).json({ error: 'Ask an admin to send your own letters.' });
-  if (existing.kind === 'appointment' && person.offerPending) {
+  if (!person && existing.kind !== 'offer') return res.status(409).json({ error: 'Add the person before issuing their appointment letter.' });
+  if (!isManagerRole(req.user!.role) && (person?.id === req.user!.id || existing.email === req.user!.email)) return res.status(403).json({ error: 'Ask an admin to send your own letters.' });
+  if (existing.kind === 'appointment' && person?.offerPending) {
     return res.status(409).json({ error: `This goes out by itself when ${person.name} accepts the offer.` });
   }
-  if (await prisma.hrDocument.findFirst({ where: { userId: person.id, kind: existing.kind, status: { in: DELIVERED } } })) {
-    return res.status(409).json({ error: `${person.name} has already been sent this letter.` });
+  const recipient = person ? { userId: person.id } : { userId: null, email: existing.email };
+  if (await prisma.hrDocument.findFirst({ where: { ...recipient, kind: existing.kind, status: { in: DELIVERED } } })) {
+    return res.status(409).json({ error: `${existing.name} has already been sent this letter.` });
   }
-  const next = await deliver(existing, person.email);
-  if (!next) return res.status(502).json({ error: 'The email could not be sent. Please try again.' });
+  const next = await deliver(existing, person?.email ?? existing.email);
+  if (!next) return res.status(502).json({ error: 'The letter could not be sent. Refresh and retry if it is still a draft.' });
   await audit(req.user!.id, next, 'document_send');
   res.json({ document: dto(next) });
 });
@@ -421,9 +446,10 @@ documentsRouter.post('/:id/withdraw', async (req, res) => {
   if (!OPEN.includes(existing.status)) return res.status(409).json({ error: 'Only a sent document with no answer can be withdrawn.' });
   const no = isSuperAdmin(req.user!.role) ? null : refusal(req.user!, await founderOnly(existing));
   if (no) return res.status(403).json({ error: no });
-  const saved = await prisma.hrDocument.update({ where: { id: existing.id }, data: { status: 'withdrawn' } });
-  await audit(req.user!.id, saved, 'document_withdraw');
-  res.json({ document: dto(saved) });
+  const saved = await prisma.hrDocument.updateMany({ where: { id: existing.id, status: { in: OPEN } }, data: { status: 'withdrawn' } });
+  if (!saved.count) return res.status(409).json({ error: 'This letter already has an answer or was withdrawn.' });
+  await audit(req.user!.id, existing, 'document_withdraw');
+  res.json({ document: dto(await prisma.hrDocument.findUniqueOrThrow({ where: { id: existing.id } })) });
 });
 
 documentsRouter.delete('/:id', async (req, res) => {
@@ -432,7 +458,8 @@ documentsRouter.delete('/:id', async (req, res) => {
   if (existing.status !== 'draft') return res.status(409).json({ error: 'Only a draft can be deleted. Sent documents are kept as a record.' });
   const no = isSuperAdmin(req.user!.role) ? null : refusal(req.user!, await founderOnly(existing));
   if (no) return res.status(403).json({ error: no });
-  await prisma.hrDocument.delete({ where: { id: existing.id } });
+  const deleted = await prisma.hrDocument.deleteMany({ where: { id: existing.id, status: 'draft' } });
+  if (!deleted.count) return res.status(409).json({ error: 'This letter is no longer a draft. Refresh the list.' });
   await audit(req.user!.id, existing, 'document_delete');
   res.status(204).end();
 });
@@ -456,7 +483,11 @@ const publicDto = (d: HrDocument) => {
 documentLinkRouter.get('/:token', async (req, res) => {
   let doc = await byToken(String(req.params.token));
   if (!doc) return res.status(404).json({ error: GONE });
-  if (doc.status === 'sent') doc = await prisma.hrDocument.update({ where: { id: doc.id }, data: { status: 'viewed', viewedAt: new Date() } });
+  if (doc.status === 'sent') {
+    await prisma.hrDocument.updateMany({ where: { id: doc.id, status: 'sent', tokenHash: doc.tokenHash }, data: { status: 'viewed', viewedAt: new Date() } });
+    doc = await byToken(String(req.params.token));
+    if (!doc) return res.status(404).json({ error: GONE });
+  }
   res.set('Cache-Control', 'no-store').json({ document: publicDto(doc) });
 });
 

@@ -217,7 +217,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/tasks'), trail: [{ label: PAGE.tasks.label }] },
   { match: (p) => p.startsWith('/settings'), trail: [{ label: PAGE.settings.label }] },
   { match: (p) => p.startsWith('/storage'), trail: [{ label: PAGE.storage.label }] },
-  { match: (p) => p.startsWith('/documents'), trail: [{ label: 'Files' }, { label: PAGE.documents.label }] },
+  { match: (p) => p.startsWith('/documents'), trail: [{ label: 'Team' }, { label: PAGE.documents.label }] },
   { match: (p) => p.startsWith('/notifications'), trail: [{ label: 'Notifications' }] },
   { match: (p) => p.startsWith('/profile'), trail: [{ label: 'Profile' }] },
   { match: (p) => p.startsWith('/home'), trail: [{ label: PAGE.home.label }] },
@@ -260,18 +260,19 @@ export default function AdminLayout({ children }) {
       label: 'Files',
       items: [
         { to: PAGE.storage.to, label: PAGE.storage.label, icon: <StorageIcon />, active: pathname.startsWith('/storage') },
-        // Managers and HR open letters here, with the same role checks as before. Everyone else finds theirs in Profile.
-        ...(manager || user.isHr ? [documents] : []),
       ],
     },
-    ...(manager ? [
+    ...(manager || user.isHr ? [
       {
         label: 'Team',
         items: [
-          { to: PAGE.employees.to, label: PAGE.employees.label, icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive },
-          { to: PAGE.reports.to, label: PAGE.reports.label, icon: <ChartIcon />, active: reportsActive },
+          ...(manager ? [{ to: PAGE.employees.to, label: PAGE.employees.label, icon: <PeopleIcon />, active: pathname.startsWith('/admin') && !websiteActive }] : []),
+          documents,
+          ...(manager ? [{ to: PAGE.reports.to, label: PAGE.reports.label, icon: <ChartIcon />, active: reportsActive }] : []),
         ],
       },
+    ] : []),
+    ...(manager ? [
       {
         label: 'Business',
         items: [

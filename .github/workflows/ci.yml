@@ -31,8 +31,11 @@ jobs:
 
   deploy-web:
     # The web app is static files that Caddy serves from /opt/web/platform on the app server.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [web, api]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.web.result == 'success' && needs.api.result == 'success' && needs.changes.result == 'success' &&
+      (needs.deploy-api.result == 'success' || needs.changes.outputs.api == 'false') }}
+    needs: [web, api, changes, deploy-api]
     runs-on: ubuntu-latest
     permissions:
       contents: read

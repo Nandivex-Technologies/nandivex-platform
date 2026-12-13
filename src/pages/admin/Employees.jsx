@@ -5,7 +5,7 @@ import Select from '../../components/Select.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { isLeadership, roleLabel } from '../../data/roles.js';
 import { isSuperAdmin, useSession } from '../../lib/session.jsx';
-import { listEmployees } from '../../lib/employeesApi.js';
+import { accessLabel, listEmployees } from '../../lib/employeesApi.js';
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
@@ -16,25 +16,11 @@ function RoleBadge({ role }) {
   );
 }
 
-/* "Active now" while they are using the app, otherwise how long ago they were last here. */
-function lastActiveText(iso) {
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 5) return 'Active now';
-  if (mins < 60) return `${mins} min ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 function StatusBadge({ person }) {
-  const invited = person.status !== 'active' || !person.lastActiveAt;
-  const now = !invited && Date.now() - new Date(person.lastActiveAt).getTime() < 5 * 60000;
-  const tone = invited ? 'border-amber-500/30 bg-amber-500/10 text-amber-700' : now ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700' : 'border-line bg-soft text-muted';
+  const tone = person.status === 'active' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700' : 'border-line bg-soft text-muted';
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${tone}`}>
-      {invited ? 'Login sent' : lastActiveText(person.lastActiveAt)}
+    <span className={`inline-flex whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${tone}`}>
+      {accessLabel[person.status]}
     </span>
   );
 }
@@ -86,16 +72,16 @@ export default function Employees() {
   }, [people, query, roleFilter]);
 
   const roleOptions = [...new Set((people || []).map((p) => p.role))].sort((a, b) => a.localeCompare(b));
-  const waiting = (people || []).filter((p) => p.status !== 'active').length;
-  // Signed in before, but not seen in the last 12 hours (people still waiting to sign in for the first time are counted under Invited).
-  const away = (people || []).filter((p) => p.status === 'active' && (!p.lastActiveAt || Date.now() - new Date(p.lastActiveAt).getTime() > 12 * 3600 * 1000)).length;
+  const active = (people || []).filter((p) => p.status === 'active' && !isSuperAdmin(p)).length;
+  const waiting = (people || []).filter((p) => ['invited', 'invite-needed', 'offer-pending'].includes(p.status)).length;
+  const deactivated = (people || []).filter((p) => p.status === 'deactivated').length;
 
   return (
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-        <Stat label="People" value={people ? people.length : '–'} tone="stable" />
-        <Stat label="Invited" value={people ? waiting : '–'} tone={waiting ? 'warn' : 'ok'} />
-        <Stat label="Inactive 12h+" value={people ? away : '–'} tone={away ? 'warn' : 'ok'} className="col-span-2 sm:col-span-1" />
+        <Stat label="Active team" value={people ? active : '–'} tone="stable" />
+        <Stat label="Joining" value={people ? waiting : '–'} tone={waiting ? 'warn' : 'ok'} />
+        <Stat label="Deactivated" value={people ? deactivated : '–'} tone="stable" className="col-span-2 sm:col-span-1" />
       </div>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -125,13 +111,13 @@ export default function Employees() {
         ) : (
           <ul className="divide-y divide-line">
             <li className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] gap-4 bg-soft px-6 py-3 text-xs font-bold uppercase tracking-wider text-muted lg:grid">
-              <span>Name</span><span>Employee ID</span><span>Role</span><span>Last active</span>
+              <span>Name</span><span>Employee ID</span><span>Portal role</span><span>Portal access</span>
             </li>
             {shown.map((p) => (
               <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid grid-cols-1 cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] lg:items-center lg:gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-sm font-bold text-accent-dark">{initials(p.name)}</span>
-                  <span className="min-w-0"><Link to={`/admin/employees/${p.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold group-hover:text-accent">{p.name}</Link><span className="block text-xs text-muted">Added {fmtDate(p.createdAt)}</span></span>
+                  <span className="min-w-0"><Link to={`/admin/employees/${p.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold group-hover:text-accent">{p.name}</Link><span className="block text-xs text-muted">{isSuperAdmin(p) ? 'System account' : `Added ${fmtDate(p.createdAt)}`}</span></span>
                 </div>
                 <span className="min-w-0 text-sm text-muted">
                   <span className="mr-2 font-medium lg:hidden">Employee ID</span>

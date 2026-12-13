@@ -22,9 +22,9 @@ declare module 'express-serve-static-core' {
 /** Changes whenever the password does, so every session signed before a password change stops working. */
 const passwordVersion = (u: Pick<User, 'passwordHash'>) => createHash('sha256').update(u.passwordHash).digest('hex').slice(0, 16);
 
-export function setSession(res: Response, user: Pick<User, 'id' | 'passwordHash'>, remember = false) {
+export function setSession(res: Response, user: Pick<User, 'id' | 'passwordHash' | 'sessionVersion'>, remember = false) {
   const hours = remember ? REMEMBER_DAYS * 24 : SESSION_HOURS;
-  const token = jwt.sign({ sub: user.id, pwv: passwordVersion(user), ...(remember ? { rem: 1 } : {}) }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: `${hours}h` });
+  const token = jwt.sign({ sub: user.id, pwv: passwordVersion(user), sv: user.sessionVersion, ...(remember ? { rem: 1 } : {}) }, config.JWT_SECRET, { algorithm: 'HS256', expiresIn: `${hours}h` });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -39,6 +39,13 @@ export const clearSession = (res: Response) => res.clearCookie(COOKIE, { path: '
 /** Friendly employee ID shown in the app, e.g. NVX-0001. */
 export const formatEmployeeId = (u: Pick<User, 'employeeNo'>) => `NVX-${String(u.employeeNo).padStart(4, '0')}`;
 
+export const accessStatus = (u: User) => {
+  if (u.deactivatedAt) return 'deactivated';
+  if (u.inviteRequired) return u.inviteExpiresAt && u.inviteExpiresAt > new Date() ? 'invited' : 'invite-needed';
+  if (u.offerPending) return 'offer-pending';
+  return u.status === 'ACTIVE' ? 'active' : 'invited';
+};
+
 /** Public shape of a user. Never includes the password hash. */
 export const toDto = (u: User) => ({
   id: u.id,
@@ -46,7 +53,7 @@ export const toDto = (u: User) => ({
   name: u.name,
   email: u.email,
   role: u.role,
-  status: u.status === 'ACTIVE' ? 'active' : 'invited',
+  status: accessStatus(u),
   mustChangePassword: u.mustChangePassword,
   // Whether this person may give tasks: managers always, anyone else when a manager allowed it.
   canAssignTasks: isManagerRole(u.role) || u.canAssignTasks,
@@ -62,16 +69,16 @@ export const toDto = (u: User) => ({
 const ACTIVE_WRITE_MS = 2 * 60 * 1000;
 
 /** Loads the signed-in user from the cookie. The user is read from the database on every request,
- *  so removing an account signs that person out immediately. */
+ *  so deactivating an account signs that person out immediately. */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.cookies?.[COOKIE];
   if (!token) return res.status(401).json({ error: 'Please sign in.' });
   try {
-    const payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] }) as { sub: string; pwv?: string; rem?: number };
+    const payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] }) as { sub: string; pwv?: string; rem?: number; sv?: number };
     req.remembered = payload.rem === 1;
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
     // A session signed before the last password change is no longer valid.
-    if (!user || payload.pwv !== passwordVersion(user)) {
+    if (!user || user.deactivatedAt || user.inviteRequired || (payload.sv ?? 0) !== user.sessionVersion || payload.pwv !== passwordVersion(user)) {
       clearSession(res);
       return res.status(401).json({ error: 'Please sign in.' });
     }
