@@ -95,6 +95,8 @@ export default function GuestMeeting() {
   const roomOptions = useMemo(() => ({
     adaptiveStream: { pixelDensity: 'screen' },
     dynacast: true,
+    // Plays through Web Audio, so that voices can be made louder than sent.
+    webAudioMix: true,
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true },
     videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
     publishDefaults: { dtx: true, red: true, simulcast: true },
