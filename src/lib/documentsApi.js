@@ -1,4 +1,4 @@
-import { api, API_BASE, ApiError } from './api.js';
+import { api, apiBlob, apiUpload, API_BASE, ApiError } from './api.js';
 
 export const listTemplates = async () => (await api('/documents/templates')).templates;
 export const listDocuments = async () => (await api('/documents')).documents;
@@ -40,3 +40,8 @@ export const answerDocument = async (token, body) => (await api(`/document-links
 export const getTerms = () => api('/documents/terms');
 export const saveTerms = (terms) => api('/documents/terms', { method: 'PUT', body: { terms } });
 export const resetTerms = () => api('/documents/terms', { method: 'DELETE' });
+export const listRoleResponsibilities = async () => (await api('/documents/role-responsibilities')).roles;
+export const saveRoleResponsibilities = (role, responsibilities) => api('/documents/role-responsibilities', { method: 'PUT', body: { role, responsibilities } });
+export const responsibilityRoleKey = (role) => role.trim().replace(/\s+/g, ' ').toLowerCase();
+export const getSignature = () => apiBlob('/documents/signature', { cache: 'no-store' });
+export const uploadSignature = (file) => apiUpload('/documents/signature', file);

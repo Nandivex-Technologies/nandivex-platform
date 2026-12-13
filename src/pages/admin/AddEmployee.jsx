@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import DatePicker from '../../components/DatePicker.jsx';
 import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
 import { createEmployee } from '../../lib/employeesApi.js';
 
 export default function AddEmployee() {
   const navigate = useNavigate();
   const [role, setRole] = useState('');
+  const [joiningDate, setJoiningDate] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +21,7 @@ export default function AddEmployee() {
     setBusy(true);
     setError('');
     try {
-      const { emailSent } = await createEmployee({ ...details, role, joiningDate: details.joiningDate || null });
+      const { emailSent } = await createEmployee({ ...details, role, joiningDate: joiningDate || null });
       navigate('/admin', {
         state: { toast: emailSent ? 'Portal invitation sent.' : 'Account saved. The invitation email failed. Retry it from this profile.', ok: emailSent },
       });
@@ -54,10 +56,10 @@ export default function AddEmployee() {
             <span>Reporting contact (optional)</span>
             <input name="reportingContact" maxLength={100} className="field" />
           </label>
-          <label className="space-y-1.5 text-sm font-semibold">
-            <span>Joining date (optional)</span>
-            <input name="joiningDate" type="date" className="field" />
-          </label>
+          <div>
+            <label htmlFor="invite-joining-date" className="mb-1.5 block text-sm font-semibold">Joining date (optional)</label>
+            <DatePicker id="invite-joining-date" value={joiningDate} onChange={setJoiningDate} max="2100-12-31" />
+          </div>
         </div>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       </div>

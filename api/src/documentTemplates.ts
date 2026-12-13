@@ -30,12 +30,8 @@ export interface Template {
 
 /** What the joiner may be asked to bring. The sender chooses which ones, if any. */
 export const DOCUMENT_OPTIONS = [
-  { key: 'identity', label: 'Government photo identity and address proof (for example, Aadhaar)' },
-  { key: 'pan', label: 'PAN card' },
   { key: 'education', label: 'Educational certificates and mark sheets' },
-  { key: 'previous', label: 'Relieving letter and recent salary slips from your previous employer, if any' },
-  { key: 'photos', label: 'Two passport-size photographs' },
-  { key: 'bank', label: 'Bank account details (a cancelled cheque or passbook copy)' },
+  { key: 'previous', label: 'Relieving letter from your previous employer, if any' },
 ];
 export const DOCUMENTS_HEADING = 'Documents to bring on joining';
 
@@ -73,7 +69,7 @@ export const TEMPLATES: Template[] = [
 {{name}}
 {{address}}
 
-Subject: Offer of Employment – {{designation}}
+Subject: Offer of Employment for {{designation}}
 
 Dear {{name}},
 
@@ -105,7 +101,7 @@ Terms and conditions
 {{documents}}
 
 Acceptance of this offer
-This offer is open till {{validTill}} and lapses if it is not accepted by then. To accept, please read this letter on the NandiVex portal or through the link in the email that carried it, agree to the terms and conditions, and choose Accept. The offer is subject to verification of the information and documents you provide.
+This offer is open till {{validTill}} and lapses if it is not accepted by then. To accept, please read this letter on the NandiVex portal or through the link in the email that carried it, agree to the terms and conditions, and choose Accept. The offer is subject to verification of the information you provide.
 
 We look forward to welcoming you to the team.`,
   },
@@ -129,7 +125,7 @@ We look forward to welcoming you to the team.`,
 {{name}}
 {{address}}
 
-Subject: Letter of Appointment – {{designation}}
+Subject: Letter of Appointment for {{designation}}
 
 Dear {{name}},
 
@@ -192,6 +188,10 @@ export function documentsOf(body: string) {
   if (start < 0) return [] as string[];
   const end = lines.findIndex((l, i) => i > start && !l.trim());
   return lines.slice(start + 1, end < 0 ? undefined : end).map((l) => l.trim()).filter((l) => l.startsWith('•')).map((l) => l.slice(1).trim());
+}
+
+export function hasUnsupportedJoiningDocuments(body: string) {
+  return documentsOf(body).some((label) => !DOCUMENT_OPTIONS.some((option) => option.label === label));
 }
 
 /** The built-in terms and conditions, used until the company saves its own in the settings. */

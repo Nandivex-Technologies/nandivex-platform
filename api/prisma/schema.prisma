@@ -896,3 +896,11 @@ model HrSettings {
   updatedById String?
   updatedAt   DateTime @updatedAt
 }
+
+model HrRoleResponsibilities {
+  roleKey          String   @id
+  roleName         String
+  responsibilities String
+  updatedById      String
+  updatedAt        DateTime @updatedAt
+}

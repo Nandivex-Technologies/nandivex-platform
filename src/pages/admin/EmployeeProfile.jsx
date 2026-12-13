@@ -6,6 +6,7 @@ import { useToast } from '../../components/Toast.jsx';
 import Avatar from '../../components/Avatar.jsx';
 import EmployeeIdField from '../../components/EmployeeIdField.jsx';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import DatePicker from '../../components/DatePicker.jsx';
 import RoleSelect, { roleNameOk } from '../../components/RoleSelect.jsx';
 import { accessLabel, getEmployeeProfile, listLogins, resendEmployeeInvite, resetPassword, revealSecret, setEmployeeAccess, updateEmployee, updateEmployment } from '../../lib/employeesApi.js';
 import { TasksCard } from '../../components/tasks/PersonTasks.jsx';
@@ -140,6 +141,7 @@ function AccountCard({ id, p, onSaved }) {
 function EmploymentCard({ id, person, editable, onSaved }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [joiningDate, setJoiningDate] = useState(person.joiningDate);
   if (!editable) return (
     <Card title="Team details">
       <Item label="Designation" value={person.designation} />
@@ -151,7 +153,7 @@ function EmploymentCard({ id, person, editable, onSaved }) {
   async function save(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    const details = { designation: values.designation.trim(), reportingContact: values.reportingContact.trim(), joiningDate: values.joiningDate };
+    const details = { designation: values.designation.trim(), reportingContact: values.reportingContact.trim(), joiningDate };
     setBusy(true);
     try {
       await updateEmployment(id, { ...details, joiningDate: details.joiningDate || null });
@@ -176,10 +178,10 @@ function EmploymentCard({ id, person, editable, onSaved }) {
           <span>Reporting contact</span>
           <input name="reportingContact" defaultValue={person.reportingContact} maxLength={100} className="field" />
         </label>
-        <label className="space-y-1.5 text-sm font-semibold">
-          <span>Joining date</span>
-          <input name="joiningDate" type="date" defaultValue={person.joiningDate} className="field" />
-        </label>
+        <div>
+          <label htmlFor="employee-joining-date" className="mb-1.5 block text-sm font-semibold">Joining date</label>
+          <DatePicker id="employee-joining-date" value={joiningDate} onChange={setJoiningDate} max="2100-12-31" />
+        </div>
         <div className="flex items-end justify-end">
           <button type="submit" disabled={busy} className="btn-solid">{busy ? 'Saving…' : 'Save team details'}</button>
         </div>
@@ -329,8 +331,7 @@ export default function EmployeeProfile() {
             <Item label="Permanent address" value={permanent && <span className="whitespace-pre-line">{permanent}</span>} />
           </Card>
 
-          <Card title="PAN and bank details">
-            <Secret label="PAN number" saved={p.pan.saved} last4={p.pan.last4} load={() => revealSecret(id, 'pan')} />
+          <Card title="Bank details">
             <Item label="Account holder name" value={p.bank.holder} />
             <Item label="Bank name" value={p.bank.name} />
             <Secret label="Account number" saved={p.bank.accountSaved} last4={p.bank.accountLast4} load={() => revealSecret(id, 'bankAccount')} />

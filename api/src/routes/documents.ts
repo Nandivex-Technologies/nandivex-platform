@@ -1,16 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { HrDocument, Prisma, User } from '@prisma/client';
 import { z } from 'zod';
 import { clearSession, requireAuth, requireHr } from '../auth';
-import { getBlob } from '../blobStore';
+import { getBlob, putBlob } from '../blobStore';
 import { prisma } from '../db';
-import { renderLetter } from '../documentPdf';
-import { DEFAULT_TERMS, documentsOf, TEMPLATES, templateOf, termsOf, withTerms } from '../documentTemplates';
+import { renderLetter, type Letter } from '../documentPdf';
+import { rawBody } from '../rawBody';
+import { DEFAULT_TERMS, documentsOf, hasUnsupportedJoiningDocuments, TEMPLATES, templateOf, termsOf, withTerms } from '../documentTemplates';
 import { sendDocumentEmail } from '../mail';
 import { notify, notifyManagers } from '../notify';
-import { founderWrites, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema } from '../roles';
+import { canonicalRole, founderWrites, isManagerRole, isSuperAdmin, lettersFor, roleKey, roleNameSchema, SYSTEM_ROLES } from '../roles';
 
 /* HR issues letters independently of portal invitations. Legacy pending offers
    still let existing joiners finish their original sign-in flow. */
@@ -24,6 +25,7 @@ const DELIVERED = [...OPEN, 'accepted'];
 const today = () => new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
 const expired = (d: HrDocument) => Boolean(d.respondBy && d.respondBy < today());
 const fieldsOf = (d: HrDocument) => d.fields as Record<string, string>;
+const checklistError = 'Update and save the draft with the current joining checklist before sending.';
 
 /** What stops a person's two joining letters from being used together, or ''. */
 export function mismatch(letters: HrDocument[]) {
@@ -59,21 +61,39 @@ const dto = (d: HrDocument) => ({
   termsAgreedAt: d.termsAgreedAt?.toISOString() ?? null,
 });
 
-// The Founder's signature is kept with the private files, never in the code: the repository is public.
-const SIGNATURE_KEY = 'private/founder-signature.png';
-export const hasSignature = async () => Boolean(await getBlob(SIGNATURE_KEY));
+const LEGACY_SIGNATURE = 'private/founder-signature.png';
+const signatureKey = (id: string) => `private/hr-signatures/${id}.png`;
+const mayWriteLetters = (user: User) => isSuperAdmin(user.role) || user.isHr;
 
-const renderPdf = (d: HrDocument, signature: Buffer | null) => renderLetter({
+async function signerFor(id: string): Promise<Letter['signer']> {
+  const user = await prisma.user.findUnique({ where: { id }, select: { name: true, role: true } });
+  if (!user) return null;
+  const founder = isSuperAdmin(user.role);
+  return {
+    name: user.name,
+    title: founder ? 'Founder, NandiVex Technologies' : 'Human Resources, NandiVex Technologies',
+    signature: await getBlob(signatureKey(id)) ?? (founder ? await getBlob(LEGACY_SIGNATURE) : null),
+  };
+}
+
+const renderPdf = (d: HrDocument, signer: Letter['signer']) => renderLetter({
   reference: reference(d),
   title: templateOf(d.kind)?.title ?? 'Document',
   date: d.sentAt ?? d.createdAt,
   body: d.body,
-  signature,
+  signer,
+  preview: d.status === 'draft',
 });
 
 export async function pdfOf(d: HrDocument) {
   const issued = d.sentAt && await prisma.hrIssuedPdf.findUnique({ where: { documentId: d.id } });
-  return issued ? Buffer.from(issued.pdf) : renderPdf(d, await getBlob(SIGNATURE_KEY));
+  if (issued) return Buffer.from(issued.pdf);
+  if (d.sentAt) return renderPdf(d, {
+    name: 'Chandra Prakash Tiwari',
+    title: 'Founder, NandiVex Technologies',
+    signature: await getBlob(LEGACY_SIGNATURE),
+  });
+  return renderPdf(d, await signerFor(d.createdById));
 }
 
 export const fileName = (d: HrDocument) => `${templateOf(d.kind)?.title ?? 'Document'} - ${d.name}.pdf`.replace(/[^\w .()-]+/g, '').trim();
@@ -116,6 +136,7 @@ async function read(raw: unknown, by: User, ownId?: string) {
   if (missing) return { error: `Fill in "${missing.label}".` };
   if (/\{\{\w+\}\}/.test(d.body)) return { error: 'The letter still has an empty {{placeholder}}.' };
   if (!termsOf(d.body)) return { error: 'Keep the "Terms and conditions" heading with at least one "•" point under it.' };
+  if (hasUnsupportedJoiningDocuments(d.body)) return { error: checklistError };
   let person: { name: string; email: string };
   if (d.userId) {
     const found = await prisma.user.findUnique({ where: { id: d.userId }, select: { name: true, email: true, role: true, isHr: true } });
@@ -158,13 +179,14 @@ async function read(raw: unknown, by: User, ownId?: string) {
 // --- Sending and answering ----------------------------------------------------------------------
 
 /** Emails a draft with its private link and marks it sent. Null, and still a draft, when the email fails. */
-async function deliver(doc: HrDocument, email: string) {
-  const signature = await getBlob(SIGNATURE_KEY);
-  if (!signature) return null;
+async function deliver(doc: HrDocument, email: string, signer?: Letter['signer']) {
+  if (hasUnsupportedJoiningDocuments(doc.body)) return null;
+  const author = signer ?? await signerFor(doc.createdById);
+  if (!author?.signature) return null;
   const token = randomBytes(32).toString('base64url');
   const tokenHash = hash(token);
   const next = { ...doc, email, tokenHash, status: 'sent', sentAt: new Date() };
-  const pdf = await renderPdf(next, signature);
+  const pdf = await renderPdf(next, author);
   const claimed = await prisma.$transaction(async (tx) => {
     const changed = await tx.hrDocument.updateMany({
       where: { id: doc.id, status: 'draft', body: doc.body, email: doc.email, name: doc.name, respondBy: doc.respondBy },
@@ -287,12 +309,48 @@ documentsRouter.post('/:id/respond', async (req, res) => {
 
 documentsRouter.use(requireHr);
 
+documentsRouter.get('/signature', async (req, res) => {
+  if (!mayWriteLetters(req.user!)) return res.status(403).json({ error: 'Only HR and the Super Admin can manage a letter signature.' });
+  const signer = await signerFor(req.user!.id);
+  if (!signer?.signature) return res.status(404).json({ error: 'No signature uploaded.' });
+  return res.type('png').set('Cache-Control', 'private, no-store').send(signer.signature);
+});
+
+const SIGNATURE_LIMIT = 512 * 1024;
+const PNG_HEADER = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+documentsRouter.put('/signature', express.raw({ type: 'image/png', limit: SIGNATURE_LIMIT }), async (req, res) => {
+  if (!mayWriteLetters(req.user!)) return res.status(403).json({ error: 'Only HR and the Super Admin can manage a letter signature.' });
+  const png = rawBody(req);
+  if (!png || png.length < 33 || !png.subarray(0, PNG_HEADER.length).equals(PNG_HEADER)) {
+    return res.status(400).json({ error: 'Upload a PNG signature image.' });
+  }
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  if (width < 1 || height < 1 || width > 2400 || height > 1200) {
+    return res.status(400).json({ error: 'Use a signature image up to 2400 × 1200 pixels.' });
+  }
+  const me = req.user!;
+  // Confirm that the letter renderer can embed the upload before saving it.
+  try {
+    await renderLetter({ reference: 'SIGNATURE CHECK', title: 'Signature preview', date: new Date(), body: '', preview: true, signer: { name: me.name, title: '', signature: png } });
+  } catch {
+    return res.status(400).json({ error: 'This PNG could not be read. Export the signature again and retry.' });
+  }
+  await putBlob(signatureKey(me.id), png, 'image/png');
+  await prisma.auditLog.create({ data: { actorId: me.id, targetId: me.id, action: 'document_signature_upload' } });
+  return res.json({ ok: true });
+});
+
 documentsRouter.get('/people', async (req, res) => {
-  const people = await prisma.user.findMany({ select: { id: true, name: true, email: true, role: true, isHr: true }, orderBy: { name: 'asc' } });
+  const [people, saved, presets] = await Promise.all([
+    prisma.user.findMany({ select: { id: true, name: true, email: true, role: true, isHr: true }, orderBy: { name: 'asc' } }),
+    prisma.role.findMany({ orderBy: { name: 'asc' } }),
+    prisma.hrRoleResponsibilities.findMany({ select: { roleName: true }, orderBy: { roleName: 'asc' } }),
+  ]);
   // Who this person may write for, and the roles they may give a new joiner.
   const boss = isSuperAdmin(req.user!.role);
-  const saved = await prisma.role.findMany({ orderBy: { name: 'asc' } });
-  const roles = [...new Map([...(boss ? ['Co-Founder', 'Admin', 'HR'] : []), ...saved.map((r) => r.name)].map((r) => [roleKey(r), r])).values()]
+  const names = [...(boss ? ['Co-Founder', 'Admin', 'HR'] : []), ...presets.map((r) => r.roleName), ...saved.map((r) => r.name)];
+  const roles = [...new Map(names.map((r) => [roleKey(r), r])).values()]
     .filter((role) => !isSuperAdmin(role) && !refusal(req.user!, founderWrites({ role })));
   const mayWrite = people.filter((p) => p.id !== req.user!.id && !isSuperAdmin(p.role) && !refusal(req.user!, founderWrites(p)));
   res.json({ people: mayWrite.map(({ id, name, email, role }) => ({ id, name, email, role })), roles });
@@ -342,6 +400,7 @@ documentsRouter.get('/terms', async (_req, res) => {
 const termsBody = z.object({ terms: z.string().trim().min(1, 'Write the terms.').max(6000, 'Keep the terms under 6000 characters.') });
 
 documentsRouter.put('/terms', async (req, res) => {
+  if (!req.user!.isHr && !isSuperAdmin(req.user!.role)) return res.status(403).json({ error: 'Only HR or the Super Admin can update company terms.' });
   const parsed = termsBody.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   // One block of lines: a blank line would end the terms early.
@@ -354,15 +413,58 @@ documentsRouter.put('/terms', async (req, res) => {
 });
 
 documentsRouter.delete('/terms', async (req, res) => {
+  if (!req.user!.isHr && !isSuperAdmin(req.user!.role)) return res.status(403).json({ error: 'Only HR or the Super Admin can update company terms.' });
   await prisma.hrSettings.upsert({ where: { id: 1 }, create: { id: 1, terms: null, updatedById: req.user!.id }, update: { terms: null, updatedById: req.user!.id } });
   res.json({ terms: DEFAULT_TERMS, custom: false, builtIn: DEFAULT_TERMS });
+});
+
+documentsRouter.get('/role-responsibilities', async (req, res) => {
+  if (!mayWriteLetters(req.user!)) return res.status(403).json({ error: 'Only HR or the Super Admin can manage role responsibilities.' });
+  const [roles, configured] = await Promise.all([
+    prisma.role.findMany({ select: { name: true } }),
+    prisma.hrRoleResponsibilities.findMany(),
+  ]);
+  const presets = new Map(configured.map((preset) => [preset.roleKey, preset]));
+  const names = new Map([...configured.map((preset) => preset.roleName), ...roles.map((role) => role.name), ...SYSTEM_ROLES, 'HR']
+    .filter((role) => !isSuperAdmin(role))
+    .map((role) => [roleKey(role), role]));
+  res.json({ roles: [...names.values()].sort((a, b) => a.localeCompare(b)).map((role) => ({
+    role,
+    responsibilities: presets.get(roleKey(role))?.responsibilities ?? '',
+  })) });
+});
+
+const responsibilitiesBody = z.object({
+  role: roleNameSchema.transform(canonicalRole),
+  responsibilities: z.string()
+    .transform((value) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('\n'))
+    .pipe(z.string().max(2000, 'Keep responsibilities under 2,000 characters.')),
+});
+
+documentsRouter.put('/role-responsibilities', async (req, res) => {
+  if (!mayWriteLetters(req.user!)) return res.status(403).json({ error: 'Only HR or the Super Admin can manage role responsibilities.' });
+  const parsed = responsibilitiesBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const { role, responsibilities } = parsed.data;
+  if (isSuperAdmin(role)) return res.status(400).json({ error: 'This role does not use HR letters.' });
+  const key = roleKey(role);
+  const known = await prisma.role.findUnique({ where: { nameKey: key }, select: { name: true } });
+  const roleName = known?.name ?? role;
+  if (responsibilities) {
+    const preset = { roleName, responsibilities, updatedById: req.user!.id };
+    await prisma.hrRoleResponsibilities.upsert({ where: { roleKey: key }, create: { roleKey: key, ...preset }, update: preset });
+  } else {
+    await prisma.hrRoleResponsibilities.deleteMany({ where: { roleKey: key } });
+  }
+  res.json({ role: roleName, responsibilities });
 });
 
 documentsRouter.get('/', async (req, res) => {
   const rows = await prisma.hrDocument.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 });
   // Marks the letters this person can only read.
   const boss = isSuperAdmin(req.user!.role);
-  const users = await prisma.user.findMany({ select: { id: true, role: true, isHr: true, offerPending: true } });
+  const users = await prisma.user.findMany({ select: { id: true, name: true, role: true, isHr: true, offerPending: true } });
+  const preparers = new Map(users.map((user) => [user.id, user.name]));
   const guarded = new Set(users.filter(founderWrites).map((u) => u.id));
   const pending = new Set(users.filter((u) => u.offerPending).map((u) => u.id));
   res.json({ documents: rows.map((d) => {
@@ -370,25 +472,35 @@ documentsRouter.get('/', async (req, res) => {
     // locked: may not write or send it. The Founder can still withdraw or delete any letter.
     // waiting: an appointment letter that goes out by itself once the offer is accepted.
     const waiting = d.kind === 'appointment' && d.status === 'draft' && Boolean(d.userId && pending.has(d.userId));
-    return { ...dto(d), locked: Boolean(no), removable: boss || !no, waiting };
+    return { ...dto(d), preparer: preparers.get(d.createdById), locked: Boolean(no), removable: boss || !no, waiting };
   }) });
 });
 
 // The letter as it would come out, drawn from what is in the editor. Nothing is saved or sent.
 documentsRouter.post('/preview', async (req, res) => {
+  if (!mayWriteLetters(req.user!)) return res.status(403).json({ error: 'Only HR and the Super Admin can draft letters.' });
   const parsed = z.object({
     kind: z.string().refine((k) => Boolean(templateOf(k)), 'Choose a document.'),
     body: z.string().trim().min(1, 'Write the letter first.').max(12000, 'The letter is too long.'),
+    draftId: z.uuid().optional(),
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' });
-  const { kind, body } = parsed.data;
+  const { kind, body, draftId } = parsed.data;
+  let authorId = req.user!.id;
+  if (draftId) {
+    const draft = await prisma.hrDocument.findFirst({ where: { id: draftId, status: 'draft' } });
+    if (!draft) return res.status(404).json({ error: 'Draft not found.' });
+    const no = refusal(req.user!, await founderOnly(draft));
+    if (no) return res.status(403).json({ error: no });
+    authorId = draft.createdById;
+  }
   const template = templateOf(kind)!;
   const pdf = await renderLetter({
     reference: `NVX/${template.code}/${new Date().getFullYear()}/PREVIEW`,
     title: template.title,
     date: new Date(),
     body,
-    signature: await getBlob(SIGNATURE_KEY),
+    signer: await signerFor(authorId),
     preview: true,
   });
   res.type('application/pdf').set({ 'Cache-Control': 'no-store', 'Content-Disposition': 'inline; filename="Preview.pdf"' }).send(pdf);
@@ -419,11 +531,14 @@ documentsRouter.post('/:id/send', async (req, res) => {
   const existing = await prisma.hrDocument.findUnique({ where: { id: String(req.params.id) } });
   if (!existing) return res.status(404).json({ error: 'Not found.' });
   if (existing.status !== 'draft') return res.status(409).json({ error: 'This document has already been sent.' });
+  if (hasUnsupportedJoiningDocuments(existing.body)) return res.status(409).json({ error: checklistError });
   const no = refusal(req.user!, await founderOnly(existing));
   if (no) return res.status(403).json({ error: no });
   if (expired(existing)) return res.status(400).json({ error: 'The "open till" date has passed. Change it before sending.' });
-  // A letter must never go out unsigned.
-  if (!(await hasSignature())) return res.status(409).json({ error: "The Founder's signature is not set up on this server yet." });
+  const signer = await signerFor(existing.createdById);
+  if (!signer?.signature) {
+    return res.status(409).json({ error: signer ? `${signer.name} must upload their signature before this letter can be sent.` : 'The draft author is unavailable. Prepare a new draft with your own account.' });
+  }
   const person = existing.userId ? await prisma.user.findUnique({ where: { id: existing.userId } }) : null;
   if (!person && existing.kind !== 'offer') return res.status(409).json({ error: 'Add the person before issuing their appointment letter.' });
   if (!isManagerRole(req.user!.role) && (person?.id === req.user!.id || existing.email === req.user!.email)) return res.status(403).json({ error: 'Ask an admin to send your own letters.' });
@@ -434,7 +549,7 @@ documentsRouter.post('/:id/send', async (req, res) => {
   if (await prisma.hrDocument.findFirst({ where: { ...recipient, kind: existing.kind, status: { in: DELIVERED } } })) {
     return res.status(409).json({ error: `${existing.name} has already been sent this letter.` });
   }
-  const next = await deliver(existing, person?.email ?? existing.email);
+  const next = await deliver(existing, person?.email ?? existing.email, signer);
   if (!next) return res.status(502).json({ error: 'The letter could not be sent. Refresh and retry if it is still a draft.' });
   await audit(req.user!.id, next, 'document_send');
   res.json({ document: dto(next) });

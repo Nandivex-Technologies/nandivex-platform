@@ -60,6 +60,7 @@ const Storage = APP_ENABLED ? lazy(() => import('./pages/Storage.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 const Documents = APP_ENABLED ? lazy(() => import('./pages/Documents.jsx')) : null;
 const DocumentTerms = APP_ENABLED ? lazy(() => import('./pages/DocumentTerms.jsx')) : null;
+const RoleResponsibilities = APP_ENABLED ? lazy(() => import('./pages/RoleResponsibilities.jsx')) : null;
 const DocumentLink = APP_ENABLED ? lazy(() => import('./pages/DocumentLink.jsx')) : null;
 
 /* The tab title follows the page. index.html only carries a neutral fallback, so signed-in pages never say "Sign in". */
@@ -74,8 +75,10 @@ const TITLES = [
   ['/tasks/new', 'New task'],
   ['/tasks', 'Tasks'],
   ['/storage', 'Storage'],
-  ['/documents/terms', 'Default terms'],
-  ['/documents', 'Documents'],
+  ['/documents/terms', 'Company terms'],
+  ['/documents/role-responsibilities', 'Role responsibilities'],
+  ['/documents/new', 'New letter'],
+  ['/documents', 'HR letters'],
   ['/document', 'Your document'],
   ['/announcements', 'Announcements'],
   ['/issues', 'Issues'],
@@ -99,7 +102,8 @@ function TitleManager() {
   useEffect(() => {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
     const hit = TITLES.find(([p]) => (p === '/' ? path === '/' : path === p || path.startsWith(p + '/')));
-    document.title = hit ? `${hit[1]} | NandiVex` : 'NandiVex';
+    const title = /^\/documents\/[^/]+\/edit$/.test(path) ? 'Edit draft' : hit?.[1];
+    document.title = title ? `${title} | NandiVex` : 'NandiVex';
   }, [pathname]);
   return null;
 }
@@ -138,6 +142,9 @@ function App() {
                 <Route path="/storage" element={<Storage />} />
                 <Route path="/documents" element={<Documents />} />
                 <Route path="/documents/terms" element={<DocumentTerms />} />
+                <Route path="/documents/role-responsibilities" element={<RoleResponsibilities />} />
+                <Route path="/documents/new" element={<Documents editorMode="new" />} />
+                <Route path="/documents/:id/edit" element={<Documents editorMode="edit" />} />
                 <Route path="/issues" element={<Issues />} />
                 <Route path="/issues/new" element={<IssueNew />} />
                 <Route path="/issues/:id" element={<IssueDetail />} />
