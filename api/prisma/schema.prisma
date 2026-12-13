@@ -724,6 +724,15 @@ model Meeting {
   updatedAt     DateTime          @updatedAt
   recordings    MeetingRecording[]
   visits        MeetingVisit[]
+  messages      MeetingMessage[]
+  boards        MeetingBoard[]
+  // Set by the host while the meeting runs.
+  locked        Boolean           @default(false)
+  chatOff       Boolean           @default(false)
+  shareOff      Boolean           @default(false)
+  coHostIds     String[]          @default([])
+  // Put out of the meeting; they cannot come back while it is locked.
+  removedIds    String[]          @default([])
   attendees     MeetingAttendee[]
 
   @@index([startsAt])
@@ -742,6 +751,30 @@ model MeetingVisit {
   leftAt    DateTime?
 
   @@index([meetingId])
+}
+
+// The chat of a portal meeting, kept so it can be read afterwards.
+model MeetingMessage {
+  id        String   @id @default(uuid())
+  meetingId String
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String
+  name      String
+  text      String
+  sentAt    DateTime @default(now())
+
+  @@index([meetingId, sentAt])
+}
+
+// The whiteboard of a portal meeting, one row for each page with something on it.
+model MeetingBoard {
+  meetingId String
+  meeting   Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  page      Int
+  items     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([meetingId, page])
 }
 
 // The sound of a meeting held in the portal. Its organiser, Admins and the Super Admin may hear it.

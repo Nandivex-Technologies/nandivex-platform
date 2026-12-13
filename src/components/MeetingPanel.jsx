@@ -12,51 +12,65 @@ const heading = 'px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-mu
 const small = 'grid h-8 w-8 flex-none place-items-center rounded-full text-muted hover:bg-tint';
 
 /** A person who is in the room. The host and Super Admin can mute or remove the others. */
-function Here({ participant, person, host, handUp, moderate, pinned, onPin }) {
+function Here({ participant, person, host, coHost, handUp, moderate, pinned, onPin, onTask, onCoHost }) {
   const speaking = useIsSpeaking(participant);
   const muted = useIsMuted({ participant, source: Track.Source.Microphone });
+  const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  const other = !participant.isLocal;
+  const canRemove = moderate && other && !host;
+  const more = canRemove || onTask || (onCoHost && other && !host);
+  const action = 'flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[12px] font-semibold text-ink hover:border-accent hover:text-accent';
   const name = participant.name || 'Guest';
   return (
-    <li className="flex items-center gap-2 rounded-xl px-2 py-2 hover:bg-soft">
+    <li className="rounded-xl px-2 py-2 hover:bg-soft">
+      <div className="flex items-center gap-2">
       <Avatar user={person ?? { name }} path={`/employees/${participant.identity}/photo`} className={`${avatar} ${speaking ? 'ring-2 ring-accent ring-offset-2' : ''}`} />
-      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+      <span className="min-w-0 flex-1 break-words leading-tight text-[13.5px] font-medium">
         {name}
         {host && <span className="font-semibold text-accent"> (Host)</span>}
+        {coHost && <span className="font-semibold text-accent"> (Co-host)</span>}
         {participant.isLocal && <span className="text-muted"> (you)</span>}
       </span>
       {handUp && <span title="Hand raised"><Emoji e="✋" size={22} /></span>}
       {!asking && onPin && (
         <button type="button" onClick={onPin} aria-pressed={pinned} aria-label={pinned ? `Unpin ${name}` : `Pin ${name}`} title={pinned ? 'Unpin' : 'Pin to the big view'} className={`${small} ${pinned ? '!bg-accent !text-white' : ''}`}><Icon name="pin" size={15} /></button>
       )}
-      {asking ? (
-        <>
-          <button type="button" onClick={() => { setAsking(false); moderate.remove(participant.identity); }} className="rounded-full bg-red-600 px-3 py-1 text-[12px] font-semibold text-white">Remove</button>
-          <button type="button" onClick={() => setAsking(false)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-muted">Keep</button>
-        </>
-      ) : (
-        <>
-          {moderate && !participant.isLocal && !muted
-            ? <button type="button" onClick={() => moderate.mute(participant.identity)} aria-label={`Mute ${name}`} title={`Mute ${name}`} className={`${small} text-accent`}><Icon name="mic" size={16} /></button>
-            : <span className={`grid h-8 w-8 flex-none place-items-center ${muted ? 'text-red-500' : 'text-accent'}`} title={muted ? 'Muted' : 'Microphone on'}><Icon name={muted ? 'micOff' : 'mic'} size={16} /></span>}
-          {moderate && !participant.isLocal && <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${name}`} title={`Remove ${name}`} className={`${small} hover:text-red-600`}><Icon name="close" size={15} /></button>}
-        </>
+      {moderate && other && !muted
+        ? <button type="button" onClick={() => moderate.mute(participant.identity)} aria-label={`Mute ${name}`} title={`Mute ${name}`} className={`${small} text-accent`}><Icon name="mic" size={16} /></button>
+        : <span className={`grid h-8 w-8 flex-none place-items-center ${muted ? 'text-red-500' : 'text-accent'}`} title={muted ? 'Muted' : 'Microphone on'}><Icon name={muted ? 'micOff' : 'mic'} size={16} /></span>}
+      {more && <button type="button" onClick={() => { setOpen((v) => !v); setAsking(false); }} aria-expanded={open} aria-label={`More for ${name}`} title="More" className={small}><Icon name="more" size={16} /></button>}
+      </div>
+      {open && more && (
+        <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
+          {onTask && <button type="button" onClick={onTask} className={action}><Icon name="task" size={13} />Assign task</button>}
+          {onCoHost && other && !host && <button type="button" onClick={onCoHost} className={action}><Icon name="star" size={13} />{coHost ? 'Remove co-host' : 'Make co-host'}</button>}
+          {canRemove && !asking && <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${name}`} className={`${action} !text-red-600`}><Icon name="close" size={12} />Remove</button>}
+          {canRemove && asking && (
+            <>
+              <button type="button" onClick={() => { setAsking(false); setOpen(false); moderate.remove(participant.identity); }} className="rounded-full bg-red-600 px-3 py-1 text-[12px] font-semibold text-white">Yes, remove</button>
+              <button type="button" onClick={() => setAsking(false)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-muted">Keep</button>
+            </>
+          )}
+        </div>
       )}
     </li>
   );
 }
 
-export function People({ participants, attendees, hostId, hands, moderate, pinned, onPin }) {
+export function People({ participants, attendees, hostId, coHosts, hands, moderate, pinned, onPin, onTask, onCoHost, onAdd }) {
   const here = new Set(participants.map((p) => p.identity));
   const waiting = attendees.filter((a) => !here.has(a.id)).sort((a, b) => (b.id === hostId) - (a.id === hostId));
   return (
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+      {onAdd && <button type="button" onClick={onAdd} className="flex w-full items-center justify-center gap-2 rounded-full border border-line py-2 text-[13px] font-semibold text-accent hover:border-accent"><Icon name="addPerson" size={16} />Add people</button>}
       <div>
         <div className="flex items-center justify-between">
           <p className={heading}>In the meeting · {participants.length}</p>
           {moderate && participants.length > 1 && <button type="button" onClick={() => moderate.mute()} className="rounded-full px-2 pb-1 text-[12px] font-semibold text-accent hover:underline">Mute all</button>}
         </div>
-        <ul>{participants.map((p) => <Here key={p.identity} participant={p} person={attendees.find((a) => a.id === p.identity)} host={p.identity === hostId} handUp={!!hands[p.identity]} moderate={moderate} pinned={pinned === p.identity} onPin={participants.length > 1 ? () => onPin(p.identity) : undefined} />)}</ul>
+        <ul>{participants.map((p) => <Here key={p.identity} participant={p} person={attendees.find((a) => a.id === p.identity)} host={p.identity === hostId} coHost={coHosts.includes(p.identity)}
+          onTask={onTask && !p.isLocal && p.identity !== undefined ? () => onTask(p.identity) : undefined} onCoHost={onCoHost ? () => onCoHost(p.identity, !coHosts.includes(p.identity)) : undefined} handUp={!!hands[p.identity]} moderate={moderate} pinned={pinned === p.identity} onPin={participants.length > 1 ? () => onPin(p.identity) : undefined} />)}</ul>
       </div>
       {waiting.length > 0 && (
         <div>
@@ -107,7 +121,7 @@ function Message({ message, hostId, reactions, onReact, me }) {
   );
 }
 
-export function Chat({ chat, hostId, reactions, onReact, me }) {
+export function Chat({ chat, hostId, reactions, onReact, me, off, onSent }) {
   const [text, setText] = useState('');
   const [picking, setPicking] = useState(false);
   const end = useRef(null);
@@ -116,9 +130,10 @@ export function Chat({ chat, hostId, reactions, onReact, me }) {
   async function submit(e) {
     e.preventDefault();
     const message = text.trim();
-    if (!message) return;
+    if (!message || off) return;
     setPicking(false);
     await chat.send(message);
+    onSent(message);
     setText('');
   }
   return (
@@ -127,14 +142,15 @@ export function Chat({ chat, hostId, reactions, onReact, me }) {
         {chat.chatMessages.length === 0 && (
           <li className="flex flex-col items-center gap-3 py-10 text-center text-[13px] text-muted">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-tint text-accent-dark"><Icon name="chat" /></span>
-            No messages yet. Messages are gone when the meeting ends.
+            No messages yet. Messages are saved with the meeting.
           </li>
         )}
         {chat.chatMessages.map((m) => <Message key={m.id} message={m} hostId={hostId} reactions={reactions[m.id]} onReact={onReact} me={me} />)}
         <li ref={end} />
       </ul>
-      {picking && <EmojiGrid emojis={EMOJIS} onPick={(e) => { setText((t) => t + e); input.current?.focus(); }} className="flex max-h-32 flex-wrap overflow-y-auto border-t border-line p-2" />}
-      <form onSubmit={submit} className="flex items-center gap-2 border-t border-line p-3">
+      {off && <p className="border-t border-line px-4 py-3 text-center text-[12.5px] font-semibold text-muted">The host turned chat off.</p>}
+      {!off && picking && <EmojiGrid emojis={EMOJIS} onPick={(e) => { setText((t) => t + e); input.current?.focus(); }} className="flex max-h-32 flex-wrap overflow-y-auto border-t border-line p-2" />}
+      <form onSubmit={submit} className={`items-center gap-2 border-t border-line p-3 ${off ? 'hidden' : 'flex'}`}>
         <button type="button" onClick={() => setPicking((v) => !v)} aria-label="Add an emoji" aria-expanded={picking} className={`${small} ${picking ? 'bg-tint text-accent' : ''}`}><Icon name="smile" size={18} /></button>
         <input ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Message everyone" aria-label="Message" className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-accent sm:text-[13.5px]" />
         <button type="submit" disabled={chat.isSending || !text.trim()} aria-label="Send" className={`grid h-10 w-10 flex-none place-items-center rounded-full disabled:opacity-40 ${lit}`}><Icon name="send" size={16} /></button>

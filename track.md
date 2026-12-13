@@ -311,3 +311,31 @@
 [2026-12-13 00:21:34 IST] [Claude] Merged PR #132 (meeting upgrades and attendance) and deployed to app.nandivex.com; API health and migration checked.
 [2026-12-13 00:47:42 IST] [Claude] Meetings polish (lobby camera restart fix, delete dialog text, no outside link, time now, early join only for organiser and managers, invite photos, custom device dropdowns, new icons and emoji, hand and signal colours); tested locally, not committed or deployed.
 [2026-12-13 00:55:02 IST] [Claude] Meetings layout (tiles resize with the number of people, pin, full screen and back, layout choice, floating window, hide own video, hold Space to talk, lower all hands, join notices at top); tested locally, not committed or deployed.
+[2026-12-13 00:59:18 IST] [Claude] Merged PR #133 (meeting layout and polish) and deployed to app.nandivex.com.
+[2026-12-13 01:05:15 IST] [Claude] Meetings on phones: More menu was drawn off screen, and a refresh showed Disconnected while connecting; both fixed on branch fix/meeting-phone, not committed or deployed.
+[2026-12-13 01:15:52 IST] [Claude] Meetings tools (assign a task from the meeting, late and refresh handling in attendance, CSV, saved chat, co-host, lock, chat and screen share switches, add people, test sound) plus the phone fixes; branch feature/meeting-tools, tested locally, not committed or deployed.
+[2026-12-13 07:27:25 IST] [Claude] Removed the test sound button and the microphone level bar from the meeting lobby (not committed or deployed).
+[2026-12-13 07:28:20 IST] [Claude] Removed the recording notice from the meeting lobby (the recording badge in the room stays).
+[2026-12-13 07:32:22 IST] [Claude] Assign a task now opens in the meeting side panel instead of a popup; the date calendar no longer gets cut off in popups or the panel (local only).
+[2026-12-13 07:34:27 IST] [Claude] Meeting controls from the More menu are now buttons in the bottom bar on wide screens (phones keep More); local only.
+[2026-12-13 07:36:30 IST] [Claude] Meeting bottom bar buttons are grouped by kind with a divider between groups (local only).
+[2026-12-13 07:37:43 IST] [Claude] Meeting bottom bar now spans the full width on wide screens (local only).
+[2026-12-13 07:40:22 IST] [Claude] Meeting side panel slides in and out; People, Chat, Task and Add people are separate panels toggled by their buttons (local only).
+[2026-12-13 07:42:47 IST] [Claude] Share screen now asks in the side panel first (screen, window or tab); cancelling the browser box no longer shows a camera/microphone warning (local only).
+[2026-12-13 07:44:47 IST] [Claude] Removed the share chooser from the side panel; Share screen opens the browser box directly again. The fix for the cancel warning stays.
+[2026-12-13 07:47:33 IST] [Claude] Removed the small floating window option from meetings (local only).
+[2026-12-13 07:48:24 IST] [Claude] Turned off the browser picture-in-picture button on meeting videos (local only).
+[2026-12-13 07:51:32 IST] [Claude] Added a shared whiteboard in meetings (pen, shapes, text, eraser, undo, save as picture; synced between participants, not stored). Local only.
+[2026-12-13 07:54:14 IST] [Claude] Whiteboard has pages, and only one person draws at a time (take, Done, host take over); the others follow the same page. Local only.
+[2026-12-13 07:55:03 IST] [Claude] The whiteboard shows on the board who is using it (local only).
+[2026-12-13 07:57:16 IST] [Claude] Whiteboard fills the stage width on wide screens and shows who is using it in the toolbar (local only).
+[2026-12-13 07:59:12 IST] [Claude] Whiteboard: move tool, edit text by double-click, empty text boxes vanish, undo reverses moves and edits (local only).
+[2026-12-13 07:59:35 IST] [Claude] Whiteboard move tool now shows as a cursor (local only).
+[2026-12-13 08:17:42 IST] [Claude] Whiteboard: sticky notes, tables, pictures (pick a file or paste), resize and delete; board is saved per page and shown on past meetings (new MeetingBoard table and migration). Local only.
+[2026-12-13 08:20:18 IST] [Claude] Past meeting card: attendance, recording, whiteboard and chat are tabs in one box; attendance is a table. Local only.
+[2026-12-13 08:21:37 IST] [Claude] Meeting recordings play in a portal-styled player (seek, 10 s jumps, speed, mute, download). Local only.
+[2026-12-13 08:25:29 IST] [Claude] Meeting bar: mic, camera, share, react, hand, board, more and leave in the middle; people and chat on the right; the rest (view, meeting, host controls) under More. Local only.
+[2026-12-13 08:30:58 IST] [Claude] Meeting sounds (join, leave, chat, raised hand, reaction, whiteboard), switchable under More, and soft animations that respect reduced motion. Local only.
+[2026-12-13 08:33:33 IST] [Claude] Ending a meeting no longer shows the call library closing messages as errors. Local only.
+[2026-12-13 08:35:21 IST] [Claude] Removed the unfinished agenda timer (API, tests, schema column and its migration); local database cleaned. Local only.
+[2026-12-13 08:37:40 IST] [Claude] Committing the meeting tools and UI work for release (approved by the user).

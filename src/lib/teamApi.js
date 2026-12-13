@@ -76,6 +76,12 @@ export const removeFromMeeting = (id, identity) => api(`/meetings/${id}/remove`,
 export const meetingRecording = (id, recordingId) => apiBlob(`/meetings/${id}/recordings/${recordingId}`);
 export const listMeetingPeople = () => api('/meetings/people').then((r) => r.people);
 export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
+export const setMeetingControls = (id, patch) => api(`/meetings/${id}/controls`, { method: 'POST', body: patch }).then((r) => r.controls);
+export const inviteToMeeting = (id, userIds) => api(`/meetings/${id}/invite`, { method: 'POST', body: { userIds } }).then((r) => r.added);
+export const saveMeetingChat = (id, text) => api(`/meetings/${id}/chat`, { method: 'POST', body: { text } });
+export const getMeetingChat = (id) => api(`/meetings/${id}/chat`).then((r) => r.messages);
+export const saveMeetingBoard = (id, page, items) => api(`/meetings/${id}/board/${page}`, { method: 'PUT', body: { items } });
+export const getMeetingBoard = (id) => api(`/meetings/${id}/board`).then((r) => r.pages);
 export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });
 export const approveMeeting = (id) => api(`/meetings/${id}/approve`, { method: 'POST' });
 export const rejectMeeting = (id, note) => api(`/meetings/${id}/reject`, { method: 'POST', body: { note } });

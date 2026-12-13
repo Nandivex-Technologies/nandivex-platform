@@ -21,9 +21,16 @@ test('founders, co-founders and admins need no approval for a meeting', () => {
 test('attendance counts joins and walk-outs, not the end of the meeting, and names who never came', () => {
   const t = (m: number) => new Date(Date.UTC(2026, 0, 1, 10, m));
   const visit = (userId: string, from: number, to: number | null) => ({ userId, name: userId, joinedAt: t(from), leftAt: to === null ? null : t(to) });
-  const report = attendance([visit('a', 12, 30), visit('a', 0, 10), visit('b', 5, null)], [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], t(30));
+  const report = attendance([visit('a', 12, 30), visit('a', 0, 10), visit('b', 5, null)], [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], t(0), t(30));
   const [a, b] = report.people;
   assert.deepEqual([a.joins, a.left, a.seconds, a.firstJoinedAt], [2, 1, 28 * 60, t(0).toISOString()]);
   assert.deepEqual([b.joins, b.left, b.seconds], [1, 0, 25 * 60]);
   assert.deepEqual(report.missing, [{ id: 'c', name: 'C' }]);
+});
+
+test('a refresh within a minute is not counted as leaving, and lateness is from the start time', () => {
+  const t = (s: number) => new Date(Date.UTC(2026, 0, 1, 10, 0, s));
+  const visit = (from: number, to: number) => ({ userId: 'a', name: 'a', joinedAt: t(from), leftAt: t(to) });
+  const [a] = attendance([visit(600, 900), visit(930, 1200)], [], t(0), t(1200)).people;
+  assert.deepEqual([a.joins, a.left, a.seconds, a.lateMinutes], [1, 0, 600, 10]);
 });
