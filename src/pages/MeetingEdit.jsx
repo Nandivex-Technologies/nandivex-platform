@@ -120,6 +120,6 @@ export default function MeetingEdit() {
   }, [id]);
 
   if (!id) return <MeetingForm />;
-  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || 'This meeting is already approved. Ask the Super Admin, a Co-Founder or an Admin to change it.'}</p>;
+  if (error || (meeting && !meeting.canManage)) return <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error || (meeting.started ? 'The meeting time has come, so it can no longer be changed.' : 'This meeting is already approved. Ask the Super Admin, a Co-Founder or an Admin to change it.')}</p>;
   return meeting ? <MeetingForm key={meeting.id} meeting={meeting} /> : <LoadingSkeleton />;
 }

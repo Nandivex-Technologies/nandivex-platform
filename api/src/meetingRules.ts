@@ -31,6 +31,11 @@ export function meetingEnded(m: MeetingState & { minutes: number }, now = Date.n
   return m.startsAt.getTime() + m.minutes * 60_000 < now;
 }
 
+/** An approved meeting whose time has come can no longer be edited. It can still be cancelled. */
+export function meetingStarted(m: MeetingState, now = Date.now()) {
+  return m.status === 'approved' && m.startsAt.getTime() <= now;
+}
+
 export type Visit = { userId: string; name: string; joinedAt: Date; leftAt: Date | null };
 type Invited = { id: string; name: string };
 // Everyone still inside when the meeting ends is closed at that moment; that is not walking out.
