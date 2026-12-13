@@ -2,9 +2,10 @@ import { useState } from 'react';
 import MeetingAttendance from './MeetingAttendance.jsx';
 import MeetingBoardLog from './MeetingBoardLog.jsx';
 import MeetingChatLog from './MeetingChatLog.jsx';
+import MeetingPollLog from './MeetingPollLog.jsx';
 import MeetingRecordings from './MeetingRecordings.jsx';
 
-/** What a meeting left behind, one tab for each: who came, the recording, the whiteboard and the chat.
+/** What a meeting left behind, one tab for each: who came, the recording, the whiteboard, the chat and the polls.
     Nothing is opened until it is asked for; a second press on the open tab closes it. */
 export default function MeetingRecord({ meeting: m, past }) {
   const [open, setOpen] = useState(null);
@@ -13,6 +14,7 @@ export default function MeetingRecord({ meeting: m, past }) {
     m.recordings?.length > 0 && { id: 'recording', label: 'Recording', note: m.recordings.length > 1 ? m.recordings.length : null },
     past && m.boardPages > 0 && { id: 'board', label: 'Whiteboard', note: m.boardPages },
     past && m.messages > 0 && { id: 'chat', label: 'Chat', note: m.messages },
+    past && m.polls > 0 && { id: 'polls', label: 'Polls', note: m.polls },
   ].filter(Boolean);
   if (!tabs.length) return null;
   const shown = tabs.find((t) => t.id === open)?.id;
@@ -33,6 +35,7 @@ export default function MeetingRecord({ meeting: m, past }) {
           {shown === 'recording' && <MeetingRecordings meetingId={m.id} recordings={m.recordings} title={m.title} />}
           {shown === 'board' && <MeetingBoardLog meetingId={m.id} title={m.title} />}
           {shown === 'chat' && <MeetingChatLog meetingId={m.id} />}
+          {shown === 'polls' && <MeetingPollLog meetingId={m.id} />}
         </div>
       )}
     </section>

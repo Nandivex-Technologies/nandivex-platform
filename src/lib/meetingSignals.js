@@ -68,6 +68,9 @@ export function useMeetingSignals(moderators) {
   sender.current = send;
   const publish = useCallback((data) => { sender.current(new TextEncoder().encode(JSON.stringify(data)), { reliable: true }).catch(() => {}); }, []);
 
+  // You hear yourself arrive, so you know at once that the meeting's sounds reach you.
+  useEffect(() => { play('join'); }, []);
+
   useEffect(() => {
     const joined = (p) => {
       play('join');

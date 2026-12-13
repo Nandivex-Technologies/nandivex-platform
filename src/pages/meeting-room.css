@@ -33,6 +33,12 @@
 @media (max-width: 639px) {
   .meeting-room[data-lk-theme='default'] .meeting-leave { height: 40px; padding: 0 11px; }
 }
+/* A phone's bar holds nine buttons in one line. */
+@media (max-width: 419px) {
+  .meeting-room .meeting-bar { column-gap: 2px; padding-left: 4px; padding-right: 4px; }
+  .meeting-room .meeting-bar button[aria-label] { width: 36px; height: 36px; }
+  .meeting-room[data-lk-theme='default'] .meeting-bar .meeting-leave { width: 36px; height: 36px; padding: 0; justify-content: center; }
+}
 
 /* Signal strength, top right of each person. */
 .meeting-room .meeting-quality {

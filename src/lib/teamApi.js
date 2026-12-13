@@ -82,6 +82,10 @@ export const saveMeetingChat = (id, text) => api(`/meetings/${id}/chat`, { metho
 export const getMeetingChat = (id) => api(`/meetings/${id}/chat`).then((r) => r.messages);
 export const saveMeetingBoard = (id, page, items) => api(`/meetings/${id}/board/${page}`, { method: 'PUT', body: { items } });
 export const getMeetingBoard = (id) => api(`/meetings/${id}/board`).then((r) => r.pages);
+export const getMeetingPolls = (id) => api(`/meetings/${id}/polls`);
+export const startMeetingPoll = (id, question, options) => api(`/meetings/${id}/polls`, { method: 'POST', body: { question, options } });
+export const voteMeetingPoll = (id, pollId, option) => api(`/meetings/${id}/polls/${pollId}/vote`, { method: 'POST', body: { option } });
+export const closeMeetingPoll = (id, pollId) => api(`/meetings/${id}/polls/${pollId}/close`, { method: 'POST' });
 export const cancelMeeting = (id) => api(`/meetings/${id}`, { method: 'DELETE' });
 export const approveMeeting = (id) => api(`/meetings/${id}/approve`, { method: 'POST' });
 export const rejectMeeting = (id, note) => api(`/meetings/${id}/reject`, { method: 'POST', body: { note } });
