@@ -77,6 +77,7 @@ export const meetingRecording = (id, recordingId) => apiBlob(`/meetings/${id}/re
 export const listMeetingPeople = () => api('/meetings/people').then((r) => r.people);
 export const saveMeeting = (id, values) => api(id ? `/meetings/${id}` : '/meetings', { method: id ? 'PUT' : 'POST', body: values });
 export const setMeetingControls = (id, patch) => api(`/meetings/${id}/controls`, { method: 'POST', body: patch }).then((r) => r.controls);
+export const setMeetingSound = (id, patch) => api(`/meetings/${id}/sound`, { method: 'POST', body: patch }).then((r) => r.controls);
 export const inviteToMeeting = (id, userIds) => api(`/meetings/${id}/invite`, { method: 'POST', body: { userIds } }).then((r) => r.added);
 export const saveMeetingChat = (id, text) => api(`/meetings/${id}/chat`, { method: 'POST', body: { text } });
 export const getMeetingChat = (id) => api(`/meetings/${id}/chat`).then((r) => r.messages);

@@ -47,7 +47,7 @@ export async function removeFromRoom(meetingId: string, identity: string) {
   await rooms?.removeParticipant(roomName(meetingId), identity).catch(() => {});
 }
 
-export type Controls = { locked: boolean; chatOff: boolean; shareOff: boolean; coHosts: string[] };
+export type Controls = { locked: boolean; chatOff: boolean; shareOff: boolean; coHosts: string[]; voiceBoost: boolean; noiseCancel: boolean };
 
 /** What a person may send when the host has turned screen sharing off for others. */
 export const CAMERA_AND_MIC = [TrackSource.CAMERA, TrackSource.MICROPHONE];

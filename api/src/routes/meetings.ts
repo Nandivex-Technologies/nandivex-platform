@@ -45,9 +45,11 @@ const mayModerate = (m: Row, me: Me) => mayRun(m, me) || m.coHostIds.includes(me
 const moderatorsOf = (m: Row) => [...(m.createdById ? [m.createdById] : []), ...m.coHostIds, ...m.attendees.filter((a) => isSuperAdmin(a.user.role)).map((a) => a.userId)];
 /** Polls are asked and ended by the host, the Super Admin, Co-Founders and Admins. */
 const mayPoll = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
+/** Voice boost and noise cancellation are set by the host, the Super Admin, Co-Founders and Admins. */
+const mayTune = (m: Row, me: Me) => m.createdById === me.id || isMeetingApprover(me.role);
 /** The link for people outside is given out by those who run the meeting, and by managers. */
 const mayInviteGuests = (m: Row, me: Me) => roomsOn && !m.link && !m.endedAt && m.status === 'approved' && (mayModerate(m, me) || isMeetingApprover(me.role));
-const controlsOf = (m: Row) => ({ locked: m.locked, chatOff: m.chatOff, shareOff: m.shareOff, coHosts: m.coHostIds });
+const controlsOf = (m: Row) => ({ locked: m.locked, chatOff: m.chatOff, shareOff: m.shareOff, coHosts: m.coHostIds, voiceBoost: m.voiceBoost, noiseCancel: m.noiseCancel });
 /** The chat is for the people invited and those who may hear the recording. */
 const mayRead = (m: Row, me: Me) => mayHear(m, me) || m.attendees.some((a) => a.userId === me.id);
 /** Recordings are for the organiser, Admins, Co-Founders and the Super Admin. */
@@ -238,7 +240,7 @@ meetingsRouter.post('/:id/join', async (req, res) => {
   const pass = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, { identity: me.id, name: me.name, ttl: '10m' });
   const noShare = found.shareOff && !moderatorsOf(found).includes(me.id);
   pass.addGrant({ roomJoin: true, room: roomName(found.id), ...(noShare ? { canPublishSources: CAMERA_AND_MIC } : {}) });
-  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), controls: controlsOf(found), recorded: recordingOn, attendees: attendeesOf(found), canInviteGuests: mayInviteGuests(found, me) });
+  res.json({ url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: mayRun(found, me), controls: controlsOf(found), recorded: recordingOn, attendees: attendeesOf(found), canInviteGuests: mayInviteGuests(found, me), canTune: mayTune(found, me) });
 });
 
 /** The secret part of the guest link, made the first time it is asked for. `reset` makes a new one, so the old link stops. */
@@ -298,6 +300,19 @@ async function moderated(req: express.Request, res: express.Response) {
   if (found.endedAt) { res.status(409).json({ error: 'This meeting has ended.' }); return null; }
   return found;
 }
+
+/** How the meeting sounds, for everyone in it, also while it runs. */
+meetingsRouter.post('/:id/sound', async (req, res) => {
+  const found = await findVisible(String(req.params.id), req.user!);
+  if (!found) return res.status(404).json({ error: 'Meeting not found.' });
+  if (!mayTune(found, req.user!)) return res.status(403).json({ error: 'Only the host or an admin can change the sound.' });
+  if (found.endedAt) return res.status(409).json({ error: 'This meeting has ended.' });
+  const parsed = z.object({ voiceBoost: z.boolean().optional(), noiseCancel: z.boolean().optional() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Check the request.' });
+  const saved = await prisma.meeting.update({ where: { id: found.id }, data: parsed.data, include });
+  await applyControls(saved.id, controlsOf(saved), moderatorsOf(saved));
+  res.json({ controls: controlsOf(saved) });
+});
 
 /** Lock, chat, screen sharing and co-hosts. */
 meetingsRouter.post('/:id/controls', async (req, res) => {

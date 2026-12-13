@@ -64,7 +64,7 @@ guestMeetingsRouter.post('/:id/join', async (req, res) => {
   // The list of people invited stays inside the company.
   res.json({
     url: config.LIVEKIT_URL, token: await pass.toJwt(), title: found.title, startsAt: found.startsAt.toISOString(), hostId: found.createdById, canEnd: false,
-    controls: { locked: found.locked, chatOff: found.chatOff, shareOff: found.shareOff, coHosts: found.coHostIds }, recorded: recordingOn, attendees: [],
+    controls: { locked: found.locked, chatOff: found.chatOff, shareOff: found.shareOff, coHosts: found.coHostIds, voiceBoost: found.voiceBoost, noiseCancel: found.noiseCancel }, recorded: recordingOn, attendees: [],
   });
 });
 

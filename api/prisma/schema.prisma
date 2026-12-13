@@ -731,6 +731,9 @@ model Meeting {
   locked        Boolean           @default(false)
   chatOff       Boolean           @default(false)
   shareOff      Boolean           @default(false)
+  // How everyone hears and is heard: voices played louder than sent, and the browser's noise cancellation.
+  voiceBoost    Boolean           @default(true)
+  noiseCancel   Boolean           @default(true)
   // The secret part of the link for people outside the company. Whoever has it joins as a guest; none until asked for.
   guestKey      String?
   coHostIds     String[]          @default([])
