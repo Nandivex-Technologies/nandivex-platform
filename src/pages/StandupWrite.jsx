@@ -87,7 +87,7 @@ function MyUpdate({ mine, previous }) {
         <textarea value={draft.plan} onChange={(e) => setDraft((d) => ({ ...d, plan: e.target.value }))} rows={3} maxLength={2000} className="field resize-y" />
       </label>
       <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold">Anything blocking you? <span className="font-normal text-muted">(optional)</span></span>
+        <span className="mb-1.5 block text-sm font-semibold">Blockers or changes to availability <span className="font-normal text-muted">(optional)</span></span>
         <textarea value={draft.blockers} onChange={(e) => setDraft((d) => ({ ...d, blockers: e.target.value }))} rows={2} maxLength={2000} className="field resize-y" />
       </label>
       {kept.length > 0 && (

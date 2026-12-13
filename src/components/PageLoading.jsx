@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import LoadingSkeleton, { Skeleton } from './LoadingSkeleton.jsx';
 
-const authRoutes = new Set(['/', '/forgot-password', '/reset-password', '/change-password']);
+const authRoutes = new Set(['/', '/forgot-password', '/reset-password', '/change-password', '/accept-invite']);
 const standardPath = (pathname) => pathname.toLowerCase().replace(/\/+$/, '') || '/';
 
 export function PageContentLoading() {

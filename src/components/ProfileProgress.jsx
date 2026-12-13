@@ -6,8 +6,6 @@ export function checklist(p, hasPhoto) {
     { label: 'Date of birth', done: !!p.dateOfBirth },
     { label: 'Mobile number', done: !!p.phone },
     { label: 'Current address', done: addressed },
-    { label: 'PAN number', done: p.pan.saved },
-    { label: 'Bank details', done: !!(p.bank.accountSaved && p.bank.ifsc && p.bank.holder) },
   ];
 }
 

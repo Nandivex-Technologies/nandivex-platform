@@ -27,16 +27,11 @@ export interface Template {
   body: string;
 }
 
-const UNPAID = 'There is no salary or stipend for the first two (2) months from your joining date, as set out in the company rules and terms. Compensation after this period will be as confirmed to you in writing.';
 
 /** What the joiner may be asked to bring. The sender chooses which ones, if any. */
 export const DOCUMENT_OPTIONS = [
-  { key: 'identity', label: 'Government photo identity and address proof (for example, Aadhaar)' },
-  { key: 'pan', label: 'PAN card' },
   { key: 'education', label: 'Educational certificates and mark sheets' },
-  { key: 'previous', label: 'Relieving letter and recent salary slips from your previous employer, if any' },
-  { key: 'photos', label: 'Two passport-size photographs' },
-  { key: 'bank', label: 'Bank account details (a cancelled cheque or passbook copy)' },
+  { key: 'previous', label: 'Relieving letter from your previous employer, if any' },
 ];
 export const DOCUMENTS_HEADING = 'Documents to bring on joining';
 
@@ -45,7 +40,7 @@ const location: Field = { key: 'location', label: 'Work location', type: 'select
 const reportingTo: Field = { key: 'reportingTo', label: 'Reporting to', type: 'text', default: 'Chandra Prakash Tiwari, Founder' };
 const responsibilities: Field = { key: 'responsibilities', label: 'Responsibilities (one on each line, optional)', type: 'textarea', optional: true };
 const address: Field = { key: 'address', label: 'Candidate address (optional)', type: 'textarea', optional: true };
-const compensation: Field = { key: 'compensation', label: 'Compensation (add the CTC here if it is decided)', type: 'textarea', default: UNPAID };
+const compensation: Field = { key: 'compensation', label: 'Agreed compensation terms (optional)', type: 'textarea', optional: true };
 const probation: Field = { key: 'probation', label: 'Probation period', type: 'text', default: '3 months' };
 const noticePeriod: Field = { key: 'noticePeriod', label: 'Notice period', type: 'text', default: '30 days' };
 
@@ -74,7 +69,7 @@ export const TEMPLATES: Template[] = [
 {{name}}
 {{address}}
 
-Subject: Offer of Employment – {{designation}}
+Subject: Offer of Employment for {{designation}}
 
 Dear {{name}},
 
@@ -95,11 +90,10 @@ Terms and conditions
 • Confidentiality: keep all company, client and user information confidential, during and after your time with us, and share it only with written permission.
 • Ownership of work: code, designs, documents, inventions and other work you create for the company belong to NandiVex Technologies.
 • Conduct: behave professionally and respectfully. Harassment, discrimination or dishonesty will not be accepted.
-• Hours and availability: be available during the working hours agreed with your reporting manager, join scheduled meetings and keep your work updated, including when working remotely.
+• Hours and availability: Agree on deadlines and availability with your reporting contact. Share progress, blockers and changes to availability asynchronously, and join meetings you have committed to.
 • Systems and data security: use company accounts, devices and data only for company work, protect your passwords and report any suspected breach at once.
 • No conflicting work: do not take up other employment, freelance or competing work without written permission.
 • Probation: you will be on probation for {{probation}}. Confirmation is given in writing after a review, and the company may extend the period in writing.
-• Compensation: your pay, including any initial unpaid period, is as stated in the key terms above.
 • Notice and handover: either side may end the employment with {{noticePeriod}} written notice. On leaving, hand over your work and return all company property and access.
 • Misconduct: the company may end the employment without notice for misconduct or a serious breach of these terms.
 • Policies: follow the company's rules and policies as updated from time to time.
@@ -107,7 +101,7 @@ Terms and conditions
 {{documents}}
 
 Acceptance of this offer
-This offer is open till {{validTill}} and lapses if it is not accepted by then. To accept, please read this letter on the NandiVex portal or through the link in the email that carried it, agree to the terms and conditions, and choose Accept. The offer is subject to verification of the information and documents you provide.
+This offer is open till {{validTill}} and lapses if it is not accepted by then. To accept, please read this letter on the NandiVex portal or through the link in the email that carried it, agree to the terms and conditions, and choose Accept. The offer is subject to verification of the information you provide.
 
 We look forward to welcoming you to the team.`,
   },
@@ -131,7 +125,7 @@ We look forward to welcoming you to the team.`,
 {{name}}
 {{address}}
 
-Subject: Letter of Appointment – {{designation}}
+Subject: Letter of Appointment for {{designation}}
 
 Dear {{name}},
 
@@ -158,11 +152,10 @@ Terms and conditions
 • Confidentiality: keep all company, client and user information confidential, during and after your time with us, and share it only with written permission.
 • Ownership of work: code, designs, documents, inventions and other work you create for the company belong to NandiVex Technologies.
 • Conduct: behave professionally and respectfully. Harassment, discrimination or dishonesty will not be accepted.
-• Hours and availability: be available during the working hours agreed with your reporting manager, join scheduled meetings and keep your work updated, including when working remotely.
+• Hours and availability: Agree on deadlines and availability with your reporting contact. Share progress, blockers and changes to availability asynchronously, and join meetings you have committed to.
 • Systems and data security: use company accounts, devices and data only for company work, protect your passwords and report any suspected breach at once.
 • No conflicting work: do not take up other employment, freelance or competing work without written permission.
 • Probation: you will be on probation for {{probation}}. Confirmation is given in writing after a review, and the company may extend the period in writing.
-• Compensation: your pay, including any initial unpaid period, is as stated in the key terms above.
 • Notice and handover: either side may end the employment with {{noticePeriod}} written notice. On leaving, hand over your work and return all company property and access.
 • Misconduct: the company may end the employment without notice for misconduct or a serious breach of these terms.
 • Policies: follow the company's rules and policies as updated from time to time.
@@ -195,6 +188,10 @@ export function documentsOf(body: string) {
   if (start < 0) return [] as string[];
   const end = lines.findIndex((l, i) => i > start && !l.trim());
   return lines.slice(start + 1, end < 0 ? undefined : end).map((l) => l.trim()).filter((l) => l.startsWith('•')).map((l) => l.slice(1).trim());
+}
+
+export function hasUnsupportedJoiningDocuments(body: string) {
+  return documentsOf(body).some((label) => !DOCUMENT_OPTIONS.some((option) => option.label === label));
 }
 
 /** The built-in terms and conditions, used until the company saves its own in the settings. */

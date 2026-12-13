@@ -2,7 +2,7 @@ import { isManagerRole } from '../roles';
 import express, { Router } from 'express';
 import type { Profile, User } from '@prisma/client';
 import { z } from 'zod';
-import { formatEmployeeId, requireAuth, toDto } from '../auth';
+import { accessStatus, formatEmployeeId, requireAuth, toDto } from '../auth';
 import { encryptField, last4 } from '../crypto';
 import { rawBody } from '../rawBody';
 import { prisma } from '../db';
@@ -32,6 +32,11 @@ export function profileDto(user: User, p: Profile | null) {
     fullName: user.name,
     email: user.email,
     role: user.role,
+    status: accessStatus(user),
+    inviteRequired: user.inviteRequired,
+    designation: user.designation ?? '',
+    joiningDate: user.joiningDate?.toISOString().slice(0, 10) ?? '',
+    reportingContact: user.reportingContact ?? '',
     canAssignTasks: isManagerRole(user.role) || user.canAssignTasks,
     createdAt: user.createdAt.toISOString(),
     photoVersion: user.photoUpdatedAt ? user.photoUpdatedAt.getTime() : null,
@@ -136,8 +141,8 @@ const updateBody = z.object({
   emergencyPhone: phone,
   currentAddress: address,
   permanentAddress: address,
-  // Only sent when the person types a new value; empty keeps what is saved.
-  pan: z.string().trim().toUpperCase().refine((v) => v === '' || /^[A-Z]{5}\d{4}[A-Z]$/.test(v), 'PAN looks like ABCDE1234F.').optional(),
+  // Older portal builds may still send an empty PAN field.
+  pan: z.string().trim().max(0, 'PAN collection is paused.').optional(),
   bankHolder: pattern(/^[\p{L}][\p{L} .'-]{1,79}$/u, 'Account holder name can only have letters and spaces.', 80),
   bankName: pattern(/^[\p{L}\p{N}][\p{L}\p{N} &.'()-]{1,79}$/u, 'Enter a valid bank name.', 80),
   bankIfsc: z.string().trim().toUpperCase().refine((v) => v === '' || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v), 'IFSC looks like HDFC0001234.').transform((v) => v || null),
@@ -158,9 +163,8 @@ function incompleteCard(b: z.infer<typeof updateBody>, saved: Profile | null): s
     [a.line1, a.line2, a.city, a.state, a.pincode].some(filled) && ![a.line1, a.city, a.state, a.pincode, a.country].every(filled);
   if (addressHalf(b.currentAddress)) return half('Current address');
   if (addressHalf(b.permanentAddress)) return half('Permanent address');
-  // A saved PAN or account number counts, because an empty value here means "keep what is saved".
-  const bank = [b.pan || saved?.panEnc, b.bankHolder, b.bankName, b.bankIfsc, b.bankBranch, b.bankAccountNumber || saved?.bankAccountEnc];
-  if (bank.some(filled) && !bank.every(filled)) return half('PAN and bank details');
+  const bank = [b.bankHolder, b.bankName, b.bankIfsc, b.bankBranch, b.bankAccountNumber || saved?.bankAccountEnc];
+  if (bank.some(filled) && !bank.every(filled)) return half('Bank details');
   return null;
 }
 
@@ -187,7 +191,6 @@ profileRouter.put('/', async (req, res) => {
     bankName: b.bankName,
     bankIfsc: b.bankIfsc,
     bankBranch: b.bankBranch,
-    ...(b.pan ? { panEnc: encryptField(b.pan), panLast4: last4(b.pan) } : {}),
     ...(b.bankAccountNumber ? { bankAccountEnc: encryptField(b.bankAccountNumber), bankAccountLast4: last4(b.bankAccountNumber) } : {}),
   };
   const saved = await prisma.profile.upsert({

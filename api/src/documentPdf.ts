@@ -3,7 +3,7 @@ import path from 'node:path';
 import PDFDocument from 'pdfkit';
 
 /* Draws a formal letter in the company's house style, matching its quotations: letterhead on every page, violet
-   headings, a key-terms table and the Founder's signature.
+   headings, a key-terms table and the preparer's signature.
 
    The quotations use Carlito, which the API image installs (font-carlito). Without it the built-in Helvetica is
    used. Neither can draw Hindi text. */
@@ -13,14 +13,11 @@ export interface Letter {
   title: string;
   date: Date;
   body: string;
-  /** PNG of the signature; the letter is drawn without it when the file is not installed. */
-  signature: Buffer | null;
+  signer: { name: string; title: string; signature: Buffer | null } | null;
   /** Marks the pages as a preview, so one cannot pass for an issued letter. */
   preview?: boolean;
 }
 
-/** Every document is signed for the company by the Founder. */
-const SIGNATORY = { name: 'Chandra Prakash Tiwari', title: 'Founder, NandiVex Technologies' };
 const TAGLINE = 'Software shaped around the way you work.';
 const CONTACT = ['www.nandivex.com', 'support@nandivex.com', 'WhatsApp: +91 74080 68618', 'India  |  MSME registered'];
 
@@ -149,9 +146,11 @@ export function renderLetter(l: Letter): Promise<Buffer> {
     const blockTop = doc.y;
     doc.font(REGULAR).fontSize(11).fillColor(INK).text('Yours sincerely,', left, blockTop, PLAIN);
     doc.font(BOLD).fillColor(VIOLET).text('For NandiVex Technologies', left, blockTop + 16, PLAIN);
-    if (l.signature) doc.image(l.signature, left, blockTop + 34, { fit: [112, 52] });
-    doc.font(BOLD).fontSize(11).fillColor(INK).text(SIGNATORY.name, left, blockTop + 90, PLAIN);
-    doc.font(REGULAR).fontSize(10).fillColor(MUTED).text(SIGNATORY.title, left, blockTop + 105, PLAIN);
+    if (l.signer) {
+      if (l.signer.signature) doc.image(l.signer.signature, left, blockTop + 34, { fit: [112, 52] });
+      doc.font(BOLD).fontSize(11).fillColor(INK).text(printable(l.signer.name), left, blockTop + 90, PLAIN);
+      doc.font(REGULAR).fontSize(10).fillColor(MUTED).text(l.signer.title, left, blockTop + 105, PLAIN);
+    }
 
     // --- Letterhead on every page ---
     const pages = doc.bufferedPageRange();

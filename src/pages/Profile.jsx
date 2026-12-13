@@ -50,8 +50,8 @@ function Field({ id, label, error, className = '', children }) {
   );
 }
 
-/** A saved secret (PAN, account number) shows only its last four characters until the person chooses to change it. */
-function SecretField({ id, label, saved, last4, editing, onEdit, onCancel, value, onChange, placeholder, error, upper, onBlur }) {
+/** A saved account number shows only its last four characters until the person chooses to change it. */
+function SecretField({ id, label, saved, last4, editing, onEdit, onCancel, value, onChange, placeholder, error, onBlur }) {
   if (saved && !editing) {
     return (
       <Field id={id} label={label}>
@@ -66,7 +66,7 @@ function SecretField({ id, label, saved, last4, editing, onEdit, onCancel, value
     <Field id={id} label={label} error={error}>
       <div className="flex items-center gap-3">
         <input
-          id={id} value={value} onChange={(e) => onChange(upper ? e.target.value.toUpperCase() : e.target.value)} autoComplete="off" placeholder={placeholder} onBlur={onBlur}
+          id={id} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" placeholder={placeholder} onBlur={onBlur}
           aria-invalid={!!error} className={`field font-mono ${error ? 'field-error' : ''}`}
         />
         {saved && <button type="button" onClick={onCancel} className="flex-none text-[13px] font-semibold text-muted hover:text-accent">Cancel</button>}
@@ -153,9 +153,8 @@ export default function Profile() {
   const toast = useToast();
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState(null); // the profile as last loaded or saved, for the completion card
-  const [meta, setMeta] = useState(null); // read-only parts: email, role, createdAt, saved PAN / account
+  const [meta, setMeta] = useState(null); // read-only parts: email, role, createdAt, saved account
   const [same, setSame] = useState(true);
-  const [editPan, setEditPan] = useState(false);
   const [editAccount, setEditAccount] = useState(false);
   const [touched, setTouched] = useState({}); // fields the person has left, so their mistakes can be shown
   const [attempted, setAttempted] = useState(false); // after the first Save click, mistakes are shown as they are fixed
@@ -172,20 +171,19 @@ export default function Profile() {
 
   function apply(p) {
     setSaved(p);
-    setMeta({ email: p.email, role: p.role, createdAt: p.createdAt, pan: p.pan, accountSaved: p.bank.accountSaved, accountLast4: p.bank.accountLast4 });
+    setMeta({ email: p.email, role: p.role, createdAt: p.createdAt, accountSaved: p.bank.accountSaved, accountLast4: p.bank.accountLast4 });
     const next = {
       dateOfBirth: p.dateOfBirth, gender: p.gender, bloodGroup: p.bloodGroup, phone: p.phone,
       emergencyName: p.emergencyName, emergencyRelation: p.emergencyRelation, emergencyPhone: p.emergencyPhone,
       currentAddress: { ...p.currentAddress, country: p.currentAddress.country || 'India' },
       permanentAddress: { ...p.permanentAddress, country: p.permanentAddress.country || 'India' },
-      pan: '', bankAccountNumber: '',
+      bankAccountNumber: '',
       bankHolder: p.bank.holder, bankName: p.bank.name, bankIfsc: p.bank.ifsc, bankBranch: p.bank.branch,
     };
     const nextSame = isEmptyAddress(p.permanentAddress) || sameAddress(p.currentAddress, p.permanentAddress);
     setForm(next);
     setSame(nextSame);
     setSnapshot(JSON.stringify({ form: next, same: nextSame }));
-    setEditPan(false);
     setEditAccount(false);
     setTouched({});
     setAttempted(false);
@@ -200,7 +198,7 @@ export default function Profile() {
   const setAddr = (which) => (key, value) => { setForm((f) => ({ ...f, [which]: { ...f[which], [key]: value } })); };
   const touch = (key) => setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
 
-  const check = useCallback((f) => validateProfile(f, { same, savedPan: !!meta?.pan.saved, savedAccount: !!meta?.accountSaved, editPan, editAccount }), [same, meta, editPan, editAccount]);
+  const check = useCallback((f) => validateProfile(f, { same, savedAccount: !!meta?.accountSaved, editAccount }), [same, meta, editAccount]);
   const allErrors = useMemo(() => (form ? check(form) : {}), [form, check]);
   // A mistake shows once the field was left or Save was pressed. An entry that can never be right, like a mobile
   // number starting with 5 ("Invalid …"), shows as soon as it is typed. Half-filled card banners wait for Save.
@@ -232,7 +230,6 @@ export default function Profile() {
         ...form,
         phone: normalizePhone(form.phone),
         permanentAddress: same ? form.currentAddress : form.permanentAddress,
-        pan: editPan ? form.pan.trim() : '',
         bankAccountNumber: editAccount ? form.bankAccountNumber.trim() : '',
       };
       apply(await saveProfile(body));
@@ -387,14 +384,7 @@ export default function Profile() {
               {!same && <AddressFields prefix="permanent" value={form.permanentAddress} onChange={setAddr('permanentAddress')} onTouch={touch} errors={errors} />}
             </Card>
 
-            <Card title="PAN and bank details" error={errors['card.bank']}>
-              <SecretField
-                id="pf-pan" label="PAN number" saved={meta.pan.saved} last4={meta.pan.last4} editing={editPan} placeholder="ABCDE1234F" upper
-                value={form.pan} error={errors.pan} onBlur={() => touch('pan')}
-                onChange={(v) => setForm((f) => ({ ...f, pan: v.replace(/[^A-Za-z0-9]/g, '').slice(0, 10) }))}
-                onEdit={() => setEditPan(true)} onCancel={() => { setEditPan(false); setForm((f) => ({ ...f, pan: '' })); }}
-              />
-              <div className="hidden sm:block" />
+            <Card title="Bank details" error={errors['card.bank']}>
               <Field id="pf-bank-holder" label="Account holder name" error={errors.bankHolder}>
                 <input id="pf-bank-holder" value={form.bankHolder} onChange={set('bankHolder')} autoComplete="off" maxLength={80} onBlur={() => touch('bankHolder')} aria-invalid={!!errors.bankHolder} className={cls('bankHolder')} />
               </Field>

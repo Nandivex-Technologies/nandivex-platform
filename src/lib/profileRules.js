@@ -37,17 +37,6 @@ export function phoneError(raw) {
   return '';
 }
 
-/** PAN: 5 letters, 4 digits, 1 letter (ABCDE1234F). Checks character by character so a wrong one shows at once. */
-export function panError(raw) {
-  const v = String(raw).trim().toUpperCase();
-  for (let i = 0; i < v.length; i += 1) {
-    const letter = i < 5 || i === 9;
-    if (!(letter ? /[A-Z]/ : /\d/).test(v[i])) return `Invalid PAN. Character ${i + 1} must be a ${letter ? 'letter' : 'digit'} (format ABCDE1234F).`;
-  }
-  if (v.length < 10) return `A PAN has 10 characters. You have entered ${v.length}.`;
-  return '';
-}
-
 /** IFSC: 4 letters, a zero, then 6 letters or digits (HDFC0001234). */
 export function ifscError(raw) {
   const v = String(raw).trim().toUpperCase();
@@ -112,10 +101,10 @@ function checkAddress(e, prefix, title, a) {
 
 /**
  * Returns { fieldKey: message }. Field keys: dateOfBirth, phone, gender, bloodGroup, current.<field>, permanent.<field>,
- * pan, bankHolder, bankName, bankAccountNumber, bankIfsc, bankBranch. A card that is half filled also gets card.<name>.
- * `saved*` say a PAN or account number is already on file; `edit*` say the person chose to change it.
+ * bankHolder, bankName, bankAccountNumber, bankIfsc, bankBranch. A card that is half filled also gets card.<name>.
+ * `saved*` say an account number is already on file; `edit*` say the person chose to change it.
  */
-export function validateProfile(f, { same, savedPan, savedAccount, editPan, editAccount }) {
+export function validateProfile(f, { same, savedAccount, editAccount }) {
   const e = {};
 
   // Personal
@@ -135,18 +124,15 @@ export function validateProfile(f, { same, savedPan, savedAccount, editPan, edit
   checkAddress(e, 'current', 'Current address', f.currentAddress);
   if (!same) checkAddress(e, 'permanent', 'Permanent address', f.permanentAddress);
 
-  // PAN and bank details
-  const hasPan = (savedPan && !editPan) || filled(f.pan);
+  // Bank details
   const hasAccount = (savedAccount && !editAccount) || filled(f.bankAccountNumber);
-  const bankAny = hasPan || hasAccount || ['bankHolder', 'bankName', 'bankIfsc', 'bankBranch'].some((k) => filled(f[k]));
+  const bankAny = hasAccount || ['bankHolder', 'bankName', 'bankIfsc', 'bankBranch'].some((k) => filled(f[k]));
   if (bankAny) {
     let missing = false;
-    if (!hasPan) { e.pan = REQUIRED; missing = true; }
     if (!hasAccount) { e.bankAccountNumber = REQUIRED; missing = true; }
     for (const k of ['bankHolder', 'bankName', 'bankIfsc', 'bankBranch']) if (!filled(f[k])) { e[k] = REQUIRED; missing = true; }
-    if (missing) e['card.bank'] = cardMessage('PAN and bank details');
+    if (missing) e['card.bank'] = cardMessage('Bank details');
   }
-  if (filled(f.pan)) { const m = panError(f.pan); if (m) e.pan = m; }
   const holder = wordsError(f.bankHolder, HOLDER_RE, 'Name', 'letters and spaces only');
   if (holder) e.bankHolder = holder;
   const bank = wordsError(f.bankName, BANK_RE, 'Bank name', 'letters, numbers and spaces only');

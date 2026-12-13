@@ -1,13 +1,20 @@
 import { api } from './api.js';
 
+export const accessLabel = {
+  active: 'Active',
+  invited: 'Invited',
+  'invite-needed': 'Invite needed',
+  'offer-pending': 'Offer pending',
+  deactivated: 'Deactivated',
+};
+
 export async function listEmployees() {
   const { employees } = await api('/employees');
   return employees;
 }
 
-/** Creates the account; the API emails the login details. Returns { employee, emailSent }. */
-export function createEmployee({ name, email, role, password }) {
-  return api('/employees', { method: 'POST', body: { name, email, role, password } });
+export function createEmployee(details) {
+  return api('/employees', { method: 'POST', body: details });
 }
 
 /** Sets a new temporary password and emails it. Returns { emailSent, password }: the password is shown once to the admin. */
@@ -27,8 +34,16 @@ export async function setHr(id, allowed) {
   return employee;
 }
 
-export function removeEmployee(id) {
-  return api(`/employees/${id}`, { method: 'DELETE' });
+export function setEmployeeAccess(id, active) {
+  return api(`/employees/${id}/access`, { method: 'PUT', body: { active } });
+}
+
+export function resendEmployeeInvite(id) {
+  return api(`/employees/${id}/invite`, { method: 'POST' });
+}
+
+export function updateEmployment(id, details) {
+  return api(`/employees/${id}/employment`, { method: 'PUT', body: details });
 }
 
 /** One person's sign-in history, newest first: [{ id, success, ip, userAgent, at }]. */
