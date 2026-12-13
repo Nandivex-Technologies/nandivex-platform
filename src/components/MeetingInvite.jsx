@@ -12,7 +12,7 @@ export default function MeetingInvite({ meetingId, onAdded, onClose }) {
   useEffect(() => {
     Promise.all([getMeeting(meetingId), listMeetingPeople()]).then(([meeting, all]) => {
       const already = new Set(meeting.attendees.map((p) => p.id));
-      setPeople(all.filter((p) => !already.has(p.id) || meeting.removedIds?.includes(p.id)));
+      setPeople(all.filter((p) => !already.has(p.id)));
     }).catch((e) => toast.error(e.message));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

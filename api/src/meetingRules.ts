@@ -9,19 +9,26 @@ export function meetingVisibility(me: { id: string; role: string }): Prisma.Meet
   ] };
 }
 
-export function entryDenied(room: { removedIds: string[]; locked: boolean; visits: { userId: string }[] }, id: string, moderator: boolean) {
-  if (room.removedIds.includes(id)) return 'The host removed you from this meeting.';
-  if (room.locked && !moderator && !room.visits.some((v) => v.userId === id)) return 'The host has locked this meeting.';
+export const ROOM_OPENS_MS = 15 * 60 * 1000;
+
+type MeetingState = { status: string; endedAt: Date | null; startsAt: Date; link: string | null };
+
+// The caller verifies the guest key or checks membership in the invitation list.
+export function entryDenied(m: MeetingState, invited: boolean, opensAt: Date, now = Date.now()) {
+  if (m.status !== 'approved') return 'This meeting is not approved yet.';
+  if (!invited) return 'You are not invited to this meeting.';
+  if (m.endedAt) return 'This meeting has ended.';
+  if (now < opensAt.getTime()) {
+    const time = opensAt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).toUpperCase();
+    return 'You can join at ' + time + ' IST.';
+  }
   return null;
 }
 
-// When the portal's own meeting room is open. People may arrive a little early, and meetings often run over.
-export const ROOM_OPENS_MS = 15 * 60 * 1000;
-export const ROOM_OVERRUN_MS = 2 * 3600 * 1000;
-
-export function roomOpen(startsAt: Date, minutes: number, now = new Date()) {
-  const t = now.getTime();
-  return t >= startsAt.getTime() - ROOM_OPENS_MS && t <= startsAt.getTime() + minutes * 60_000 + ROOM_OVERRUN_MS;
+export function meetingEnded(m: MeetingState & { minutes: number }, now = Date.now()) {
+  if (m.endedAt) return true;
+  if (!m.link && m.status === 'approved') return false;
+  return m.startsAt.getTime() + m.minutes * 60_000 < now;
 }
 
 export type Visit = { userId: string; name: string; joinedAt: Date; leftAt: Date | null };

@@ -91,7 +91,7 @@ export default function MeetingRoom() {
     if (leaving.current || reason === DisconnectReason.CLIENT_INITIATED) return;
     if (reason === DisconnectReason.ROOM_DELETED) toast.success('The meeting has ended.');
     else if (reason === DisconnectReason.DUPLICATE_IDENTITY) toast.error('You joined this meeting from another tab or device, so this one was closed.');
-    else if (reason === DisconnectReason.PARTICIPANT_REMOVED) toast.error('You were removed from the meeting.');
+    else if (reason === DisconnectReason.PARTICIPANT_REMOVED) toast.error('You were removed. You can join again while the meeting is open.');
     else {
       toast.error('The connection was lost. Join again.');
       setPass(null);
@@ -160,7 +160,7 @@ export default function MeetingRoom() {
       )}
       {(asking || blocker.state === 'blocked') && (
         <div className="text-ink">
-          <Dialog title="Leave the meeting?" description="The meeting goes on without you. You can join again while it is running." onClose={stay}>
+          <Dialog title="Leave the meeting?" description="You can join again until the host ends the meeting." onClose={stay}>
             <div className="flex justify-end gap-3">
               <button type="button" onClick={stay} className="btn-line">Stay</button>
               <button type="button" onClick={leave} className="btn border-red-600 bg-red-600 text-white hover:bg-red-700">Leave</button>

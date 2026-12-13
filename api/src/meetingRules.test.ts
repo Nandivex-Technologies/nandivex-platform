@@ -1,16 +1,17 @@
 import { isMeetingApprover } from './roles';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entryDenied, meetingVisibility, attendance, pollView, roomOpen } from './meetingRules';
+import { entryDenied, meetingVisibility, attendance, pollView, meetingEnded, ROOM_OPENS_MS } from './meetingRules';
 
 const start = new Date('2026-12-14T10:00:00Z');
-const at = (iso: string) => roomOpen(start, 30, new Date(iso));
+const meeting = { startsAt: start, status: 'approved', link: null, minutes: 30, endedAt: null };
 
-test('the room opens 15 minutes early and stays open 2 hours past the end', () => {
-  assert.equal(at('2026-12-14T09:44:59Z'), false);
-  assert.equal(at('2026-12-14T09:45:00Z'), true);
-  assert.equal(at('2026-12-14T12:30:00Z'), true);
-  assert.equal(at('2026-12-14T12:30:01Z'), false);
+test('normal and early admission retain their opening times', () => {
+  const early = new Date(start.getTime() - ROOM_OPENS_MS);
+  assert.match(entryDenied(meeting, true, early, early.getTime() - 1)!, /join at/);
+  assert.equal(entryDenied(meeting, true, early, early.getTime()), null);
+  assert.match(entryDenied(meeting, true, start, start.getTime() - 1)!, /join at/);
+  assert.equal(entryDenied(meeting, true, start, start.getTime()), null);
 });
 
 test('founders, co-founders and admins need no approval for a meeting', () => {
@@ -54,12 +55,15 @@ test('approved meetings require an invitation except for organisers and reviewer
   assert.deepEqual(meetingVisibility({ id: 'manager', role: 'Admin' }), {});
 });
 
-test('removal overrides prior visits and lock state until the person is invited back', () => {
-  for (const locked of [true, false]) {
-    const room = { locked, removedIds: ['me'], visits: [{ userId: 'me' }] };
-    assert.match(entryDenied(room, 'me', false)!, /removed/);
-    assert.match(entryDenied(room, 'me', true)!, /removed/);
-    assert.equal(entryDenied({ ...room, removedIds: [] }, 'me', false), null);
-    assert.equal(Boolean(entryDenied(room, 'first-time', false)), locked);
-  }
+test('only invitees and validated guests can return until the host ends the meeting', () => {
+  const later = start.getTime() + 48 * 3600_000;
+  const empty = { ...meeting, removedIds: ['me'], locked: true, visits: [] };
+  assert.equal(meetingEnded(empty, later), false);
+  assert.equal(entryDenied(empty, true, start, later), null);
+  assert.match(entryDenied(empty, false, start, later)!, /not invited/);
+  assert.match(entryDenied({ ...empty, status: 'pending' }, true, start, later)!, /not approved/);
+  const ended = { ...empty, endedAt: new Date(later) };
+  assert.equal(meetingEnded(ended, later), true);
+  assert.match(entryDenied(ended, true, start, later)!, /ended/);
+  assert.equal(meetingEnded({ ...meeting, link: 'https://example.org' }, later), true);
 });
