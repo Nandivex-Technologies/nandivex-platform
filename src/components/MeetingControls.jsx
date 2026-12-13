@@ -93,14 +93,24 @@ export function Toggle({ source, text, label, on, icon, iconOff, offStyle = off,
   );
 }
 
-/** Emoji that float up everyone's screen. */
-export function ReactionButton({ onPick }) {
+/** `floating` are the reactions of the moment, everyone's: they rise from this button with the sender's name. */
+export function ReactionButton({ onPick, floating = [] }) {
   const [open, setOpen] = useState(false);
   const [close] = useState(() => () => setOpen(false));
   const box = useDismiss(open, close);
   return (
     <Labelled text="React">
       <div ref={box} className="relative">
+        <div className="pointer-events-none absolute bottom-full left-1/2 z-40" aria-hidden="true">
+          {floating.map((f) => (
+            <span key={f.id} className="absolute bottom-0 -translate-x-1/2" style={{ left: f.drift }}>
+              <span className="meeting-float flex flex-col items-center gap-0.5">
+                <Emoji e={f.emoji} size={46} />
+                <span className="max-w-[10rem] truncate whitespace-nowrap rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">{f.name}</span>
+              </span>
+            </span>
+          ))}
+        </div>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Send a reaction" title="Send a reaction" className={`${round} ${open ? lit : plain}`}><Icon name="smile" /></button>
         {open && (
           <div role="menu" className={`${popup} left-1/2 flex -translate-x-1/2 gap-0.5`}>
