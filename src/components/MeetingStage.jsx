@@ -22,8 +22,9 @@ import { Chat, People } from './MeetingPanel.jsx';
 import { useToast } from './Toast.jsx';
 import { useMeetingSignals } from '../lib/meetingSignals.js';
 import { play } from '../lib/meetingSounds.js';
+import { useNoiseCancel } from '../lib/useNoiseCancel.js';
 import { canAssign, useSession } from '../lib/session.jsx';
-import { muteInMeeting, removeFromMeeting, saveMeetingChat, setMeetingControls } from '../lib/teamApi.js';
+import { muteInMeeting, removeFromMeeting, saveMeetingChat, setMeetingControls, setMeetingSound } from '../lib/teamApi.js';
 
 // Phones and tablets cannot share their screen from the browser.
 const canShareScreen = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia;
@@ -232,6 +233,10 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
   const [task, setTask] = useState(null); // the task being written in the side panel
   const change = (patch) => setMeetingControls(meetingId, patch).catch((e) => toast.error(e.message));
   const chatOff = controls.chatOff && !runs;
+  const voiceBoost = controls.voiceBoost !== false;
+  const noiseCancel = controls.noiseCancel !== false;
+  useNoiseCancel(noiseCancel);
+  const tune = (patch) => setMeetingSound(meetingId, patch).catch((e) => toast.error(e.message));
   const shareOff = controls.shareOff && !runs;
   // Says so when the host changes something.
   const [said, setSaid] = useState('');
@@ -242,12 +247,14 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
     const text = was.locked !== controls.locked ? (controls.locked ? 'The meeting is locked' : 'The meeting is unlocked')
       : was.chatOff !== controls.chatOff ? (controls.chatOff ? 'The host turned chat off' : 'Chat is on again')
         : was.shareOff !== controls.shareOff ? (controls.shareOff ? 'Only the host can share a screen now' : 'Everyone can share a screen again')
-          : was.coHosts.includes(localParticipant.identity) !== coHost ? (coHost ? 'You are now a co-host' : 'You are no longer a co-host') : '';
+          : was.voiceBoost !== controls.voiceBoost ? (controls.voiceBoost ? 'Voice boost is on' : 'Voice boost is off')
+            : was.noiseCancel !== controls.noiseCancel ? (controls.noiseCancel ? 'Noise cancellation is on' : 'Noise cancellation is off')
+              : was.coHosts.includes(localParticipant.identity) !== coHost ? (coHost ? 'You are now a co-host' : 'You are no longer a co-host') : '';
     if (!text) return undefined;
     setSaid(text);
     const timer = setTimeout(() => setSaid(''), 4000);
     return () => clearTimeout(timer);
-  }, [controls.locked, controls.chatOff, controls.shareOff, coHost]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [controls.locked, controls.chatOff, controls.shareOff, controls.voiceBoost, controls.noiseCancel, coHost]); // eslint-disable-line react-hooks/exhaustive-deps
   // Not connected yet (also right after a refresh) is "connecting"; a meeting that is really lost goes back to the lobby.
   const state = useConnectionState();
   const joining = state === 'connected' ? '' : state.toLowerCase().includes('reconnecting') ? 'Reconnecting…' : 'Connecting…';
@@ -324,6 +331,8 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
     runs && { label: controls.locked ? 'Unlock the meeting' : 'Lock the meeting', icon: controls.locked ? 'unlock' : 'lock', run: () => change({ locked: !controls.locked }), group: 'host', active: controls.locked },
     runs && { label: controls.chatOff ? 'Turn chat on' : 'Turn chat off for others', icon: 'chat', run: () => change({ chatOff: !controls.chatOff }), group: 'host', active: controls.chatOff },
     runs && { label: controls.shareOff ? 'Let everyone share a screen' : 'Stop others sharing screens', icon: 'stop', run: () => change({ shareOff: !controls.shareOff }), group: 'host', active: controls.shareOff },
+    pass.canTune && { label: voiceBoost ? 'Turn voice boost off' : 'Turn voice boost on', icon: 'speaker', run: () => tune({ voiceBoost: !voiceBoost }), group: 'host', active: voiceBoost },
+    pass.canTune && { label: noiseCancel ? 'Turn noise cancellation off' : 'Turn noise cancellation on', icon: 'mic', run: () => tune({ noiseCancel: !noiseCancel }), group: 'host', active: noiseCancel },
     runs && Object.keys(signals.hands).length > 0 && { label: 'Lower all hands', icon: 'hand', run: signals.lowerAll, group: 'host' },
   ];
 
@@ -449,7 +458,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest })
         </div>
         </div>
       </footer>
-      <RoomAudioRenderer volume={VOICE_BOOST} />
+      <RoomAudioRenderer volume={voiceBoost ? VOICE_BOOST : 1} />
       <StartAudio label="Turn on sound" className="!absolute !left-1/2 !top-20 !-translate-x-1/2" />
     </>
   );
