@@ -12,14 +12,13 @@ const heading = 'px-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-mu
 const small = 'grid h-8 w-8 flex-none place-items-center rounded-full text-muted hover:bg-tint';
 
 /** A person who is in the room. The host and Super Admin can mute or remove the others. */
-function Here({ participant, person, host, coHost, handUp, moderate, pinned, onPin, onTask, onCoHost }) {
+function Here({ participant, person, host, coHost, handUp, moderate, pinned, onPin }) {
   const speaking = useIsSpeaking(participant);
   const muted = useIsMuted({ participant, source: Track.Source.Microphone });
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const other = !participant.isLocal;
   const canRemove = moderate && other && !host;
-  const more = canRemove || onTask || (onCoHost && other && !host);
   const action = 'flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[12px] font-semibold text-ink hover:border-accent hover:text-accent';
   const name = participant.name || 'Guest';
   return (
@@ -39,14 +38,12 @@ function Here({ participant, person, host, coHost, handUp, moderate, pinned, onP
       {moderate && other && !muted
         ? <button type="button" onClick={() => moderate.mute(participant.identity)} aria-label={`Mute ${name}`} title={`Mute ${name}`} className={`${small} text-accent`}><Icon name="mic" size={16} /></button>
         : <span className={`grid h-8 w-8 flex-none place-items-center ${muted ? 'text-red-500' : 'text-accent'}`} title={muted ? 'Muted' : 'Microphone on'}><Icon name={muted ? 'micOff' : 'mic'} size={16} /></span>}
-      {more && <button type="button" onClick={() => { setOpen((v) => !v); setAsking(false); }} aria-expanded={open} aria-label={`More for ${name}`} title="More" className={small}><Icon name="more" size={16} /></button>}
+      {canRemove && <button type="button" onClick={() => { setOpen((v) => !v); setAsking(false); }} aria-expanded={open} aria-label={`More for ${name}`} title="More" className={small}><Icon name="more" size={16} /></button>}
       </div>
-      {open && more && (
+      {open && canRemove && (
         <div className="mt-1.5 flex flex-wrap justify-end gap-1.5">
-          {onTask && <button type="button" onClick={onTask} className={action}><Icon name="task" size={13} />Assign task</button>}
-          {onCoHost && other && !host && <button type="button" onClick={onCoHost} className={action}><Icon name="star" size={13} />{coHost ? 'Remove co-host' : 'Make co-host'}</button>}
-          {canRemove && !asking && <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${name}`} className={`${action} !text-red-600`}><Icon name="close" size={12} />Remove</button>}
-          {canRemove && asking && (
+          {!asking && <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${name}`} className={`${action} !text-red-600`}><Icon name="close" size={12} />Remove</button>}
+          {asking && (
             <>
               <button type="button" onClick={() => { setAsking(false); setOpen(false); moderate.remove(participant.identity); }} className="rounded-full bg-red-600 px-3 py-1 text-[12px] font-semibold text-white">Yes, remove</button>
               <button type="button" onClick={() => setAsking(false)} className="rounded-full px-2 py-1 text-[12px] font-semibold text-muted">Keep</button>
@@ -58,7 +55,7 @@ function Here({ participant, person, host, coHost, handUp, moderate, pinned, onP
   );
 }
 
-export function People({ participants, attendees, hostId, coHosts, hands, moderate, pinned, onPin, onTask, onCoHost, onAdd }) {
+export function People({ participants, attendees, hostId, coHosts, hands, moderate, pinned, onPin, onAdd }) {
   const here = new Set(participants.map((p) => p.identity));
   const waiting = attendees.filter((a) => !here.has(a.id)).sort((a, b) => (b.id === hostId) - (a.id === hostId));
   return (
@@ -70,7 +67,7 @@ export function People({ participants, attendees, hostId, coHosts, hands, modera
           {moderate && participants.length > 1 && <button type="button" onClick={() => moderate.mute()} className="rounded-full px-2 pb-1 text-[12px] font-semibold text-accent hover:underline">Mute all</button>}
         </div>
         <ul>{participants.map((p) => <Here key={p.identity} participant={p} person={attendees.find((a) => a.id === p.identity)} host={p.identity === hostId} coHost={coHosts.includes(p.identity)}
-          onTask={onTask && !p.isLocal && p.identity !== undefined ? () => onTask(p.identity) : undefined} onCoHost={onCoHost ? () => onCoHost(p.identity, !coHosts.includes(p.identity)) : undefined} handUp={!!hands[p.identity]} moderate={moderate} pinned={pinned === p.identity} onPin={participants.length > 1 ? () => onPin(p.identity) : undefined} />)}</ul>
+          handUp={!!hands[p.identity]} moderate={moderate} pinned={pinned === p.identity} onPin={participants.length > 1 ? () => onPin(p.identity) : undefined} />)}</ul>
       </div>
       {waiting.length > 0 && (
         <div>

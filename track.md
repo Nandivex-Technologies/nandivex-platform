@@ -341,3 +341,10 @@
 [2026-12-13 08:37:40 IST] [Claude] Committing the meeting tools and UI work for release (approved by the user).
 [2026-12-13 08:42:15 IST] [Claude] PR #134 merged and deployed: web and API live, database up to date, API health ok. No meeting was running at deploy.
 [2026-12-13 08:51:26 IST] [Claude] Fix: meeting cards no longer shake when the side panel opens (measured on a box that never scrolls); reactions rise from the React button with names. Local only.
+[2026-12-13 08:54:32 IST] [Claude] PR #135 (meeting cards and reactions fix) merged and deployed to the web.
+[2026-12-13 09:00:30 IST] [Claude] Side panel opens in one step (cards move once); People list keeps only Remove, tasks are given from More > Assign a task. Local only.
+[2026-12-13 09:10:48 IST] [Claude] Meeting grid glides and fills the space, organiser and admins get bigger cards; phones get a full screen whiteboard and a screenshot button in place of screen share. Local only.
+[2026-12-13 09:12:12 IST] [Claude] Phone: the whiteboard opens full screen directly, with a Meeting button to go back. Local only.
+[2026-12-13 09:13:33 IST] [Claude] Phone full screen board: tools moved to a side column, so the board takes the whole height. Local only.
+[2026-12-13 09:16:45 IST] [Claude] Phone full screen board: drawing tools in one side strip, back/Done/pages/save/close in a second strip; colours and thickness folded into one button each. Local only.
+[2026-12-13 09:19:52 IST] [Claude] Phone board: tools down the side, the rest on top, board fills all the space; a turned page slides in. Local only.

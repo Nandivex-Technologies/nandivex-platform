@@ -105,6 +105,8 @@
   .meeting-room .meeting-tile { animation: meeting-appear 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .meeting-room [role='menu'] { animation: meeting-lift 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .meeting-room section[aria-label='Whiteboard'] { animation: meeting-appear 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  /* The cards glide to their new places, in step with the side panel sliding in or out. */
+  .meeting-room .meeting-cell { transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1), top 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1), height 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
   .meeting-room aside li { animation: meeting-lift 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .meeting-room .meeting-pop { animation: meeting-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
   .meeting-room footer button { transition-property: color, background-color, border-color, box-shadow, scale, translate; transition-duration: 0.18s; }
@@ -115,3 +117,19 @@
 @keyframes meeting-appear { from { opacity: 0; scale: 0.94; } }
 @keyframes meeting-lift { from { opacity: 0; translate: 0 10px; } }
 @keyframes meeting-pop { from { scale: 0.5; } }
+
+/* A phone's full screen board: every tool in one line along the long side; it scrolls only on a very short phone. */
+.meeting-room .board-row { flex-wrap: nowrap; justify-content: safe center; gap: 1px; overflow-x: auto; overscroll-behavior: contain; padding: 4px 6px; }
+.meeting-room .board-row > * { flex: none; }
+.meeting-room .board-row > div { display: contents; }
+.meeting-room .board-row span.w-px { display: none; }
+.meeting-room .board-row button.grid { width: 2rem; height: 2rem; }
+.meeting-room .board-row div > button, .meeting-room .board-row div > span, .meeting-room .board-row div > label { flex: none; }
+/* The tools down the whole side, the rest along the top, the board in everything that is left. */
+.meeting-room .board-full { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+/* It covers the screen at once: fading or growing in would show the meeting through it. */
+.meeting-room section.board-full[aria-label='Whiteboard'] { animation: none; }
+.meeting-room .board-full .board-row { grid-column: 2; grid-row: 1; }
+.meeting-room .board-full .board-area { grid-column: 2; grid-row: 2; }
+.meeting-room .board-col { grid-column: 1; grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 1px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 5px; border-right: 1px solid rgb(var(--c-line)); background: rgb(var(--c-surface)); }
+.meeting-room .board-col button.grid { width: 1.9rem; height: 1.9rem; flex: none; }
