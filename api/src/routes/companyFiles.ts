@@ -1,14 +1,13 @@
 import { Router } from 'express';
 import { requireAuth } from '../auth';
+import { COMPANY_QUOTA_BYTES, companyBytes } from '../companyQuota';
 import { prisma } from '../db';
 import { templateOf } from '../documentTemplates';
+import { readStoredFile } from '../fileStore';
 import { seesCompanyFiles } from '../roles';
 
-/* Company files: one list, for the Founder and Co-Founder, of what people have attached to tasks and standups and
-   of the HR letters sent out. It only lists. Each file is opened through the route that already serves it, so who
-   may read a file is decided in one place. Nothing here changes or deletes anything. */
-
-const LIMIT = 1000;
+/* Company files, for the Founder and Co-Founder: every file that was attached to a task or a standup, including ones
+   removed there since (CompanyFile keeps those), and the HR letters sent out. Nothing here changes or deletes. */
 
 export const companyFilesRouter = Router();
 companyFilesRouter.use(requireAuth);
@@ -18,45 +17,55 @@ companyFilesRouter.use((req, res, next) => {
 });
 
 companyFilesRouter.get('/', async (_req, res) => {
-  const [items, images, letters] = await Promise.all([
-    prisma.taskItem.findMany({
-      where: { kind: 'FILE', file: { isNot: null } },
-      orderBy: { createdAt: 'desc' },
-      take: LIMIT,
-      select: { id: true, role: true, fileName: true, contentType: true, size: true, createdAt: true, task: { select: { id: true, title: true, assignee: { select: { name: true } } } } },
-    }),
-    prisma.standupImage.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: LIMIT,
-      select: { id: true, fileName: true, contentType: true, createdAt: true, update: { select: { user: { select: { name: true } } } } },
-    }),
-    prisma.hrDocument.findMany({
-      where: { sentAt: { not: null } },
-      orderBy: { sentAt: 'desc' },
-      take: LIMIT,
-      select: { id: true, kind: true, name: true, status: true, sentAt: true },
-    }),
+  const [records, taskFiles, images, tasks, users, letters, used] = await Promise.all([
+    prisma.companyFile.findMany({ orderBy: { createdAt: 'desc' } }),
+    prisma.taskFile.findMany({ select: { itemId: true, storageKey: true } }),
+    prisma.standupImage.findMany({ select: { id: true, storageKey: true } }),
+    prisma.task.findMany({ select: { id: true, title: true } }),
+    prisma.user.findMany({ select: { id: true, name: true } }),
+    prisma.hrDocument.findMany({ where: { sentAt: { not: null } }, orderBy: { sentAt: 'desc' }, select: { id: true, kind: true, userId: true, name: true, sentAt: true } }),
+    companyBytes(),
   ]);
+  // A record whose task or standup still holds the same bytes is current; the others were removed there.
+  const current = new Set([
+    ...taskFiles.map((f) => `task:${f.itemId}:${f.storageKey}`),
+    ...images.map((i) => `standup:${i.id}:${i.storageKey}`),
+  ]);
+  const titles = new Map(tasks.map((t) => [t.id, t.title]));
+  const names = new Map(users.map((u) => [u.id, u.name]));
 
   const files = [
-    ...items.map((i) => ({
-      id: `task:${i.id}`, type: 'task', person: i.task.assignee.name, name: i.fileName ?? 'file',
-      context: `${i.task.title} (${i.role === 'PROOF' ? 'proof' : 'task material'})`,
-      contentType: i.contentType ?? 'application/octet-stream', size: i.size, date: i.createdAt.toISOString(),
-      path: `/tasks/${i.task.id}/items/${i.id}/file`,
+    ...records.map((r) => ({
+      id: r.id, type: r.source, personId: r.personId, person: names.get(r.personId) ?? r.personName,
+      taskId: r.taskId, task: r.taskId ? titles.get(r.taskId) ?? r.taskTitle : null, proof: r.role === 'PROOF',
+      name: r.fileName, contentType: r.contentType, size: r.size, date: r.createdAt.toISOString(),
+      removed: !current.has(`${r.source}:${r.sourceId}:${r.storageKey}`), path: `/company-files/${r.id}/file`,
     })),
-    ...images.map((i) => ({
-      id: `standup:${i.id}`, type: 'standup', person: i.update.user.name, name: i.fileName, context: 'Daily standup',
-      contentType: i.contentType, size: null, date: i.createdAt.toISOString(), path: `/standups/images/${i.id}`,
+    ...letters.map((d) => ({
+      id: d.id, type: 'hr', personId: d.userId ?? d.name, person: (d.userId && names.get(d.userId)) || d.name,
+      taskId: null, task: null, proof: false,
+      name: `${templateOf(d.kind)?.title ?? 'Document'} - ${d.name}.pdf`, contentType: 'application/pdf', size: null,
+      date: d.sentAt!.toISOString(), removed: false, path: `/documents/${d.id}/pdf`,
     })),
-    ...letters.map((d) => {
-      const title = templateOf(d.kind)?.title ?? 'Document';
-      return {
-        id: `hr:${d.id}`, type: 'hr', person: d.name, name: `${title} - ${d.name}.pdf`, context: `HR letter, ${d.status}`,
-        contentType: 'application/pdf', size: null, date: d.sentAt!.toISOString(), path: `/documents/${d.id}/pdf`,
-      };
-    }),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  ];
 
-  res.set('Cache-Control', 'no-store').json({ files });
+  res.set('Cache-Control', 'no-store').json({ files, usage: { bytes: used, quota: COMPANY_QUOTA_BYTES } });
+});
+
+companyFilesRouter.get('/:id/file', async (req, res) => {
+  const record = await prisma.companyFile.findUnique({ where: { id: String(req.params.id) } });
+  if (!record) return res.status(404).json({ error: 'File not found.' });
+  // Rows from before the bucket have their bytes on the task or standup itself.
+  const old = record.storageKey ? null : record.source === 'task'
+    ? (await prisma.taskFile.findUnique({ where: { itemId: record.sourceId }, select: { data: true } }))?.data
+    : (await prisma.standupImage.findUnique({ where: { id: record.sourceId }, select: { data: true } }))?.data;
+  const bytes = await readStoredFile(record.storageKey, old ?? null);
+  if (!bytes) return res.status(404).json({ error: 'File not found.' });
+  res.set({
+    'Content-Type': record.contentType,
+    'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(record.fileName)}`,
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Cache-Control': 'private, no-store',
+  });
+  return res.send(bytes);
 });

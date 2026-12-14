@@ -199,7 +199,7 @@ async function deliver(doc: HrDocument, email: string, signer?: Letter['signer']
       where: { id: doc.id, status: 'draft', body: doc.body, email: doc.email, name: doc.name, respondBy: doc.respondBy },
       data: { email, tokenHash, status: 'sent', sentAt: next.sentAt },
     });
-    if (changed.count) await tx.hrIssuedPdf.create({ data: { documentId: doc.id, storageKey } });
+    if (changed.count) await tx.hrIssuedPdf.create({ data: { documentId: doc.id, storageKey, size: pdf.length } });
     return changed.count;
   });
   if (!claimed) return null;

@@ -21,6 +21,8 @@ export async function sweepFiles() {
     prisma.taskFile.findMany(query),
     prisma.taskMaterialUpload.findMany(query),
     prisma.hrIssuedPdf.findMany(query),
+    // Task and standup files stay even after they are removed there.
+    prisma.companyFile.findMany(query),
   ])).flat();
   const orphans = orphanedKeys(stored, new Set(rows.map((r) => r.storageKey!)));
   await deleteBlobs(orphans);

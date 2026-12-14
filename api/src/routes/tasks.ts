@@ -7,6 +7,7 @@ import { requireAuth } from '../auth';
 import { rawBody } from '../rawBody';
 import { prisma } from '../db';
 import { readStoredFile, storeFile } from '../fileStore';
+import { companyRoom } from '../companyQuota';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { getLinkPreview } from '../linkPreview';
 import { notify } from '../notify';
@@ -489,6 +490,7 @@ tasksRouter.put('/:id/material-files/:uploadId', (req, res, next) => {
   if (!upload) return;
   const id = parsed.data;
   const ownerId = req.user!.id;
+  if (!(await companyRoom(res, upload.size))) return;
   await prisma.taskMaterialUpload.deleteMany({ where: { expiresAt: { lte: new Date() } } });
   const saved = await withTaskLock(req, res, async (db, task) => {
     if (task.status === 'APPROVED') { res.status(409).json({ error: 'This task is already approved.' }); return null; }
@@ -522,6 +524,7 @@ tasksRouter.put('/:id/files/:itemId?', rawFile, mutation(async (req, res) => {
   if (!upload) return;
   const description = itemDescription.safeParse(req.query.description);
   if (!description.success) return res.status(400).json({ error: description.error.issues[0].message });
+  if (!(await companyRoom(res, upload.size))) return;
   const { data: bytes, ...metadata } = upload;
   const data = { ...metadata, description: description.data === undefined ? undefined : description.data || null };
   const itemId = req.params.itemId;

@@ -478,6 +478,7 @@ model StandupImage {
   // Empty once the bytes are in the bucket under storageKey.
   data        Bytes?
   storageKey  String?
+  size        Int?
   createdAt   DateTime    @default(now())
 
   @@index([updateId, createdAt])
@@ -900,6 +901,7 @@ model HrIssuedPdf {
   // Empty once the bytes are in the bucket under storageKey.
   pdf        Bytes?
   storageKey String?
+  size       Int?
   document   HrDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 }
 
@@ -918,4 +920,23 @@ model HrRoleResponsibilities {
   responsibilities String
   updatedById      String
   updatedAt        DateTime @updatedAt
+}
+
+// Kept for good: one row for every file attached to a task or standup, written by database triggers.
+model CompanyFile {
+  id          String   @id
+  source      String
+  sourceId    String
+  taskId      String?
+  taskTitle   String?
+  role        String?
+  personId    String
+  personName  String
+  fileName    String
+  contentType String
+  size        Int?
+  storageKey  String?
+  createdAt   DateTime
+
+  @@index([source, sourceId])
 }
