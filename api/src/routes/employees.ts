@@ -252,7 +252,7 @@ employeesRouter.put('/:id/hr', requireSuperAdmin, async (req, res) => {
 });
 
 // --- Control center ---------------------------------------------------------------------------
-// Managers choose who else may look at it. Looking is all it gives: restarting the server stays with the Founder.
+// Managers choose who else may look at it. Looking is all it gives: restarting the server stays with the Founder and Co-Founder.
 
 employeesRouter.put('/:id/control-center', async (req, res) => {
   const parsed = z.object({ allowed: z.boolean() }).safeParse(req.body);

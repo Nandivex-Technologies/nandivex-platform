@@ -415,3 +415,5 @@
 [2026-12-14 17:40:20 IST] [Claude] Committing the view access and the stats script fix for merge and deploy (approved by the user).
 [2026-12-14 17:44:34 IST] [Claude] Control center: CPU and memory bars in every container module, and an "Update every" dropdown (1, 5, 10 s; default 1). On branch feat/control-center-live-bars, not committed.
 [2026-12-14 17:45:57 IST] [Claude] Committing the bars and the update dropdown for merge and deploy (approved by the user).
+[2026-12-14 17:58:07 IST] [Claude] Co-Founder may restart the server too (asked by the user); restarts show in the activity log. On branch feat/cofounder-restart, not committed.
+[2026-12-14 17:58:30 IST] [Claude] Committing the Co-Founder restart access for merge and deploy (approved by the user).

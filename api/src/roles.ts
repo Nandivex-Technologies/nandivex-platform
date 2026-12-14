@@ -16,6 +16,9 @@ export const isSuperAdmin = (role: string) => roleKey(role) === 'founder';
 /** The Company files list is for the Founder and the Co-Founder only. */
 export const seesCompanyFiles = (role: string) => ['founder', 'co-founder'].includes(roleKey(role));
 
+/** Who may restart the app server from the Control center. Only the Founder can give anyone these roles. */
+export const canRestartServer = (role: string) => ['founder', 'co-founder'].includes(roleKey(role));
+
 /** HR as a job title, e.g. "HR" or "HR Manager". HR work can also be given to anyone (User.isHr). */
 export const isHrRole = (role: string) => /\b(hr|human resources)\b/i.test(role);
 

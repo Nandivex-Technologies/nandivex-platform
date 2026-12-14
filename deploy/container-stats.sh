@@ -2,7 +2,7 @@
 # Lets the Control center show each container. Run once on the app server, as root:
 #   sudo sh /opt/nandivex/src/deploy/container-stats.sh
 # The host asks Docker every 15 seconds and hands the answer to the portal API as a file. The API gets no access to
-# Docker itself (that would be root on the whole server). The same run restarts the server when the Founder asks for it
+# Docker itself (that would be root on the whole server). The same run restarts the server when the Founder or a Co-Founder asks
 # in the Control center: the API only leaves a note, and this script decides. To undo:
 #   sudo systemctl disable --now nandivex-container-stats.timer
 set -eu

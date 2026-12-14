@@ -80,7 +80,7 @@ Without it the page shows only the two buckets the apps use.
 
 ## Restarting the server from the portal
 
-The Founder has a "Restart server" button on the server in the Control center. The API only writes a note inside its
+The Founder and Co-Founder have a "Restart server" button on the server in the Control center. The API only writes a note inside its
 own container; `deploy/container-stats.sh` on the host reads it within 15 seconds and reboots. It is refused when a
 running container has no `restart: always` or `unless-stopped`, within 10 minutes of the last start, and when the host
 is not reporting. No AWS permission is involved. Run `container-stats.sh` again after it changes.
