@@ -160,7 +160,7 @@ function App() {
                 <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
                 <Route path="/admin/activity" element={<RequireAuth superAdmin><Activity /></RequireAuth>} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
-                <Route path="/admin/control" element={<RequireAuth leadership><ControlCenter /></RequireAuth>} />
+                <Route path="/admin/control" element={<RequireAuth control><ControlCenter /></RequireAuth>} />
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><ProductCodes key="nandi" product="nandi" name="Nandi" /></RequireAuth>} />
                 <Route path="/admin/vasuki" element={<RequireAuth manager><ProductCodes key="vasuki" product="vasuki" name="Vasuki" /></RequireAuth>} />

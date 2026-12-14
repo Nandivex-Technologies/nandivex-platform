@@ -39,6 +39,8 @@ model User {
   isHr               Boolean              @default(false)
   // A new joiner who has not accepted the offer yet. Until they do, only the offer is open to them.
   offerPending       Boolean              @default(false)
+  // Lets someone below Co-Founder look at the Control center (never restart the server). Set by a manager.
+  canViewControlCenter Boolean            @default(false)
   status             UserStatus           @default(INVITED)
   deactivatedAt      DateTime?
   sessionVersion     Int                  @default(0)

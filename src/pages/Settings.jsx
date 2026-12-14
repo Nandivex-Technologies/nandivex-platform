@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import NotificationSettings from '../components/NotificationSettings.jsx';
 import TaskPermissionSettings from '../components/TaskPermissionSettings.jsx';
-import { setHr } from '../lib/employeesApi.js';
-import { isSuperAdminRole } from '../data/roles.js';
+import { setControlCenter, setHr } from '../lib/employeesApi.js';
+import { isManagerRole, isSuperAdminRole } from '../data/roles.js';
 import { isSuperAdmin, useSession } from '../lib/session.jsx';
 import { getNotificationSettings } from '../lib/notificationsApi.js';
 
 // [key, label on phones, label on wider screens]
-const TABS = [['tasks', 'Tasks', 'Task permissions'], ['managers', 'Admin', 'Admin notifications'], ['employees', 'Employee', 'Employee notifications'], ['hr', 'HR', 'HR']];
+const TABS = [['tasks', 'Tasks', 'Task permissions'], ['managers', 'Admin', 'Admin notifications'], ['employees', 'Employee', 'Employee notifications'], ['hr', 'HR', 'HR'], ['control', 'Control', 'Control center']];
 
 /* Workspace settings for Founders, Co-Founders and Admins. */
 export default function Settings() {
@@ -51,7 +51,10 @@ export default function Settings() {
       {boss && <div role="tabpanel" id="settings-panel-hr" aria-labelledby="settings-tab-hr" hidden={tab !== 'hr'}>
         <TaskPermissionSettings title="Who handles HR" hint="They prepare and send letters for employees and interns. The Founder prepares letters for HR and admin roles." empty="No one has HR work yet." flag="isHr" save={setHr} eligible={(p) => !isSuperAdminRole(p.role) && !p.offerPending} />
       </div>}
-      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} hidden={tab === 'tasks' || tab === 'hr'}>
+      <div role="tabpanel" id="settings-panel-control" aria-labelledby="settings-tab-control" hidden={tab !== 'control'}>
+        <TaskPermissionSettings title="Who can see the Control center" hint="Founders, Co-Founders and Admins always can. People added here can only look: restarting the server stays with the Super Admin." empty="No one else can see it yet." flag="canViewControlCenter" save={setControlCenter} eligible={(p) => !isManagerRole(p.role) && !p.offerPending} />
+      </div>
+      <div role="tabpanel" id={`settings-panel-${tab}`} aria-labelledby={`settings-tab-${tab}`} hidden={tab === 'tasks' || tab === 'hr' || tab === 'control'}>
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
         {!notif && !error && <LoadingSkeleton />}
         {notif && <NotificationSettings key={notif.muted.join(',')} data={notif} audience={tab} onSaved={setNotif} />}

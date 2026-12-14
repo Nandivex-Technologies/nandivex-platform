@@ -16,6 +16,8 @@ const LABELS: Record<string, string> = {
   contact_set_status: 'changed the status of a website message',
   contact_delete: 'deleted a website message',
   give_hr: 'gave HR work to',
+  allow_control_center: 'gave Control center access to',
+  stop_control_center: 'removed Control center access from',
   stop_hr: 'took HR work away from',
   document_create: 'drafted a document for',
   document_send: 'sent a document to',

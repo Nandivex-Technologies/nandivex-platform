@@ -5,15 +5,15 @@ import { requireAuth } from '../auth';
 import { containerStats, RESTART_FILE, restartProblem } from '../containerStats';
 import { overview } from '../controlOverview';
 import { prisma } from '../db';
-import { isSuperAdmin, seesCompanyFiles } from '../roles';
+import { isManagerRole, isSuperAdmin } from '../roles';
 import { cpuBetween, cpuTimes, loadHistory, SPANS } from '../serverLoad';
 
-/* The Control center, for the Founder and Co-Founder. /live is how busy the app server is right now: the figures come
+/* The Control center, for managers and anyone a manager lets look; only the Founder can change anything. /live is how busy the app server is right now: the figures come
    from its operating system, which shows a container the whole machine. /overview is everything that changes slowly. */
 export const controlCenterRouter = Router();
 controlCenterRouter.use(requireAuth);
 controlCenterRouter.use((req, res, next) => {
-  if (req.user!.offerPending || !seesCompanyFiles(req.user!.role)) return res.status(403).json({ error: 'You do not have access to this.' });
+  if (req.user!.offerPending || !(isManagerRole(req.user!.role) || req.user!.canViewControlCenter)) return res.status(403).json({ error: 'You do not have access to this.' });
   return next();
 });
 

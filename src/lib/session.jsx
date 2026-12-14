@@ -63,7 +63,7 @@ export function homeFor(user) {
 }
 
 /** Route guard. `manager` also requires an admin-level role. */
-export function RequireAuth({ children, manager = false, superAdmin = false, leadership = false, assigner = false }) {
+export function RequireAuth({ children, manager = false, superAdmin = false, leadership = false, assigner = false, control = false }) {
   const { user } = useSession();
   if (user === undefined) return <PageLoading />;
   if (!user) return <Navigate to="/" replace />;
@@ -71,5 +71,6 @@ export function RequireAuth({ children, manager = false, superAdmin = false, lea
   if (superAdmin && !isSuperAdmin(user)) return <Navigate to="/home" replace />;
   if (leadership && !isLeadership(user.role)) return <Navigate to="/home" replace />;
   if (assigner && !canAssign(user)) return <Navigate to="/home" replace />;
+  if (control && !user.canViewControlCenter) return <Navigate to="/home" replace />;
   return children;
 }

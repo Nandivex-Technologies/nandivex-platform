@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "canViewControlCenter" BOOLEAN NOT NULL DEFAULT false;
