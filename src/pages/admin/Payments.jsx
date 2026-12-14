@@ -13,7 +13,12 @@ const BADGE = {
   unpaid: ['Not paid', 'bg-amber-400/25 text-amber-800'],
   refunded: ['Refunded', 'bg-red-500/10 text-red-600'],
 };
-const tile = 'rounded-2xl border border-line bg-surface p-5 shadow-card';
+const tile = 'rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5';
+
+function Badge({ payment }) {
+  const [label, colour] = BADGE[stateOf(payment)];
+  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${colour}`}>{label}</span>;
+}
 
 /** What has come in, and who paid and who did not, for every product in one list. */
 export default function Payments() {
@@ -52,8 +57,8 @@ export default function Payments() {
             </p>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className={tile}><p className="text-xs text-muted">Received in total</p><p className="mt-1 font-display text-2xl font-bold text-emerald-700">{rupees(add('amount'))}</p><p className="text-xs text-muted">{add('count')} payments, before gateway charges</p></div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className={`col-span-2 sm:col-span-1 ${tile}`}><p className="text-xs text-muted">Received in total</p><p className="mt-1 font-display text-2xl font-bold text-emerald-700">{rupees(add('amount'))}</p><p className="text-xs text-muted">{add('count')} payments, before gateway charges</p></div>
             <div className={tile}><p className="text-xs text-muted">This month</p><p className="mt-1 font-display text-2xl font-bold">{rupees(add('monthAmount'))}</p><p className="text-xs text-muted">{add('monthCount')} payments</p></div>
             <div className={tile}><p className="text-xs text-muted">Not paid</p><p className="mt-1 font-display text-2xl font-bold text-amber-700">{unpaid}</p><p className="text-xs text-muted">Opened the checkout, did not finish</p></div>
           </div>
@@ -61,15 +66,15 @@ export default function Payments() {
           {product === 'all' && totals.length > 1 && (
             <ul className="divide-y divide-line rounded-2xl border border-line bg-surface shadow-card">
               {totals.map((t) => (
-                <li key={t.product} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                <li key={t.product} className="flex items-center justify-between gap-3 px-4 py-3 text-sm sm:px-5">
                   <span className="font-semibold">{t.product}</span>
-                  <span className="text-muted">{rupees(t.amount)} in total, {rupees(t.monthAmount)} this month</span>
+                  <span className="text-right"><span className="block font-semibold">{rupees(t.amount)}</span><span className="block text-xs text-muted">{rupees(t.monthAmount)} this month</span></span>
                 </li>
               ))}
             </ul>
           )}
 
-          {rank.state === 'ok' && (product === 'all' || product === 'NandiRank') && (
+          {rank.state === 'ok' && rank.trainers > 0 && (product === 'all' || product === 'NandiRank') && (
             <p className="text-[13px] text-muted">NandiRank&apos;s money includes the trainers&apos; share: {rupees(rank.trainers)} is theirs and {rupees(rank.company)} is NandiVex&apos;s.</p>
           )}
 
@@ -87,7 +92,25 @@ export default function Payments() {
           {rows.length === 0 ? (
             <div className="rounded-2xl border border-line bg-surface p-10 text-center shadow-card"><p className="font-display text-lg font-bold">No payments here yet</p></div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
+            <>
+            {/* On a phone each payment is a small card; a six-column table would have to be dragged sideways. */}
+            <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card md:hidden">
+              {rows.map((p) => (
+                <li key={p.id} className={`space-y-1 px-4 py-3 text-sm ${stateOf(p) === 'unpaid' ? 'bg-amber-400/10' : ''}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 break-words font-semibold">{p.name}</span>
+                    <span className="shrink-0 font-semibold">{rupees(p.amount)}</span>
+                  </div>
+                  <p className="break-all text-xs text-muted">{p.email}{p.phone ? ` · ${p.phone}` : ''}</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs text-muted">{p.product}{p.renewal ? ' renewal' : ''} · {dateOf(p.createdAt)}, {timeOf(p.createdAt)}</p>
+                    <Badge payment={p} />
+                  </div>
+                  {(p.code || p.paymentId) && <p className="break-all font-mono text-[11px] text-muted">{[p.code, p.paymentId].filter(Boolean).join(' · ')}</p>}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-2xl border border-line bg-surface shadow-card md:block">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead className="border-b border-line bg-soft/40 text-xs text-muted">
                   <tr>
@@ -101,7 +124,7 @@ export default function Payments() {
                       <td className="px-4 py-3">{p.product}</td>
                       <td className="px-4 py-3 font-semibold">₹{p.amount}{p.renewal && <span className="ml-1.5 text-xs font-normal text-muted">renewal</span>}</td>
                       <td className="px-4 py-3">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${BADGE[stateOf(p)][1]}`}>{BADGE[stateOf(p)][0]}</span>
+                        <Badge payment={p} />
                         {p.paymentId && <span className="mt-1 block font-mono text-[11px] text-muted">{p.paymentId}</span>}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">{p.code || <span className="text-muted">-</span>}</td>
@@ -111,6 +134,7 @@ export default function Payments() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </>
       )}

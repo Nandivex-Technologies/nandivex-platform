@@ -49,7 +49,26 @@ export default function Reports() {
               </div>
             ))}
           </dl>
-          <section className="overflow-x-auto rounded-2xl border border-line bg-surface shadow-card">
+          {/* On a phone each person is a card: the table would have to be dragged sideways. */}
+          <ul className="divide-y divide-line rounded-2xl border border-line bg-surface shadow-card md:hidden">
+            {people.map((p) => (
+              <li key={p.id} className="space-y-2 px-4 py-3">
+                <div>
+                  <Link to={`/tasks/for/${p.id}`} className="block font-semibold text-accent hover:text-accent-dark">{p.name}</Link>
+                  <span className="text-[12px] text-muted">{p.role}</span>
+                </div>
+                <dl className="grid grid-cols-3 gap-2">
+                  {COLUMNS.map(([key, label]) => (
+                    <div key={key}>
+                      <dt className="text-[11px] leading-tight text-muted">{label}</dt>
+                      <dd className={`text-[15px] font-semibold tabular-nums ${tone(key, p[key])}`}>{p[key]}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <section className="hidden overflow-x-auto rounded-2xl border border-line bg-surface shadow-card md:block">
             <table className="w-full min-w-[44rem] text-[14px]">
               <thead>
                 <tr className="border-b border-line text-left text-[12px] uppercase tracking-wide text-muted">

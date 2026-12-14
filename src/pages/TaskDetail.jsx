@@ -317,6 +317,7 @@ export default function TaskDetail() {
                 <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{task.description}</p>
               </section>
             )}
+            {!task.description && !task.submissions.length && <p className="text-sm text-muted">No proof has been submitted yet.</p>}
             {task.submissions.length > 0 && <p className="-mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Proof</p>}
             {task.submissions.map((s) => {
               const canEdit = activeProof?.id === s.id && !s.decision;

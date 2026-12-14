@@ -408,7 +408,8 @@ export default function Storage() {
           <h1 className="text-2xl">Storage</h1>
           <p className="mt-1 text-sm text-muted">Keep important files here. My storage is private to you, Shared is for everyone.</p>
         </div>
-        <div role="tablist" className="max-w-full overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><div className="flex gap-1 rounded-full border border-line bg-soft p-1 sm:inline-flex">
+        {/* The fading edge shows there are more tabs to swipe to. */}
+        <div role="tablist" className="max-w-full overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]"><div className="flex gap-1 rounded-full border border-line bg-soft p-1 sm:inline-flex">
           {tabs.map(([key, label, short]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => go(key === 'shared' ? {} : { tab: key })}
               className={`flex-1 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${tab === key ? 'bg-accent text-white shadow-lift' : 'text-muted hover:bg-surface hover:text-ink'}`}><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></button>

@@ -74,12 +74,12 @@ function Rows({ items }) {
   return (
     <ul className={`divide-y divide-line ${card}`}>
       {items.map((item) => (
-        <li key={item.name} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+        <li key={item.name} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <p className="text-[14px] font-semibold">{item.name}</p>
             <p className="break-words text-[12.5px] text-muted">{item.detail}</p>
           </div>
-          {item.state}
+          <span className="shrink-0">{item.state}</span>
         </li>
       ))}
     </ul>
