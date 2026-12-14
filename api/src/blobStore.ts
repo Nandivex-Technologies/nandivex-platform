@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { config } from './config';
 
 /* Where the bytes of Storage files live. In production that is a private S3 bucket (S3_BUCKET); the app is the only
@@ -56,4 +56,25 @@ export async function deleteBlobs(keys: string[]) {
     return;
   }
   await Promise.all(keys.map((k) => rm(diskPath(k), { force: true })));
+}
+
+/** Every stored file whose key starts with this folder-like prefix (ending in "/"). */
+export async function listBlobs(prefix: string): Promise<{ key: string; modifiedAt: Date }[]> {
+  const found: { key: string; modifiedAt: Date }[] = [];
+  if (s3) {
+    let token: string | undefined;
+    do {
+      const page = await s3.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }));
+      for (const o of page.Contents ?? []) if (o.Key && o.LastModified) found.push({ key: o.Key, modifiedAt: o.LastModified });
+      token = page.NextContinuationToken;
+    } while (token);
+    return found;
+  }
+  const names = await readdir(diskPath(prefix), { recursive: true }).catch(() => [] as string[]);
+  for (const name of names) {
+    const key = prefix + String(name).split(path.sep).join('/');
+    const info = await stat(diskPath(key));
+    if (info.isFile()) found.push({ key, modifiedAt: info.mtime });
+  }
+  return found;
 }

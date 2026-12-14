@@ -6,6 +6,7 @@ import { accessStatus, formatEmployeeId, requireAuth, toDto } from '../auth';
 import { encryptField, last4 } from '../crypto';
 import { rawBody } from '../rawBody';
 import { prisma } from '../db';
+import { readStoredFile, storeFile } from '../fileStore';
 
 export const profileRouter = Router();
 profileRouter.use(requireAuth);
@@ -219,11 +220,11 @@ profileRouter.put('/photo', express.raw({ type: ['image/jpeg', 'image/png', 'ima
   const type = imageType(body);
   if (!type) return res.status(400).json({ error: 'That file is not a JPG, PNG or WebP picture.' });
   const me = req.user!;
-  const bytes = new Uint8Array(body);
+  const stored = await storeFile(`profile/${me.id}`, body, type);
   await prisma.profilePhoto.upsert({
     where: { userId: me.id },
-    create: { userId: me.id, contentType: type, data: bytes },
-    update: { contentType: type, data: bytes },
+    create: { userId: me.id, contentType: type, ...stored },
+    update: { contentType: type, ...stored },
   });
   const updated = await prisma.user.update({ where: { id: me.id }, data: { photoUpdatedAt: new Date() } });
   return res.json({ user: toDto(updated) });
@@ -231,10 +232,11 @@ profileRouter.put('/photo', express.raw({ type: ['image/jpeg', 'image/png', 'ima
 
 profileRouter.get('/photo', async (req, res) => {
   const photo = await prisma.profilePhoto.findUnique({ where: { userId: req.user!.id } });
-  if (!photo) return res.status(404).json({ error: 'No picture yet.' });
+  const bytes = photo && await readStoredFile(photo.storageKey, photo.data);
+  if (!photo || !bytes) return res.status(404).json({ error: 'No picture yet.' });
   res.setHeader('Content-Type', photo.contentType);
   res.setHeader('Cache-Control', 'private, max-age=3600');
-  return res.send(Buffer.from(photo.data));
+  return res.send(bytes);
 });
 
 profileRouter.delete('/photo', async (req, res) => {

@@ -108,7 +108,9 @@ model ProfilePhoto {
   userId      String   @id
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   contentType String
-  data        Bytes
+  // Empty once the bytes are in the bucket under storageKey.
+  data        Bytes?
+  storageKey  String?
   updatedAt   DateTime @updatedAt
 }
 
@@ -420,7 +422,9 @@ model TaskItem {
 model TaskFile {
   itemId String   @id
   item   TaskItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  data   Bytes
+  // Empty once the bytes are in the bucket under storageKey.
+  data   Bytes?
+  storageKey String?
 }
 
 // Newly selected files are private until a manager saves the task edit.
@@ -433,7 +437,9 @@ model TaskMaterialUpload {
   fileName    String
   contentType String
   size        Int
-  data        Bytes
+  // Empty once the bytes are in the bucket under storageKey.
+  data        Bytes?
+  storageKey  String?
   expiresAt   DateTime
 
   @@index([taskId, ownerId])
@@ -469,7 +475,9 @@ model StandupImage {
   update      DailyUpdate @relation(fields: [updateId], references: [id], onDelete: Cascade)
   fileName    String
   contentType String
-  data        Bytes
+  // Empty once the bytes are in the bucket under storageKey.
+  data        Bytes?
+  storageKey  String?
   createdAt   DateTime    @default(now())
 
   @@index([updateId, createdAt])
@@ -694,7 +702,9 @@ model IssueImage {
   uploaderId  String
   fileName    String
   contentType String
-  data        Bytes
+  // Empty once the bytes are in the bucket under storageKey.
+  data        Bytes?
+  storageKey  String?
   createdAt   DateTime @default(now())
 
   @@index([issueId, createdAt])
@@ -887,7 +897,9 @@ model HrDocument {
 
 model HrIssuedPdf {
   documentId String     @id
-  pdf        Bytes
+  // Empty once the bytes are in the bucket under storageKey.
+  pdf        Bytes?
+  storageKey String?
   document   HrDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 }
 

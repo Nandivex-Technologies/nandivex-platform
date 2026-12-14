@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../auth';
 import { prisma } from '../db';
+import { readStoredFile, storeFile } from '../fileStore';
 import { uploadType } from '../fileTypes';
 import { rawBody } from '../rawBody';
 import { isSuperAdmin } from '../roles';
@@ -98,17 +99,19 @@ standupsRouter.put('/today/images', rawImage, async (req, res) => {
   if (!update) return res.status(409).json({ error: 'Post your update first, then add images.' });
   if (update._count.images >= MAX_IMAGES) return res.status(400).json({ error: `An update can have up to ${MAX_IMAGES} images.` });
   const fileName = String(req.query.name ?? 'image').replace(/[\\/\r\n"]/g, '_').trim().slice(0, 120) || 'image';
-  const image = await prisma.standupImage.create({ data: { updateId: update.id, fileName, contentType: uploadType(req), data: new Uint8Array(body) }, select: { id: true, fileName: true } });
+  const stored = await storeFile(`standup/${me.id}`, body, uploadType(req));
+  const image = await prisma.standupImage.create({ data: { updateId: update.id, fileName, contentType: uploadType(req), ...stored }, select: { id: true, fileName: true } });
   res.status(201).json({ image: { id: image.id, name: image.fileName } });
 });
 
 standupsRouter.get('/images/:imageId', async (req, res) => {
   const image = await prisma.standupImage.findUnique({ where: { id: String(req.params.imageId) } });
-  if (!image) return res.status(404).json({ error: 'Image not found.' });
+  const bytes = image && await readStoredFile(image.storageKey, image.data);
+  if (!image || !bytes) return res.status(404).json({ error: 'Image not found.' });
   res.setHeader('Content-Type', image.contentType);
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Cache-Control', 'private, no-store');
-  res.send(Buffer.from(image.data));
+  res.send(bytes);
 });
 
 standupsRouter.delete('/today/images/:imageId', async (req, res) => {
