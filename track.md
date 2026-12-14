@@ -410,3 +410,6 @@
 [2026-12-14 17:27:16 IST] [Claude] The restart button is now a round hardware-style button on the front of the server drawing. Not committed.
 [2026-12-14 17:28:34 IST] [Claude] Phone view of the server box: restart button beside the name, the three readings alike, plain message on a laptop. Not committed.
 [2026-12-14 17:30:15 IST] [Claude] Committing the new Control center for review, merge and deploy (approved by the user).
+[2026-12-14 17:33:52 IST] [Claude] Control center view access: managers can give it to others (Settings > Control center); restart stays with the Founder. On branch feat/control-center-access, not committed.
+[2026-12-14 17:39:02 IST] [Claude] Fixed container-stats.sh: two runs at once shared one temporary file and the installer ended with a mv error. Not committed.
+[2026-12-14 17:40:20 IST] [Claude] Committing the view access and the stats script fix for merge and deploy (approved by the user).

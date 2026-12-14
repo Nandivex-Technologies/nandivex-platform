@@ -29,6 +29,11 @@ export async function setTaskAssign(id, allowed) {
 }
 
 /** A manager gives someone HR work (letters), or takes it away. */
+export async function setControlCenter(id, allowed) {
+  const { employee } = await api(`/employees/${id}/control-center`, { method: 'PUT', body: { allowed } });
+  return employee;
+}
+
 export async function setHr(id, allowed) {
   const { employee } = await api(`/employees/${id}/hr`, { method: 'PUT', body: { allowed } });
   return employee;

@@ -58,6 +58,8 @@ export const toDto = (u: User) => ({
   // Whether this person may give tasks: managers always, anyone else when a manager allowed it.
   canAssignTasks: isManagerRole(u.role) || u.canAssignTasks,
   isHr: u.isHr,
+  // Looking only: managers always, anyone else when a manager allowed it.
+  canViewControlCenter: isManagerRole(u.role) || u.canViewControlCenter,
   offerPending: u.offerPending,
   createdAt: u.createdAt.toISOString(),
   lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,

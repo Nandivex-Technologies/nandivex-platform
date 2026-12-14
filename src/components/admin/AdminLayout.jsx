@@ -1,4 +1,4 @@
-import { isLeadership, roleLabel } from '../../data/roles.js';
+import { roleLabel } from '../../data/roles.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from '../Avatar.jsx';
@@ -427,7 +427,7 @@ export default function AdminLayout({ children }) {
             <GlobalSearch />
             <AnnouncementButton />
             <NotificationBell />
-            {isLeadership(user.role) && (
+            {user.canViewControlCenter && (
               <Link to={PAGE.control.to} aria-label={PAGE.control.label} title={PAGE.control.label} aria-current={controlActive ? 'page' : undefined} className={`grid h-9 w-9 place-items-center rounded-full border transition hover:border-accent/50 hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${controlActive ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-ink'}`}>
                 <ServerIcon />
               </Link>

@@ -251,6 +251,24 @@ employeesRouter.put('/:id/hr', requireSuperAdmin, async (req, res) => {
   return res.json({ employee: toDto(updated) });
 });
 
+// --- Control center ---------------------------------------------------------------------------
+// Managers choose who else may look at it. Looking is all it gives: restarting the server stays with the Founder.
+
+employeesRouter.put('/:id/control-center', async (req, res) => {
+  const parsed = z.object({ allowed: z.boolean() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Say whether this person may see the Control center.' });
+  const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+  if (!user) return res.status(404).json({ error: 'Employee not found.' });
+  if (isManagerRole(user.role)) return res.status(400).json({ error: 'Founders, Co-Founders and Admins can always see it.' });
+  if (user.offerPending) return res.status(400).json({ error: 'This person has not accepted their offer yet.' });
+  const updated = await prisma.user.update({ where: { id: user.id }, data: { canViewControlCenter: parsed.data.allowed } });
+  await record(req, user.id, parsed.data.allowed ? 'allow_control_center' : 'stop_control_center');
+  await notify([user.id], parsed.data.allowed
+    ? { type: 'control_center_allowed', title: 'You can now see the Control center', body: `${req.user!.name} let you look at it.`, link: '/admin/control' }
+    : { type: 'control_center_stopped', title: 'You can no longer see the Control center', body: `${req.user!.name} turned this off.` });
+  return res.json({ employee: toDto(updated) });
+});
+
 // --- Account details, for managers -----------------------------------------------------------
 // The Super Admin sets a person's name, email and role. What the person fills in on their own profile (date of birth,
 // address, PAN, bank details, picture) can only be changed by that person; managers can only read it.

@@ -31,7 +31,8 @@ fi
   for folder in /opt/web/*/; do
     [ -d "$folder" ] && printf '{"folder":"%s","bytes":%s}\n' "$(basename "$folder")" "$(du -sb "$folder" | cut -f1)"
   done
-} | docker exec -i nandivex-api-1 sh -c 'cat > /tmp/containers.new && mv /tmp/containers.new /tmp/containers.jsonl'
+# Each run writes a file of its own ($$), so two runs at once cannot take each other's away.
+} | docker exec -i nandivex-api-1 sh -c 'cat > /tmp/containers.$$ && mv /tmp/containers.$$ /tmp/containers.jsonl'
 SCRIPT
 chmod 755 /usr/local/bin/nandivex-container-stats
 
@@ -57,5 +58,6 @@ UNIT
 
 systemctl daemon-reload
 systemctl enable --now nandivex-container-stats.timer
-/usr/local/bin/nandivex-container-stats
+# Through systemd, which never runs it twice at the same time.
+systemctl start nandivex-container-stats.service
 echo "Container usage is now sent to the Control center."
