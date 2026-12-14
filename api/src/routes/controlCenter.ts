@@ -5,10 +5,10 @@ import { requireAuth } from '../auth';
 import { containerStats, RESTART_FILE, restartProblem } from '../containerStats';
 import { overview } from '../controlOverview';
 import { prisma } from '../db';
-import { isManagerRole, isSuperAdmin } from '../roles';
+import { canRestartServer, isManagerRole } from '../roles';
 import { cpuBetween, cpuTimes, loadHistory, SPANS } from '../serverLoad';
 
-/* The Control center, for managers and anyone a manager lets look; only the Founder can change anything. /live is how busy the app server is right now: the figures come
+/* The Control center, for managers and anyone a manager lets look; only the Founder and Co-Founder can restart the server. /live is how busy the app server is right now: the figures come
    from its operating system, which shows a container the whole machine. /overview is everything that changes slowly. */
 export const controlCenterRouter = Router();
 controlCenterRouter.use(requireAuth);
@@ -40,14 +40,14 @@ controlCenterRouter.get('/live', async (_req, res) => {
 
 controlCenterRouter.get('/containers', async (req, res) => {
   const report = await containerStats();
-  // Only the Founder may restart the server.
-  const restart = isSuperAdmin(req.user!.role) ? { problem: restartProblem(report, os.uptime()) } : null;
+  // Only they are shown the button.
+  const restart = canRestartServer(req.user!.role) ? { problem: restartProblem(report, os.uptime()) } : null;
   res.set('Cache-Control', 'no-store').json({ report, restart });
 });
 
 /** Restarts the whole app server: everything on it is away for a minute or two. */
 controlCenterRouter.post('/restart', async (req, res) => {
-  if (!isSuperAdmin(req.user!.role)) return res.status(403).json({ error: 'Only the Founder can restart the server.' });
+  if (!canRestartServer(req.user!.role)) return res.status(403).json({ error: 'Only the Founder or a Co-Founder can restart the server.' });
   if (req.body?.confirm !== 'RESTART') return res.status(400).json({ error: 'Type RESTART to confirm.' });
   const problem = restartProblem(await containerStats(), os.uptime());
   if (problem) return res.status(409).json({ error: problem });
