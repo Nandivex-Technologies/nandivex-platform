@@ -5,3 +5,6 @@ export async function getPayments() {
   const { payments } = await api('/payments');
   return payments;
 }
+
+/** The list, what each product has brought in, and whether NandiRank answered. */
+export const getPaymentBook = () => api('/payments');
