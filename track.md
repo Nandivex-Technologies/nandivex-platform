@@ -413,3 +413,5 @@
 [2026-12-14 17:33:52 IST] [Claude] Control center view access: managers can give it to others (Settings > Control center); restart stays with the Founder. On branch feat/control-center-access, not committed.
 [2026-12-14 17:39:02 IST] [Claude] Fixed container-stats.sh: two runs at once shared one temporary file and the installer ended with a mv error. Not committed.
 [2026-12-14 17:40:20 IST] [Claude] Committing the view access and the stats script fix for merge and deploy (approved by the user).
+[2026-12-14 17:44:34 IST] [Claude] Control center: CPU and memory bars in every container module, and an "Update every" dropdown (1, 5, 10 s; default 1). On branch feat/control-center-live-bars, not committed.
+[2026-12-14 17:45:57 IST] [Claude] Committing the bars and the update dropdown for merge and deploy (approved by the user).
