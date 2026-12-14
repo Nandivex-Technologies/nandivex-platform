@@ -33,14 +33,26 @@ put back but the database stays migrated, and the old code must still work again
 The role can be assumed only by this repository's `main` branch. Its only rights are `ssm:SendCommand` on that one
 document and that one instance, and reading command results. It cannot run any other command on the server.
 
-## NandiRank totals on the Control center
+## NandiRank payments in the portal
 
-The **Control center** page asks NandiRank for its totals. Both sides need the same random key (32 characters or more):
+The **Payments** page asks NandiRank for its payments. Both sides need the same random key (32 characters or more):
 
 1. NandiRank: the SSM SecureString `/parakh/production/PORTAL_SUMMARY_KEY` (its next deploy puts it in `.env`).
 2. Portal: the line `NANDIRANK_SUMMARY_KEY=<the same key>` in `/opt/nandivex/.env`, then `docker compose up -d`.
 
-Until both are set the section says NandiRank is not connected. The rest of the page needs no setup.
+Until both are set the page says NandiRank is not connected.
+
+## Container usage on the Control center
+
+The containers on the Control center need one command on the app server, once (Session Manager), after the API is deployed:
+
+```
+sudo sh /opt/nandivex/src/deploy/container-stats.sh
+```
+
+It adds a systemd timer that hands `docker ps`, `docker stats` and the size of each folder in `/opt/web` to the portal
+API every 15 seconds. The API gets no
+access to Docker itself.
 
 ## Changing the deploy steps
 
@@ -59,3 +71,16 @@ On the server (`/opt/nandivex`): `docker tag nandivex-api:prev nandivex-api:loca
 ## Publishing the web app
 
 The frontend is static files that Caddy serves from `/opt/web/platform` on the app server (`app.nandivex.com`). The `deploy-web` job in CI builds on every merge to main, uploads `platform.tgz` to the files bucket and runs the fixed SSM document `nandivex-web-publish` (role `nandivex-web-github-deploy`).
+
+## S3 totals in the Control center
+
+The server role `nandivex-app` has the inline policy `nandivex-list-buckets`: `s3:ListAllMyBuckets`, and `s3:ListBucket`
+on the buckets of this account. It lets the portal add up every bucket. This policy does not let it read, write or delete a file.
+Without it the page shows only the two buckets the apps use.
+
+## Restarting the server from the portal
+
+The Founder has a "Restart server" button on the server in the Control center. The API only writes a note inside its
+own container; `deploy/container-stats.sh` on the host reads it within 15 seconds and reboots. It is refused when a
+running container has no `restart: always` or `unless-stopped`, within 10 minutes of the last start, and when the host
+is not reporting. No AWS permission is involved. Run `container-stats.sh` again after it changes.

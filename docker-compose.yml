@@ -141,6 +141,10 @@ services:
       LIVEKIT_API_SECRET: secret
       LIVEKIT_API_URL: http://livekit:7880
       RECORDINGS_DIR: /recordings
+      # NandiRank's payments on the Payments page, from the NandiRank running on this computer. A local-only key, the
+      # same one NandiRank's docker-compose.yml has.
+      NANDIRANK_SUMMARY_URL: http://host.docker.internal:4000/portal/summary
+      NANDIRANK_SUMMARY_KEY: local-only-portal-summary-key-0000000000
     ports:
       - "4010:4000"
     volumes:

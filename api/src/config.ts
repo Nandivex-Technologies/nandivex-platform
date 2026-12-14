@@ -41,6 +41,7 @@ const schema = z.object({
   // Storage files. With S3_BUCKET they go to that private bucket (credentials come from the server's AWS role);
   // without it they go to STORAGE_DIR on disk, which is for local development only.
   S3_BUCKET: z.string().optional(),
+  NANDIRANK_FILES_BUCKET: z.string().default('parakh-production-files-143920986615'),
   AWS_REGION: z.string().default('ap-south-1'),
   STORAGE_DIR: z.string().default('./storage-data'),
   // Service account JSON (or base64 of it) of the Firebase project nandi-assistant. Lets managers manage Nandi app
