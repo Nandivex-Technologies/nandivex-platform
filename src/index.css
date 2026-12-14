@@ -96,3 +96,9 @@
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: rgb(var(--c-accent) / .35) transparent; }
 }
+
+/* The lights on the Control center's server. */
+@media (prefers-reduced-motion: no-preference) {
+  .server-light { animation: server-light 2.4s ease-in-out infinite; }
+}
+@keyframes server-light { 50% { opacity: .4; } }

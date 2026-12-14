@@ -940,3 +940,10 @@ model CompanyFile {
 
   @@index([source, sourceId])
 }
+
+/// The app server's load, one row a minute, for the last 30 days.
+model ServerSample {
+  at     DateTime @id @default(now())
+  cpu    Int // percent of all cores, averaged over the minute before
+  memory Int // percent in use at that moment
+}

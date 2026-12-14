@@ -386,3 +386,27 @@
 [2026-12-14 15:21:43 IST] [Claude] Phone layout: the top bar hides the breadcrumb under 640px (it overlapped the search button), and Payments shows compact totals and one card per payment instead of a wide table.
 [2026-12-14 15:25:53 IST] [Claude] Phone audit at 360px of the portal pages: Reports shows one card per person instead of a wide table, Storage tabs fade to show they swipe, Control center site rows stay on one line, and a task with no description or proof no longer shows an empty box.
 [2026-12-14 15:36:08 IST] [Claude] Payments page redesigned: total received, a six-month chart, one card per product that also filters the page, and separate Received / Not completed / Refunded lists. Web only.
+[2026-12-14 16:23:08 IST] [Claude] Control center keeps the server load: one CPU and memory reading a minute in ServerSample (migration 20261214190000_server_load, row level security on), kept 30 days, shown as Load history for 1 hour to 30 days. Not committed.
+[2026-12-14 16:28:58 IST] [Claude] Control center pictures: round gauges and an SVG map of the server (containers, databases, files). Container usage comes from the host via deploy/container-stats.sh, run once with sudo on the app server; the API has no Docker access. Not committed.
+[2026-12-14 16:43:54 IST] [Claude] Control center now shows only what uses AWS: CPU, memory and disk rings split by product, containers drawn as containers coloured by load, and S3 files and backups for Portal and NandiRank. Supabase figures and the browser map are gone. Not committed.
+[2026-12-14 16:46:08 IST] [Claude] Control center server drawn as a rack server with a module per container, and S3 as a bucket per product. Not committed.
+[2026-12-14 16:51:06 IST] [Claude] Control center modules show a bar only where the container has a memory limit (read with docker inspect), filled against that limit. Not committed.
+[2026-12-14 16:54:53 IST] [Claude] Local setup: the portal reads NandiRank totals from the NandiRank on this computer (local-only key in both docker-compose.yml files). Not committed.
+[2026-12-14 16:57:59 IST] [Claude] Control center is infrastructure only: NandiRank business totals removed; each product card shows its database (Supabase) and its S3 bucket. Not committed.
+[2026-12-14 17:00:45 IST] [Claude] Control center S3 view shows the account's real buckets by name and size (two until the server role may list them all); databases are their own cards with the last backup. Not committed.
+[2026-12-14 17:03:30 IST] [Claude] The CPU, memory and disk dials sit on the server drawing itself; on a laptop the server is labelled as this computer. Not committed.
+[2026-12-14 17:06:04 IST] [Claude] CPU, memory and disk are now one overall readout on the server box itself, with strips coloured by product; the separate dials are gone. Not committed.
+[2026-12-14 17:07:49 IST] [Claude] S3 section opens with the total of all buckets, split by product. Not committed.
+[2026-12-14 17:09:06 IST] [Claude] Added inline policy nandivex-list-buckets (list bucket names and files only) to IAM role nandivex-app, approved by the user, for the S3 total in the Control center.
+[2026-12-14 17:10:36 IST] [Claude] The server drawing in the Control center is now light (pale metal, white panels). Not committed.
+[2026-12-14 17:11:55 IST] [Claude] Bucket and database drawings in the Control center are now pale tints. Not committed.
+[2026-12-14 17:13:56 IST] [Claude] The server drawing in the Control center is compact: smaller container modules, NandiRank and the website side by side. Not committed.
+[2026-12-14 17:16:34 IST] [Claude] Control center: server on the left with the bays one under another inside it, the two databases in a right column. Not committed.
+[2026-12-14 17:17:58 IST] [Claude] Control center back to the larger layout the user showed: server full width with its earlier module size, databases below. Not committed.
+[2026-12-14 17:19:32 IST] [Claude] Load history graphs fill their width (they start at the first reading in the span) and their scale fits the highest reading. Not committed.
+[2026-12-14 17:21:06 IST] [Claude] Load history graphs redesigned: large latest value, average and highest, smooth line with soft fill and gridlines. Not committed.
+[2026-12-14 17:23:00 IST] [Claude] Load history graphs are now solid tubes on a fixed 0 to 100% scale, one per slice of time. Not checked on screen yet, not committed.
+[2026-12-14 17:26:10 IST] [Claude] Added a Founder-only "Restart server" button to the Control center (typed confirmation, audit log; the host script reboots). Not committed, never run on the server.
+[2026-12-14 17:27:16 IST] [Claude] The restart button is now a round hardware-style button on the front of the server drawing. Not committed.
+[2026-12-14 17:28:34 IST] [Claude] Phone view of the server box: restart button beside the name, the three readings alike, plain message on a laptop. Not committed.
+[2026-12-14 17:30:15 IST] [Claude] Committing the new Control center for review, merge and deploy (approved by the user).

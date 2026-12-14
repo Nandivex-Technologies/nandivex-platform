@@ -1,9 +1,12 @@
-import { statfs } from 'node:fs/promises';
+import { statfs, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { Router } from 'express';
 import { requireAuth } from '../auth';
+import { containerStats, RESTART_FILE, restartProblem } from '../containerStats';
 import { overview } from '../controlOverview';
-import { seesCompanyFiles } from '../roles';
+import { prisma } from '../db';
+import { isSuperAdmin, seesCompanyFiles } from '../roles';
+import { cpuBetween, cpuTimes, loadHistory, SPANS } from '../serverLoad';
 
 /* The Control center, for the Founder and Co-Founder. /live is how busy the app server is right now: the figures come
    from its operating system, which shows a container the whole machine. /overview is everything that changes slowly. */
@@ -14,18 +17,11 @@ controlCenterRouter.use((req, res, next) => {
   return next();
 });
 
-const cpuTimes = () => os.cpus().reduce((sum, { times }) => {
-  const total = times.user + times.nice + times.sys + times.idle + times.irq;
-  return { idle: sum.idle + times.idle, total: sum.total + total };
-}, { idle: 0, total: 0 });
-
 /** Share of processor time in use over half a second, 0 to 100. */
 async function cpuPercent() {
   const before = cpuTimes();
   await new Promise((done) => setTimeout(done, 500));
-  const after = cpuTimes();
-  const total = after.total - before.total;
-  return total > 0 ? Math.round((1 - (after.idle - before.idle) / total) * 100) : 0;
+  return cpuBetween(before, cpuTimes());
 }
 
 controlCenterRouter.get('/live', async (_req, res) => {
@@ -40,6 +36,30 @@ controlCenterRouter.get('/live', async (_req, res) => {
     uptimeSeconds: Math.round(os.uptime()),
     apiSeconds: Math.round(process.uptime()),
   });
+});
+
+controlCenterRouter.get('/containers', async (req, res) => {
+  const report = await containerStats();
+  // Only the Founder may restart the server.
+  const restart = isSuperAdmin(req.user!.role) ? { problem: restartProblem(report, os.uptime()) } : null;
+  res.set('Cache-Control', 'no-store').json({ report, restart });
+});
+
+/** Restarts the whole app server: everything on it is away for a minute or two. */
+controlCenterRouter.post('/restart', async (req, res) => {
+  if (!isSuperAdmin(req.user!.role)) return res.status(403).json({ error: 'Only the Founder can restart the server.' });
+  if (req.body?.confirm !== 'RESTART') return res.status(400).json({ error: 'Type RESTART to confirm.' });
+  const problem = restartProblem(await containerStats(), os.uptime());
+  if (problem) return res.status(409).json({ error: problem });
+  await prisma.auditLog.create({ data: { actorId: req.user!.id, targetId: 'app-server', action: 'server_restart' } });
+  await writeFile(RESTART_FILE, String(Math.floor(Date.now() / 1000)));
+  return res.status(202).json({ ok: true });
+});
+
+controlCenterRouter.get('/history', async (req, res) => {
+  const hours = String(req.query.hours ?? 24);
+  if (!Object.hasOwn(SPANS, hours)) return res.status(400).json({ error: 'Choose 1, 24, 168 or 720 hours.' });
+  return res.set('Cache-Control', 'no-store').json({ bucketSeconds: SPANS[hours], points: await loadHistory(Number(hours), SPANS[hours]) });
 });
 
 controlCenterRouter.get('/overview', async (_req, res) => {
