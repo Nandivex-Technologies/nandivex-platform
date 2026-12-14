@@ -1,15 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lastBackup, summarise, type Stored } from './s3Usage';
+import { categorise, kindOf, lastBackup, type Stored } from './s3Usage';
 
 const object = (key: string, size: number, at = '2026-01-01T00:00:00Z'): Stored => ({ key, size, at: new Date(at) });
 
-test('says how much each bucket holds and whose it is', () => {
-  const files = [object('storage/a', 10), object('db-backups/portal/p', 2), object('db-backups/nandirank/n', 4)];
-  assert.deepEqual(summarise('mine', files, 'mine', 'rank'), { name: 'mine', files: 3, bytes: 16, parts: { portal: 12, nandirank: 4 } });
-  assert.deepEqual(summarise('rank', [object('certificates/c', 7), object('web-deploy/w', 1)], 'mine', 'rank').parts, { nandirank: 7, shared: 1 });
-  assert.deepEqual(summarise('parakh-tfstate-1', [object('x', 5)], 'mine', 'rank').parts, { nandirank: 5 });
-  assert.deepEqual(summarise('vasuki-updates-1', [object('x', 5)], 'mine', 'rank').parts, { other: 5 });
+test('sorts every file into what it is', () => {
+  const kind = (bucket: string, key: string) => kindOf(bucket, key, 'mine-123456789012').join(' / ');
+  assert.equal(kind('mine-123456789012', 'app-data/tasks/a'), 'portal / Task files');
+  assert.equal(kind('mine-123456789012', 'storage/a'), 'portal / Company storage');
+  assert.equal(kind('mine-123456789012', 'db-backups/nandirank/n'), 'backups / NandiRank');
+  assert.equal(kind('vasuki-updates-123456789012', 'apk/v.apk'), 'apps / Vasuki');
+  assert.equal(kind('ultron-app-updates-123456789012', 'cfn/x.zip'), 'deploy / ultron-app-updates');
+  assert.equal(kind('parakh-production-files-123456789012', 'certificates/c'), 'certificates / NandiRank');
+  assert.equal(kind('parakh-production-files-123456789012', 'web-deploy/w'), 'deploy / parakh-production-files');
+  assert.equal(kind('parakh-staging-web-123456789012', 'index.html'), 'deploy / parakh-staging-web');
+  assert.equal(kind('age-prediction-code-123456789012-us-east-1', 'code.zip'), 'deploy / age-prediction-code');
+  assert.equal(kind('something', 'x'), 'other / something');
+});
+
+test('adds the buckets up as one store, the biggest kind first', () => {
+  const result = categorise([
+    { name: 'mine', objects: [object('storage/a', 10), object('storage/b', 1)] },
+    { name: 'vasuki-updates-123456789012', objects: [object('apk/v', 50)] },
+  ], 'mine');
+  assert.deepEqual(result, [
+    { id: 'apps', files: 1, bytes: 50, items: [{ name: 'Vasuki', files: 1, bytes: 50 }] },
+    { id: 'portal', files: 2, bytes: 11, items: [{ name: 'Company storage', files: 2, bytes: 11 }] },
+  ]);
 });
 
 test('finds the newest backup of one app', () => {

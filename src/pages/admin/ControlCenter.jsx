@@ -73,7 +73,7 @@ export default function ControlCenter() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 basis-72">
           <h1 className="text-2xl">Control center</h1>
-          <p className="mt-1 text-sm text-muted">How the portal and NandiRank are doing. The server measures its containers every 15 seconds; sites and storage are read once a minute.</p>
+          <p className="mt-1 text-sm text-muted">How the portal and NandiRank are doing. Sites and storage are read once a minute.</p>
         </div>
         <div className="flex items-center gap-2 text-[13px] text-muted">
           <span>Update every</span>
@@ -89,9 +89,7 @@ export default function ControlCenter() {
         </Section>
       )}
       {live && report && (
-        <Section title="Server and storage">
-          <ServerUsage live={live} report={report.report} restart={report.restart} s3={over?.s3} databases={over?.databases} uptime={upFor(live.uptimeSeconds)} />
-        </Section>
+        <ServerUsage live={live} report={report.report} restart={report.restart} s3={over?.s3} databases={over?.databases} uptime={upFor(live.uptimeSeconds)} />
       )}
       {live && <LoadHistory />}
     </div>
