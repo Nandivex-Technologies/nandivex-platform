@@ -4,6 +4,7 @@ import { useLocalParticipant, useRoomContext, useMediaDeviceSelect, useTrackTogg
 import Emoji from './Emoji.jsx';
 import { canChooseSpeaker } from '../lib/meetingMedia.js';
 import Icon from './meetingIcons.jsx';
+import Dialog from './admin/Dialog.jsx';
 import { REACTIONS } from '../lib/meetingSignals.js';
 
 export const round = 'grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full border transition disabled:opacity-50';
@@ -89,16 +90,28 @@ function DeviceMenu({ kind }) {
   );
 }
 
-export function Toggle({ source, text, label, on, icon, iconOff, offStyle = off, onStyle = plain, kind, captureOptions, publishOptions }) {
-  const { buttonProps, enabled } = useTrackToggle({ source, captureOptions, publishOptions, className: round });
+/** `confirmOff` ({ title, description, yes }) asks before this is turned off. */
+export function Toggle({ source, text, label, on, icon, iconOff, offStyle = off, onStyle = plain, kind, captureOptions, publishOptions, confirmOff }) {
+  const [asking, setAsking] = useState(false);
+  const { buttonProps, enabled, toggle } = useTrackToggle({ source, captureOptions, publishOptions, className: round });
   const { className, children, ...props } = buttonProps;
   const name = enabled ? on : label;
+  // Sharing can also end from the browser's own bar; the question has then answered itself.
+  useEffect(() => { if (!enabled) setAsking(false); }, [enabled]);
   return (
     <Labelled text={text}>
       <div className="relative flex items-center">
-        <button {...props} type="button" aria-label={name} title={name} className={`${round} ${enabled ? onStyle : offStyle}`}><Icon name={enabled ? icon : iconOff} /></button>
+        <button {...props} {...(confirmOff && enabled ? { onClick: () => setAsking(true) } : {})} type="button" aria-label={name} title={name} className={`${round} ${enabled ? onStyle : offStyle}`}><Icon name={enabled ? icon : iconOff} /></button>
         {kind && <DeviceMenu kind={kind} />}
       </div>
+      {asking && (
+        <Dialog portal title={confirmOff.title} description={confirmOff.description} onClose={() => setAsking(false)}>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setAsking(false)} className="btn-line">Keep sharing</button>
+            <button type="button" onClick={() => { setAsking(false); toggle(false); }} className="rounded-full bg-red-600 px-5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-red-700">{confirmOff.yes}</button>
+          </div>
+        </Dialog>
+      )}
     </Labelled>
   );
 }

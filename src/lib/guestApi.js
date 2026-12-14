@@ -18,6 +18,8 @@ export function guestRoom(meetingId, key) {
     info: () => call(''),
     join: (name) => call('/join', { name }),
     chat: (text) => call('/chat', { text }),
+    board: () => call('/board').then((r) => r.pages),
+    saveBoard: (page, items) => call(`/board/${page}`, { items }),
     polls: () => call('/polls'),
     vote: (pollId, option) => call(`/polls/${pollId}/vote`, { option }),
   };

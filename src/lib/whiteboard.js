@@ -372,7 +372,7 @@ export function hits(ctx, item, at, sx, sy) {
 
 /** `moderators` are the host and co-hosts: they can take the pen from anyone, and close the board for everyone
     (as can whoever opened it). */
-export function useWhiteboard(moderators, meetingId, onSaveError) {
+export function useWhiteboard(moderators, meetingId, onSaveError, guest) {
   const room = useRoomContext();
   const connected = useConnectionState() === 'connected';
   const [version, setVersion] = useState(0);
@@ -425,7 +425,9 @@ export function useWhiteboard(moderators, meetingId, onSaveError) {
     clearTimeout(timer.current);
     timer.current = null;
     for (const page of unsaved.current) {
-      saveMeetingBoard(meetingId, page, [...items.current.values()].filter((i) => i.page === page).map(({ by: _, ...i }) => i))
+      const list = [...items.current.values()].filter((i) => i.page === page).map(({ by: _, ...i }) => i);
+      // A guest saves through the meeting's link instead of a login.
+      (guest ? guest.saveBoard(page, list) : saveMeetingBoard(meetingId, page, list))
         .catch(() => failed.current?.());
     }
     unsaved.current.clear();
@@ -514,7 +516,7 @@ export function useWhiteboard(moderators, meetingId, onSaveError) {
     const wait = setTimeout(async () => {
       if (items.current.size) return;
       let saved;
-      try { saved = await getMeetingBoard(meetingId); } catch { return; }
+      try { saved = await (guest ? guest.board() : getMeetingBoard(meetingId)); } catch { return; }
       for (const { items: list } of saved) for (const item of list) if (valid(item) && !items.current.has(item.id)) put(item);
       const last = Math.max(0, ...saved.map((s) => s.page));
       if (last >= board.current.pages) set({ pages: last + 1 });

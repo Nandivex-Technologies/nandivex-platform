@@ -1,4 +1,4 @@
-import { roleLabel } from '../../data/roles.js';
+import { isLeadership, roleLabel } from '../../data/roles.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Avatar from '../Avatar.jsx';
@@ -37,6 +37,15 @@ function ChartIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
       <path d="M4 4v16h16M8.5 16v-4M13 16V8M17.5 16v-6" />
+    </svg>
+  );
+}
+function ServerIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <rect x="3.5" y="4" width="17" height="7" rx="2" />
+      <rect x="3.5" y="13" width="17" height="7" rx="2" />
+      <path d="M7.5 7.5h.01M7.5 16.5h.01" />
     </svg>
   );
 }
@@ -200,6 +209,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Business' }, { label: PAGE.nandi.label }] },
   { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Business' }, { label: PAGE.vasuki.label }] },
   { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'Team' }, { label: PAGE.reports.label }] },
+  { match: (p) => p.startsWith('/admin/control'), trail: [{ label: 'System' }, { label: PAGE.control.label }] },
   { match: (p) => p.startsWith('/admin/activity'), trail: [{ label: 'System' }, { label: PAGE.activity.label }] },
   { match: (p) => p.startsWith('/admin'), trail: [{ label: PAGE.employees.label }] },
   { match: (p) => p === '/issues/new', trail: [{ label: PAGE.issues.label, to: PAGE.issues.to }, { label: 'New issue' }] },
@@ -242,8 +252,9 @@ export default function AdminLayout({ children }) {
   const supportActive = pathname.startsWith('/admin/support');
   const reportsActive = pathname.startsWith('/admin/reports');
   const activityActive = pathname.startsWith('/admin/activity');
+  const controlActive = pathname.startsWith('/admin/control');
   // Pages under /admin that have a menu entry of their own, so Employees does not light up for them too.
-  const websiteActive = reportsActive || activityActive || contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
+  const websiteActive = reportsActive || activityActive || controlActive || contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
 
   const manager = isManager(user);
   const boss = isSuperAdmin(user);
@@ -416,6 +427,11 @@ export default function AdminLayout({ children }) {
             <GlobalSearch />
             <AnnouncementButton />
             <NotificationBell />
+            {isLeadership(user.role) && (
+              <Link to={PAGE.control.to} aria-label={PAGE.control.label} title={PAGE.control.label} aria-current={controlActive ? 'page' : undefined} className={`grid h-9 w-9 place-items-center rounded-full border transition hover:border-accent/50 hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${controlActive ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-ink'}`}>
+                <ServerIcon />
+              </Link>
+            )}
             {boss && (
               <Link to={PAGE.activity.to} aria-label={PAGE.activity.label} title={PAGE.activity.label} aria-current={activityActive ? 'page' : undefined} className={`grid h-9 w-9 place-items-center rounded-full border transition hover:border-accent/50 hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${activityActive ? 'border-accent bg-tint text-accent' : 'border-line bg-surface text-ink'}`}>
                 <HistoryIcon />

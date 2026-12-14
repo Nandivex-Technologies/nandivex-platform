@@ -56,6 +56,7 @@ const GuestMeeting = APP_ENABLED ? lazy(() => import('./pages/GuestMeeting.jsx')
 const Announcements = APP_ENABLED ? lazy(() => import('./pages/Announcements.jsx')) : null;
 const Reports = APP_ENABLED ? lazy(() => import('./pages/admin/Reports.jsx')) : null;
 const Activity = APP_ENABLED ? lazy(() => import('./pages/admin/Activity.jsx')) : null;
+const ControlCenter = APP_ENABLED ? lazy(() => import('./pages/admin/ControlCenter.jsx')) : null;
 const Storage = APP_ENABLED ? lazy(() => import('./pages/Storage.jsx')) : null;
 const TaskDetail = APP_ENABLED ? lazy(() => import('./pages/TaskDetail.jsx')) : null;
 const Documents = APP_ENABLED ? lazy(() => import('./pages/Documents.jsx')) : null;
@@ -87,6 +88,7 @@ const TITLES = [
   ['/guest', 'Join meeting'],
   ['/admin/reports', 'Reports'],
   ['/admin/activity', 'Activity log'],
+  ['/admin/control', 'Control center'],
   ['/notifications', 'Notifications'],
   ['/admin/contact', 'Contact messages'],
   ['/admin/nandi', 'Nandi'],
@@ -158,6 +160,7 @@ function App() {
                 <Route path="/admin/reports" element={<RequireAuth manager><Reports /></RequireAuth>} />
                 <Route path="/admin/activity" element={<RequireAuth superAdmin><Activity /></RequireAuth>} />
                 <Route path="/admin" element={<RequireAuth manager><Employees /></RequireAuth>} />
+                <Route path="/admin/control" element={<RequireAuth leadership><ControlCenter /></RequireAuth>} />
                 <Route path="/admin/payments" element={<RequireAuth manager><Payments /></RequireAuth>} />
                 <Route path="/admin/nandi" element={<RequireAuth manager><ProductCodes key="nandi" product="nandi" name="Nandi" /></RequireAuth>} />
                 <Route path="/admin/vasuki" element={<RequireAuth manager><ProductCodes key="vasuki" product="vasuki" name="Vasuki" /></RequireAuth>} />
