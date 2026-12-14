@@ -3,6 +3,7 @@ import express, { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { AccessToken } from 'livekit-server-sdk';
 import { z } from 'zod';
+import { boardItem } from '../boardItem';
 import { config } from '../config';
 import { prisma } from '../db';
 import { CAMERA_AND_MIC, recordingOn, roomName, roomsOn } from '../meetingRoom';
@@ -10,7 +11,7 @@ import { pollView, entryDenied } from '../meetingRules';
 import { isSuperAdmin } from '../roles';
 
 /* People from outside the company, who have no account. The meeting's guest link is all they need; it works only while
-   that meeting is on. A guest may talk, show video, chat and vote, and can reach nothing else in the portal. */
+   that meeting is on. A guest may talk, show video, chat, vote and use the whiteboard, and can reach nothing else in the portal. */
 export const guestMeetingsRouter = Router();
 guestMeetingsRouter.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Please wait a moment and try again.' } }));
 
@@ -60,7 +61,7 @@ guestMeetingsRouter.post('/:id/join', async (req, res) => {
   });
 });
 
-/** Chat and votes are taken only from a guest who has been in the room. */
+/** Chat, votes and the whiteboard are open only from a guest who has been in the room. */
 async function insideRoom(req: express.Request, res: express.Response) {
   const guest = await guestOf(req, res);
   if (!guest) return null;
@@ -78,6 +79,25 @@ guestMeetingsRouter.post('/:id/chat', async (req, res) => {
   const moderators = guest.found.attendees.filter((a) => isSuperAdmin(a.user.role)).map((a) => a.userId);
   if (guest.found.chatOff && !moderators.includes(guest.identity)) return res.status(403).json({ error: 'The host turned chat off.' });
   await prisma.meetingMessage.create({ data: { meetingId: guest.found.id, userId: guest.identity, name: guest.name, text: text.data } });
+  res.status(204).end();
+});
+
+guestMeetingsRouter.post('/:id/board', async (req, res) => {
+  const guest = await insideRoom(req, res);
+  if (!guest) return;
+  const rows = await prisma.meetingBoard.findMany({ where: { meetingId: guest.found.id }, orderBy: { page: 'asc' } });
+  res.json({ pages: rows.map((r) => ({ page: r.page, items: r.items })) });
+});
+
+guestMeetingsRouter.post('/:id/board/:page', async (req, res) => {
+  const guest = await insideRoom(req, res);
+  if (!guest) return;
+  const page = z.coerce.number().int().min(0).max(29).safeParse(req.params.page);
+  const items = z.array(boardItem).max(3000).safeParse(req.body?.items);
+  if (!page.success || !items.success) return res.status(400).json({ error: 'This page could not be saved.' });
+  const key = { meetingId: guest.found.id, page: page.data };
+  if (!items.data.length) await prisma.meetingBoard.deleteMany({ where: key });
+  else await prisma.meetingBoard.upsert({ where: { meetingId_page: key }, create: { ...key, items: items.data }, update: { items: items.data } });
   res.status(204).end();
 });
 

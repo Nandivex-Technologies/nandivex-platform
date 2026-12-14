@@ -33,6 +33,15 @@ put back but the database stays migrated, and the old code must still work again
 The role can be assumed only by this repository's `main` branch. Its only rights are `ssm:SendCommand` on that one
 document and that one instance, and reading command results. It cannot run any other command on the server.
 
+## NandiRank totals on the Control center
+
+The **Control center** page asks NandiRank for its totals. Both sides need the same random key (32 characters or more):
+
+1. NandiRank: the SSM SecureString `/parakh/production/PORTAL_SUMMARY_KEY` (its next deploy puts it in `.env`).
+2. Portal: the line `NANDIRANK_SUMMARY_KEY=<the same key>` in `/opt/nandivex/.env`, then `docker compose up -d`.
+
+Until both are set the section says NandiRank is not connected. The rest of the page needs no setup.
+
 ## Changing the deploy steps
 
 Edit `deploy/nandivex-api-deploy.ssm.json`, then update the document in AWS (the repo copy is not applied by itself):

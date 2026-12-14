@@ -14,6 +14,7 @@ import { meetingsRouter } from './routes/meetings';
 import { livekitWebhookRouter } from './meetingRoom';
 import { standupsRouter } from './routes/standups';
 import { searchRouter } from './routes/search';
+import { controlCenterRouter } from './routes/controlCenter';
 import { reportsRouter } from './routes/reports';
 import { bugReportsRouter, publicBugReportRouter } from './routes/bugReports';
 import { contactRouter, publicContactRouter } from './routes/contact';
@@ -69,6 +70,7 @@ export function createApp() {
   app.patch('/tasks/:id', express.json({ limit: '300kb' }));
   // A whiteboard page can hold pictures.
   app.put('/meetings/:id/board/:page', express.json({ limit: '3mb' }));
+  app.post('/guest-meetings/:id/board/:page', express.json({ limit: '3mb' }));
   app.use(express.json({ limit: '50kb' }));
   app.use(cookieParser());
 
@@ -101,6 +103,7 @@ export function createApp() {
   app.use('/reports', reportsRouter);
   app.use('/issues', issuesRouter);
   app.use('/search', searchRouter);
+  app.use('/control-center', controlCenterRouter);
   app.use('/standups', standupsRouter);
   app.use('/meetings', meetingsRouter);
   // No account: the meeting's guest link is checked on each request.

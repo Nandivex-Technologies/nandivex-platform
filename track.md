@@ -117,7 +117,7 @@
 [2026-12-04 20:45:31 +05:30] [Claude] Limited plans per email: one free plan only, and no free or paid plan while a paid one runs; opened PR from feature/plan-limits.
 [2026-12-04 21:35:04 +05:30] [Claude] Added a Products > Support section for bug reports sent from inside the apps (public endpoint, manager list with status and delete, notification, migration); opened PR from feature/product-bug-reports.
 [2026-12-05 00:30:44 +05:30] [Claude] Set the product Firebase projectId explicitly so Vasuki can reuse the Nandi service account (branch fix/vasuki-shared-service-account, not committed).
-[2026-12-05 00:40:53 +05:30] [Claude] Used the Nandi and Vasuki logos as their sidebar icons and changed the access-code name placeholder to 'Enter full name' (not committed).
+[2026-12-05 00:40:53 +05:30] [Claude] Used the Nandi and Vasuki logos as their sidebar icons and changed the access-code name placeholder to 'Enter full name'.
 [2026-12-05 00:52:11 +05:30] [Claude] PR #92 (Vasuki shared service account, product logos) passed CI and was squash-merged into main; deploy started, production server env line not verified.
 [2026-12-05 01:01:17 +05:30] [Claude] Added VASUKI_FIREBASE_SERVICE_ACCOUNT on the production server, restarted the API and verified health and a Vasuki Firestore read.
 [2026-12-05 01:03:49 +05:30] [Claude] Replaced the Nandi and Vasuki sidebar logos with line icons matching the other menu icons (branch fix/product-line-icons, not committed).
@@ -125,42 +125,42 @@
 [2026-12-07 10:09:36 +05:30] [Claude] Opened PR for remember-me login fix, Description card, read-only approved tasks, per-user task-assign permission and task edit history.
 [2026-12-07 11:31:06 IST] [Claude] Merged PR #94 (task assign permission, edit history, remember-me fix, approved tasks read-only) into main.
 [2026-12-07 17:51:51 +05:30] [Claude] Moved task-assign permission from the employee profile to a 'Who can assign tasks' list on the Settings page (branch feature/task-permissions-in-settings, not committed).
-[2026-12-07 17:53:22 +05:30] [Claude] Redesigned Settings page with tabs, an add/remove people picker for task permissions and checkbox lists for notifications; removed unused Switch component (not committed).
-[2026-12-07 17:54:29 +05:30] [Claude] Split Settings notifications into separate Admin and Employee tabs (not committed).
-[2026-12-07 17:55:23 +05:30] [Claude] Made the Settings page full width and mobile friendly (not committed).
+[2026-12-07 17:53:22 +05:30] [Claude] Redesigned Settings page with tabs, an add/remove people picker for task permissions and checkbox lists for notifications; removed unused Switch component.
+[2026-12-07 17:54:29 +05:30] [Claude] Split Settings notifications into separate Admin and Employee tabs.
+[2026-12-07 17:55:23 +05:30] [Claude] Made the Settings page full width and mobile friendly.
 [2026-12-07 17:58:58 +05:30] [Claude] Merged PR #95 (Settings page redesign) into main.
 [2026-12-07 18:02:35 +05:30] [Claude] Added announcements with read tracking, task comments, an activity log page and a task reports page (branch feature/announcements-comments-activity-reports, not committed).
-[2026-12-07 18:03:29 +05:30] [Claude] Fixed clipped sidebar section labels when the menu is taller than the screen (not committed).
-[2026-12-07 18:03:48 +05:30] [Claude] Made sidebar menu items and headings more compact (not committed).
-[2026-12-07 18:07:48 +05:30] [Claude] Added an Issues section: anyone raises and fixes issues, only the reporter approves and closes them (not committed).
-[2026-12-07 18:08:18 +05:30] [Claude] Moved Announcements from the sidebar to a header icon with an unread badge next to the notification bell (not committed).
-[2026-12-07 18:10:23 +05:30] [Claude] Made issue areas manageable by managers from a new Issue areas tab in Settings (not committed).
-[2026-12-07 18:10:42 +05:30] [Claude] Moved issue area management from Settings into a managers-only Areas tab on the Issues page (not committed).
-[2026-12-07 18:11:10 +05:30] [Claude] Replaced bracketed counts on the Issues tabs with badge pills (not committed).
-[2026-12-07 18:11:37 +05:30] [Claude] Hid Issues tab count badges when the count is zero (not committed).
-[2026-12-07 18:16:05 +05:30] [Claude] Show auto-assigned issue numbers in ISS-0001 format (not committed).
-[2026-12-07 18:16:20 +05:30] [Claude] Colour-coded issue statuses and tab badges: open red, to approve amber, closed green (not committed).
-[2026-12-07 18:16:52 +05:30] [Claude] Showed issue IDs as pills on the Issues list and detail page (not committed).
-[2026-12-07 18:17:25 +05:30] [Claude] Spaced out Issues list rows with labelled area, reporter, date and fixer fields (not committed).
-[2026-12-07 18:17:49 +05:30] [Claude] Reverted the Issues list row layout to the previous compact version (not committed).
-[2026-12-07 18:18:12 +05:30] [Claude] Made the issue area name bold on the Issues list and detail page (not committed).
-[2026-12-07 18:19:59 +05:30] [Claude] Added image attachments to issues (up to 5 images of 5 MB each) (not committed).
-[2026-12-07 18:20:52 +05:30] [Claude] Replaced the raise-issue popup with a full page that previews selected images (not committed).
-[2026-12-07 18:21:47 +05:30] [Claude] Fixed broken image previews on the New issue page (object URL revoked too early) (not committed).
-[2026-12-07 18:22:19 +05:30] [Claude] Clicking an image preview on the New issue page now opens it large in a popup (not committed).
-[2026-12-07 18:24:58 +05:30] [Claude] Moved Issues into a new Development sidebar section (not committed).
-[2026-12-07 18:26:40 +05:30] [Claude] Blocked reporters from fixing their own issues (not committed).
-[2026-12-07 18:28:06 +05:30] [Claude] Notify employees as well as managers when a new issue is raised (not committed).
+[2026-12-07 18:03:29 +05:30] [Claude] Fixed clipped sidebar section labels when the menu is taller than the screen.
+[2026-12-07 18:03:48 +05:30] [Claude] Made sidebar menu items and headings more compact.
+[2026-12-07 18:07:48 +05:30] [Claude] Added an Issues section: anyone raises and fixes issues, only the reporter approves and closes them.
+[2026-12-07 18:08:18 +05:30] [Claude] Moved Announcements from the sidebar to a header icon with an unread badge next to the notification bell.
+[2026-12-07 18:10:23 +05:30] [Claude] Made issue areas manageable by managers from a new Issue areas tab in Settings.
+[2026-12-07 18:10:42 +05:30] [Claude] Moved issue area management from Settings into a managers-only Areas tab on the Issues page.
+[2026-12-07 18:11:10 +05:30] [Claude] Replaced bracketed counts on the Issues tabs with badge pills.
+[2026-12-07 18:11:37 +05:30] [Claude] Hid Issues tab count badges when the count is zero.
+[2026-12-07 18:16:05 +05:30] [Claude] Show auto-assigned issue numbers in ISS-0001 format.
+[2026-12-07 18:16:20 +05:30] [Claude] Colour-coded issue statuses and tab badges: open red, to approve amber, closed green.
+[2026-12-07 18:16:52 +05:30] [Claude] Showed issue IDs as pills on the Issues list and detail page.
+[2026-12-07 18:17:25 +05:30] [Claude] Spaced out Issues list rows with labelled area, reporter, date and fixer fields.
+[2026-12-07 18:17:49 +05:30] [Claude] Reverted the Issues list row layout to the previous compact version.
+[2026-12-07 18:18:12 +05:30] [Claude] Made the issue area name bold on the Issues list and detail page.
+[2026-12-07 18:19:59 +05:30] [Claude] Added image attachments to issues (up to 5 images of 5 MB each).
+[2026-12-07 18:20:52 +05:30] [Claude] Replaced the raise-issue popup with a full page that previews selected images.
+[2026-12-07 18:21:47 +05:30] [Claude] Fixed broken image previews on the New issue page (object URL revoked too early).
+[2026-12-07 18:22:19 +05:30] [Claude] Clicking an image preview on the New issue page now opens it large in a popup.
+[2026-12-07 18:24:58 +05:30] [Claude] Moved Issues into a new Development sidebar section.
+[2026-12-07 18:26:40 +05:30] [Claude] Blocked reporters from fixing their own issues.
+[2026-12-07 18:28:06 +05:30] [Claude] Notify employees as well as managers when a new issue is raised.
 [2026-12-07 18:31:14 +05:30] [Claude] Opened PR #96; fixed CodeQL alert on image preview, fixed Issues tabs on mobile, limited announcement deletion to 2 hours.
 [2026-12-07 18:34:41 +05:30] [Claude] Squash-merged PR #96 into main after checks passed.
 [2026-12-07 18:42:49 +05:30] [Claude] Added issue priority and assignee, issue comments, creating issues from app bug reports, and global search (branch feature/issue-priority-comments-search, not committed).
-[2026-12-07 18:46:08 +05:30] [Claude] Replaced issue assignment with a self-claim 'I am working on this' lock (not committed).
-[2026-12-07 18:46:59 +05:30] [Claude] Show a lock icon on claimed issues and a priority pill on every issue (not committed).
+[2026-12-07 18:46:08 +05:30] [Claude] Replaced issue assignment with a self-claim 'I am working on this' lock.
+[2026-12-07 18:46:59 +05:30] [Claude] Show a lock icon on claimed issues and a priority pill on every issue.
 [2026-12-07 18:50:45 +05:30] [Claude] Squash-merged PR #97 into main after checks passed.
 [2026-12-07 18:52:37 +05:30] [Claude] Show the name of whoever locked an issue in an amber lock pill (branch fix/issue-lock-name-pill, not committed).
 [2026-12-07 18:55:13 +05:30] [Claude] Squash-merged PR #98 into main after checks passed.
 [2026-12-07 18:56:00 +05:30] [Claude] Notify the whole team when an issue is locked or freed (branch feature/issue-lock-notifications, not committed).
-[2026-12-07 18:57:54 +05:30] [Claude] Replaced native dropdowns on the Issues pages with the app's styled Select (not committed).
+[2026-12-07 18:57:54 +05:30] [Claude] Replaced native dropdowns on the Issues pages with the app's styled Select.
 [2026-12-07 19:06:10 +05:30] [Claude] Squash-merged PR #99 into main after checks passed.
 [2026-12-07 19:25:36 +0530] [Claude] Added daily standup page, meetings (schedule, link, notes) and a Home today dashboard on branch feature/standup-meetings-dashboard (uncommitted).
 [2026-12-07 19:28:02 +0530] [Claude] Moved the new/edit meeting form from a popup to its own page.
@@ -372,3 +372,13 @@
 [2026-12-13 21:02:31 IST] [Claude] Whiteboard: Clear page is now a text button and Delete selected is red; tooltips rewritten without dashes, shortcuts in brackets.
 [2026-12-13 21:06:00 IST] [Claude] Whiteboard: table size is a grid picker and text size uses the app's Select; Select closes on pointerdown; admin product codes offer date uses the app's DatePicker.
 [2026-12-13 21:08:03 IST] [Claude] Whiteboard: toolbar stays one row; text, table and selection options float over the board so its size never changes; board cannot be scrolled by the cursor; new text stays inside the bottom edge.
+[2026-12-13 10:29:49 IST] [Claude] PR #137 merged and deployed live (web and API): guest link, polls, task form, tiles only, sounds, time on the right.
+[2026-12-13 13:02:06 IST] [Claude] PR #139 merged and deployed to the web: meeting lobby crashed (React error 130) because the speaker icon was missing; live bundle checked, joining not tested.
+[2026-12-13 13.17.25 IST] [Claude] PR #140 merged and deployed to the web: removed the in-house meeting noise filter (voices were quiet); sound between two devices not tested.
+[2026-12-13 13.31.12 IST] [Claude] PR #141 merged and deployed to the web: other people's voices play 1.8x louder (a recording was -17 LUFS, so the sent audio was fine); not tested by ear for echo or distortion.
+[2026-12-13 13.44.04 IST] [Claude] PR #142 merged and deployed (web and API, migration meeting_sound): live switches for voice boost and noise cancellation for host, Super Admin, Co-Founders and Admins; tested locally with a synthetic microphone, not by ear.
+[2026-12-13 17:33:42 IST] [Claude] PR #146 merged and deployed live (web and API): an approved meeting cannot be edited once its time comes; cancel still works.
+[2026-12-13 22:29:02 IST] [Claude] PR #147 merged and deployed live (web and API): whiteboard live view, new tools, auto shape, resize, one-row toolbar; not tested in a real meeting.
+[2026-12-14 13:04:31 IST] [Claude] On branch feat/guest-board-share-confirm-server-usage: removed the Company files search box (global search now finds company files), guests can use the meeting whiteboard, stopping screen share asks first, and a live Server usage page for the Super Admin and Co-Founder.
+[2026-12-14 13:13:53 IST] [Claude] Server usage page now also shows the database server (RDS) figures from CloudWatch; added inline policy nandivex-read-metrics (cloudwatch:GetMetricData) to the nandivex-app role.
+[2026-12-14 13:22:08 IST] [Claude] Server usage became the Control center (/admin/control): sites up or down, app server, portal data, database backups from S3, NandiRank totals (needs the shared key, see deploy/README.md). Removed the RDS CloudWatch section since both apps are on Supabase; the IAM policy nandivex-read-metrics is now unused. NandiRank side is on its branch feat/portal-summary.

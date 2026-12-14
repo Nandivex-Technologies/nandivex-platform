@@ -218,14 +218,14 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
   const coHost = controls.coHosts.includes(localParticipant.identity);
   const runs = pass.canEnd || coHost;
   const signals = useMeetingSignals([pass.hostId, ...controls.coHosts]);
-  const board = useWhiteboard([pass.hostId, ...controls.coHosts], meetingId, () => toast.error('The whiteboard was not saved.'));
+  const board = useWhiteboard([pass.hostId, ...controls.coHosts], meetingId, () => toast.error('The whiteboard was not saved.'), guest);
   // Someone who may not close it for everyone can still put it away for themselves.
   const [boardAway, setBoardAway] = useState(false);
   const boardShown = !!board.open && !boardAway;
   const mayCloseBoard = runs || board.open?.by === localParticipant.identity;
   useEffect(() => { if (!board.open) setBoardAway(false); }, [board.open]);
   const toggleBoard = () => {
-    if (!board.open) { if (!guest) board.show(); }
+    if (!board.open) board.show();
     else if (boardAway) setBoardAway(false);
     else if (mayCloseBoard) board.close();
     else setBoardAway(true);
@@ -343,7 +343,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
     { label: 'People', icon: 'people', run: () => toggle('people'), group: 'view', phoneOnly: true },
     canFullscreen && { label: full ? 'Exit full screen' : 'Full screen', icon: full ? 'shrink' : 'expand', run: () => toggleFull(document.documentElement), group: 'view' },
     { label: selfHidden ? 'Show my video' : 'Hide my video for me', icon: selfHidden ? 'eye' : 'eyeOff', run: () => setSelfHidden((v) => !v), group: 'view', active: selfHidden },
-    (!guest || board.open) && { ...boardItem, group: 'meeting', phoneOnly: true },
+    { ...boardItem, group: 'meeting', phoneOnly: true },
     mayTask && { label: 'Assign a task', icon: 'task', run: toggleTask, group: 'meeting', active: panel === 'task' },
     runs && { label: 'Add people', icon: 'addPerson', run: toggleAdd, group: 'meeting', active: panel === 'add' },
     runs && { label: controls.chatOff ? 'Turn chat on' : 'Turn chat off for others', icon: 'chat', run: () => change({ chatOff: !controls.chatOff }), group: 'host', active: controls.chatOff },
@@ -436,8 +436,9 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
         <Toggle source={Track.Source.Microphone} text="Microphone" label="Unmute" on="Mute" icon="mic" iconOff="micOff" kind="audioinput" />
         <Toggle source={Track.Source.Camera} text="Camera" label="Start camera" on="Stop camera" icon="cam" iconOff="camOff" kind="videoinput" />
         {canShareScreen && !shareOff && <Toggle source={Track.Source.ScreenShare} text="Share screen" label="Share screen" on="Stop sharing" icon="screen" iconOff="screen" offStyle={plain} onStyle={lit}
+          confirmOff={{ title: 'Stop sharing your screen?', description: 'Others will no longer see your screen.', yes: 'Stop sharing' }}
           captureOptions={screenCapture} publishOptions={screenPublish} />}
-        {!canShareScreen && !shareOff && !guest && (
+        {!canShareScreen && !shareOff && (
           <Labelled text="Screenshot">
             <button type="button" onClick={pickShot} aria-label="Share a screenshot" title="Share a screenshot" className={`${round} ${plain}`}><Icon name="screen" /></button>
             <input ref={shotPicker} type="file" accept="image/*" className="hidden" onChange={(e) => { showShot(e.target.files[0]); e.target.value = ''; }} />
@@ -447,7 +448,7 @@ export default function MeetingStage({ meetingId, pass, onEnd, onLeave, guest, o
         <Labelled text={handUp ? 'Lower hand' : 'Raise hand'}>
           <button type="button" onClick={() => signals.raise(!handUp)} aria-pressed={handUp} aria-label={handUp ? 'Lower hand' : 'Raise hand'} title={handUp ? 'Lower hand' : 'Raise hand'} className={`${round} ${handUp ? lit : plain}`}><Icon name="hand" /></button>
         </Labelled>
-        {(!guest || board.open) && <div className="max-sm:hidden"><BarButton text="Board" {...boardItem} /></div>}
+        <div className="max-sm:hidden"><BarButton text="Board" {...boardItem} /></div>
         <div className="max-lg:order-2"><MoreMenu items={more} /></div>
         <button type="button" onClick={onLeave} aria-label="Leave" title="Leave" className="meeting-leave max-lg:order-3 lg:ml-2 lg:self-center"><Icon name="leave" /><span className="hidden sm:inline">Leave</span></button>
         </div>

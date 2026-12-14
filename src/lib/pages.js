@@ -16,5 +16,6 @@ export const PAGE = {
   payments: { label: 'Payments', to: '/admin/payments' },
   contact: { label: 'Website enquiries', to: '/admin/contact' },
   activity: { label: 'Activity log', to: '/admin/activity' },
+  control: { label: 'Control center', to: '/admin/control' },
   settings: { label: 'Workspace settings', to: '/settings' },
 };

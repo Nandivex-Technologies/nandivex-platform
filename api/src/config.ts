@@ -67,6 +67,10 @@ const schema = z.object({
   LIVEKIT_API_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
   // Folder shared with the LiveKit recorder. Without it meetings are not recorded.
   RECORDINGS_DIR: z.string().optional(),
+  // NandiRank's totals on the Control center. The key is the same as NandiRank's PORTAL_SUMMARY_KEY; without it that
+  // section says it is not connected.
+  NANDIRANK_SUMMARY_URL: z.string().url().default('https://rank.nandivex.com/api/portal/summary'),
+  NANDIRANK_SUMMARY_KEY: z.preprocess((v) => v || undefined, z.string().min(32).optional()),
   // Optional first admin, created only while there are no users yet.
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().email().optional(),

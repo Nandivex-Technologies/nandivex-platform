@@ -69,14 +69,14 @@ function Folder({ name, files, onOpen }) {
   );
 }
 
-function FileTile({ file, note, onView, onDownload }) {
+function FileTile({ file, onView, onDownload }) {
   return (
     <li className="relative rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40">
       <button type="button" onClick={onView} title={file.name} className="flex w-full flex-col items-center gap-2 text-center">
         <span className="block h-24 w-24 sm:h-28 sm:w-28">{hasThumb(file) ? <Thumb file={file} /> : <FileArt name={file.name} />}</span>
         <span className="block w-full">
           <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug">{file.name}</span>
-          <span className="mt-0.5 block truncate text-[11px] text-muted">{note || `${when(file.date)}${file.size ? `, ${formatBytes(file.size)}` : ''}`}</span>
+          <span className="mt-0.5 block truncate text-[11px] text-muted">{when(file.date)}{file.size ? `, ${formatBytes(file.size)}` : ''}</span>
           {(file.proof || file.removed) && (
             <span className="mt-1 flex flex-wrap justify-center gap-1">
               {file.proof && <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-semibold text-accent-dark">Proof</span>}
@@ -109,7 +109,6 @@ export default function CompanyFiles() {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(STEP);
   const [preview, setPreview] = useState(null);
 
@@ -156,25 +155,21 @@ export default function CompanyFiles() {
 
   const { bytes, quota } = data.usage;
   const pct = Math.min(100, Math.round((bytes / quota) * 100));
-  const tiles = (list, note) => (
+  const tiles = (list) => (
     <>
-      <ul className={GRID}>{list.slice(0, limit).map((f) => <FileTile key={f.id} file={f} note={note?.(f)} onView={() => view(f)} onDownload={() => download(f)} />)}</ul>
+      <ul className={GRID}>{list.slice(0, limit).map((f) => <FileTile key={f.id} file={f} onView={() => view(f)} onDownload={() => download(f)} />)}</ul>
       {list.length > limit && <div className="text-center"><button type="button" className="btn-line !py-2 text-[13px]" onClick={() => setLimit(limit + STEP)}>Show more</button></div>}
     </>
   );
   const empty = <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No files here yet.</p>;
 
-  const text = query.trim().toLowerCase();
   const crumbs = [['Company files', {}]];
   if (mine.length) crumbs.push([mine[0].person, { person: personId }]);
   if (inKind.length) crumbs.push([KINDS.find(([k]) => k === kind)?.[1] || kind, { person: personId, kind }]);
   if (kind === 'task' && inTask.length) crumbs.push([inTask[0].task, { person: personId, kind, task: taskId }]);
 
   let body;
-  if (text) {
-    const found = files.filter((f) => `${f.name} ${f.person} ${f.task || ''}`.toLowerCase().includes(text));
-    body = found.length ? tiles(found, (f) => `${f.person}, ${when(f.date)}`) : empty;
-  } else if (!mine.length) {
+  if (!mine.length) {
     const people = groups(files, (f) => f.personId).sort((a, b) => a[1][0].person.localeCompare(b[1][0].person));
     body = people.length ? <ul className={GRID}>{people.map(([id, list]) => <Folder key={id} name={list[0].person} files={list} onOpen={() => go({ person: id })} />)}</ul> : empty;
   } else if (!inKind.length) {
@@ -198,19 +193,16 @@ export default function CompanyFiles() {
         </div>
         <p className={`mt-1 text-xs ${pct >= 90 ? 'font-semibold text-red-600' : pct >= 70 ? 'font-semibold text-amber-700' : 'text-muted'}`}>{formatBytes(bytes)} of {formatBytes(quota)} used</p>
       </div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
-          {!text && crumbs.map(([label, next], i) => (
-            <span key={label + i} className="flex min-w-0 items-center gap-1">
-              {i > 0 && <span aria-hidden="true" className="text-muted">/</span>}
-              {i < crumbs.length - 1
-                ? <button type="button" onClick={() => go(next)} className="max-w-[14rem] truncate rounded px-1 font-semibold text-accent hover:underline">{label}</button>
-                : <span aria-current="page" className="max-w-[18rem] truncate px-1 font-semibold">{label}</span>}
-            </span>
-          ))}
-        </nav>
-        <input type="search" aria-label="Search files" className="field sm:max-w-xs" placeholder="Search all files" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(STEP); }} />
-      </div>
+      <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
+        {crumbs.map(([label, next], i) => (
+          <span key={label + i} className="flex min-w-0 items-center gap-1">
+            {i > 0 && <span aria-hidden="true" className="text-muted">/</span>}
+            {i < crumbs.length - 1
+              ? <button type="button" onClick={() => go(next)} className="max-w-[14rem] truncate rounded px-1 font-semibold text-accent hover:underline">{label}</button>
+              : <span aria-current="page" className="max-w-[18rem] truncate px-1 font-semibold">{label}</span>}
+          </span>
+        ))}
+      </nav>
       {body}
       {preview && <AttachmentPreviewDialog file={preview.file} name={preview.name} type={preview.type} error={preview.error} onClose={() => setPreview(null)} />}
     </div>

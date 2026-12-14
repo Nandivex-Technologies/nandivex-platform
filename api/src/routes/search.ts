@@ -3,7 +3,8 @@ import type { Prisma } from '@prisma/client';
 import { requireAuth } from '../auth';
 import { prisma } from '../db';
 import { loadHandlers, visibleIssues } from '../issueAccess';
-import { isManagerRole } from '../roles';
+import { templateOf } from '../documentTemplates';
+import { isManagerRole, seesCompanyFiles } from '../roles';
 
 /* One search box for tasks, issues, people, files and announcements. Each group follows the same visibility
    rules as its own page; other people's personal files are never searched. */
@@ -35,6 +36,19 @@ searchRouter.get('/', async (req, res) => {
     prisma.announcement.findMany({ where: { OR: [{ title: has }, { body: has }] }, take: TAKE, orderBy: { createdAt: 'desc' }, select: { id: true, title: true } }),
   ]);
 
+  // Company files (Founder and Co-Founder): found by file, person or task name, and opened in their folder.
+  const company = seesCompanyFiles(me.role);
+  const [records, letters] = company ? await Promise.all([
+    prisma.companyFile.findMany({ where: { OR: [{ fileName: has }, { personName: has }, { taskTitle: has }] }, take: TAKE, orderBy: { createdAt: 'desc' } }),
+    prisma.hrDocument.findMany({ where: { sentAt: { not: null }, name: has }, take: TAKE, orderBy: { sentAt: 'desc' }, select: { id: true, kind: true, userId: true, name: true } }),
+  ]) : [[], []];
+  const folderLink = (person: string, kind: string, task?: string | null) =>
+    `/storage?${new URLSearchParams({ tab: 'company', person, kind, ...(task ? { task } : {}) })}`;
+  const companyHits = [
+    ...records.map((r) => ({ id: r.id, title: r.fileName, hint: r.personName, link: folderLink(r.personId, r.source, r.source === 'task' ? r.taskId : null) })),
+    ...letters.map((d) => ({ id: d.id, title: `${templateOf(d.kind)?.title ?? 'Document'} - ${d.name}.pdf`, hint: d.name, link: folderLink(d.userId ?? d.name, 'hr') })),
+  ].slice(0, TAKE).map((hit) => ({ group: 'Company files', ...hit }));
+
   const fileLink = (f: { scope: string; folderId: string | null }) => {
     const params = new URLSearchParams({ ...(f.scope === 'PERSONAL' ? { tab: 'mine' } : {}), ...(f.folderId ? { folder: f.folderId } : {}) }).toString();
     return params ? `/storage?${params}` : '/storage';
@@ -46,6 +60,7 @@ searchRouter.get('/', async (req, res) => {
       ...issues.map((i) => ({ group: 'Issues', id: i.id, title: i.title, hint: `ISS-${String(i.number).padStart(4, '0')} · ${i.area}`, link: `/issues/${i.id}` })),
       ...people.map((p) => ({ group: 'Employees', id: p.id, title: p.name, hint: p.role, link: `/admin/employees/${p.id}` })),
       ...files.map((f) => ({ group: 'Files', id: f.id, title: f.name, hint: f.scope === 'SHARED' ? 'Shared' : 'My storage', link: fileLink(f) })),
+      ...companyHits,
       ...announcements.map((a) => ({ group: 'Announcements', id: a.id, title: a.title, hint: '', link: '/announcements' })),
     ],
   });

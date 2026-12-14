@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import { randomBytes } from 'node:crypto';
 import { AccessToken } from 'livekit-server-sdk';
 import { z } from 'zod';
+import { boardItem } from '../boardItem';
 import type { Prisma } from '@prisma/client';
 import { requireAuth } from '../auth';
 import { deleteBlobs, getBlob } from '../blobStore';
@@ -220,7 +221,7 @@ async function review(req: express.Request, res: express.Response, approve: bool
   if (approve) {
     await tell(found.attendees.map((a) => a.userId), me.id, 'Meeting scheduled', label);
   } else if (found.createdById) {
-    await tell([found.createdById], me.id, 'Meeting sent back', `${label} — ${note.data}`);
+    await tell([found.createdById], me.id, 'Meeting sent back', `${label}. ${note.data}`);
   }
   res.status(204).end();
 }
@@ -372,31 +373,6 @@ meetingsRouter.get('/:id/chat', async (req, res) => {
 
 /* The whiteboard is drawn and shared in the room itself; whoever holds the pen saves the page here, so it can be read
    afterwards and comes back if everyone leaves and returns. */
-const point = z.tuple([z.number().finite(), z.number().finite()]);
-const boardItem = z.object({
-  id: z.string().min(1).max(64),
-  page: z.number().int().min(0).max(29),
-  type: z.enum(['pen', 'mark', 'erase', 'line', 'arrow', 'rect', 'ellipse', 'diamond', 'triangle', 'text', 'note', 'table', 'image', 'pencil', 'paper']),
-  rule: z.number().min(10).max(200).optional(),
-  size: z.number().min(10).max(160).optional(),
-  bold: z.boolean().optional(),
-  italic: z.boolean().optional(),
-  underline: z.boolean().optional(),
-  strike: z.boolean().optional(),
-  font: z.enum(['sans', 'serif', 'mono', 'hand']).optional(),
-  fill: z.boolean().optional(),
-  from: z.string().max(64).optional(),
-  to: z.string().max(64).optional(),
-  color: z.string().max(20).optional(),
-  width: z.number().min(0).max(200).optional(),
-  points: z.array(point).min(1).max(6000),
-  text: z.string().max(600).optional(),
-  rows: z.number().int().min(1).max(8).optional(),
-  cols: z.number().int().min(1).max(8).optional(),
-  cells: z.array(z.string().max(200)).max(64).optional(),
-  src: z.string().max(600_000).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/).optional(),
-});
-
 meetingsRouter.put('/:id/board/:page', async (req, res) => {
   const me = req.user!;
   const found = await findVisible(String(req.params.id), me);

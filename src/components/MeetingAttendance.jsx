@@ -75,9 +75,9 @@ export default function MeetingAttendance({ attendance, hostId, title, startsAt 
               <tr key={p.id} className="text-muted">
                 <th scope="row" className="px-3 py-2.5 text-left font-semibold">{name(p)}</th>
                 <td className="px-3 py-2.5"><span className={pill + ' bg-red-500/10 text-red-600'}>Did not join</span></td>
-                <td className="px-3 py-2.5 max-sm:hidden">—</td>
-                <td className="px-3 py-2.5 max-sm:hidden">—</td>
-                <td className="px-3 py-2.5 text-right">—</td>
+                <td className="px-3 py-2.5 max-sm:hidden">Not recorded</td>
+                <td className="px-3 py-2.5 max-sm:hidden">Not recorded</td>
+                <td className="px-3 py-2.5 text-right">0 min</td>
               </tr>
             ))}
           </tbody>
