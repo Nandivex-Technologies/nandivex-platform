@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireAuth, requireManager, requireSuperAdmin, toDto } from '../auth';
 import { decryptField } from '../crypto';
 import { prisma } from '../db';
+import { readStoredFile } from '../fileStore';
 import { sendLoginEmail, sendPortalInvite } from '../mail';
 import { notify } from '../notify';
 import { generatePassword, hashPassword } from '../password';
@@ -190,10 +191,11 @@ employeesRouter.get('/:id/profile', async (req, res) => {
 
 employeesRouter.get('/:id/photo', async (req, res) => {
   const photo = await prisma.profilePhoto.findUnique({ where: { userId: req.params.id } });
-  if (!photo) return res.status(404).json({ error: 'No picture yet.' });
+  const bytes = photo && await readStoredFile(photo.storageKey, photo.data);
+  if (!photo || !bytes) return res.status(404).json({ error: 'No picture yet.' });
   res.setHeader('Content-Type', photo.contentType);
   res.setHeader('Cache-Control', 'private, max-age=3600');
-  return res.send(Buffer.from(photo.data));
+  return res.send(bytes);
 });
 
 const revealBody = z.object({ field: z.enum(['pan', 'bankAccount']) });

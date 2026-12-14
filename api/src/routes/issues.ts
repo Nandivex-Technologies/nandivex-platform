@@ -3,6 +3,7 @@ import type { Issue, IssueEvent, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { requireAuth, requireSuperAdmin } from '../auth';
 import { prisma } from '../db';
+import { readStoredFile, storeFile } from '../fileStore';
 import { canFix, handlersOf, loadHandlers, notSuperAdmin, visibleIssues, type Handlers } from '../issueAccess';
 import { notify, notifyManagers } from '../notify';
 import { rawBody } from '../rawBody';
@@ -236,17 +237,19 @@ issuesRouter.put('/:id/images', rawImage, async (req, res) => {
   if (issue.status === 'CLOSED') return res.status(409).json({ error: 'This issue is closed.' });
   if (issue._count.images >= MAX_IMAGES) return res.status(400).json({ error: `An issue can have up to ${MAX_IMAGES} images.` });
   const fileName = String(req.query.name ?? 'image').replace(/[\\/\r\n"]/g, '_').trim().slice(0, 120) || 'image';
-  await prisma.issueImage.create({ data: { issueId: issue.id, uploaderId: req.user!.id, fileName, contentType: uploadType(req), data: new Uint8Array(body) } });
+  const stored = await storeFile(`issues/${issue.id}`, body, uploadType(req));
+  await prisma.issueImage.create({ data: { issueId: issue.id, uploaderId: req.user!.id, fileName, contentType: uploadType(req), ...stored } });
   res.status(201).json({ issue: await fullDto(issue.id, req.user!) });
 });
 
 issuesRouter.get('/:id/images/:imageId', async (req, res) => {
   const image = await prisma.issueImage.findFirst({ where: { id: String(req.params.imageId), issueId: String(req.params.id) } });
-  if (!image) return res.status(404).json({ error: 'Image not found.' });
+  const bytes = image && await readStoredFile(image.storageKey, image.data);
+  if (!image || !bytes) return res.status(404).json({ error: 'Image not found.' });
   res.setHeader('Content-Type', image.contentType);
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('Cache-Control', 'private, no-store');
-  res.send(Buffer.from(image.data));
+  res.send(bytes);
 });
 
 issuesRouter.delete('/:id/images/:imageId', async (req, res) => {

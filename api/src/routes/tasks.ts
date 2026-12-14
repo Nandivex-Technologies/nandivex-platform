@@ -6,6 +6,7 @@ import { rateLimit } from 'express-rate-limit';
 import { requireAuth } from '../auth';
 import { rawBody } from '../rawBody';
 import { prisma } from '../db';
+import { readStoredFile, storeFile } from '../fileStore';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { getLinkPreview } from '../linkPreview';
 import { notify } from '../notify';
@@ -292,7 +293,7 @@ async function itemScope(req: Request, res: Response, db: Prisma.TransactionClie
   return null;
 }
 
-function changeItems<T>(req: Request, res: Response, change: (db: Prisma.TransactionClient, scope: ItemScope) => Promise<T | null>) {
+function changeItems<T>(req: Request, res: Response, change: (db: Prisma.TransactionClient, scope: ItemScope) => Promise<T | null>, timeout?: number) {
   return withTaskLock(req, res, async (db, task) => {
     const scope = await itemScope(req, res, db, task);
     if (!scope) return null;
@@ -301,7 +302,7 @@ function changeItems<T>(req: Request, res: Response, change: (db: Prisma.Transac
       await db.task.update({ where: { id: task.id }, data: { updatedAt: nextVersion(task) } });
     }
     return result;
-  });
+  }, timeout);
 }
 
 async function checkRoom(db: Prisma.TransactionClient, scope: ItemScope, res: Response): Promise<boolean> {
@@ -413,10 +414,10 @@ async function saveMaterial(db: Prisma.TransactionClient, taskId: string, ownerI
       ? await db.taskItem.update({ where: { id: item.id }, data: changes, select: { id: true } })
       : await db.taskItem.create({ data: { ...scope, ...changes, kind: item.kind === 'file' ? 'FILE' : 'LINK', createdAt: new Date(addedAt + index) }, select: { id: true } });
     if (item.kind === 'file' && item.uploadId) {
-      // Move bytes within PostgreSQL so saving many attachments never loads all files into the API.
-      const copied = await db.$executeRaw`INSERT INTO "TaskFile" ("itemId", "data")
-        SELECT ${saved.id}, "data" FROM "TaskMaterialUpload" WHERE "id" = ${item.uploadId}
-        ON CONFLICT ("itemId") DO UPDATE SET "data" = EXCLUDED."data"`;
+      // Hand the staged file over within PostgreSQL (its key, or its bytes for older rows), never loading it into the API.
+      const copied = await db.$executeRaw`INSERT INTO "TaskFile" ("itemId", "data", "storageKey")
+        SELECT ${saved.id}, "data", "storageKey" FROM "TaskMaterialUpload" WHERE "id" = ${item.uploadId}
+        ON CONFLICT ("itemId") DO UPDATE SET "data" = EXCLUDED."data", "storageKey" = EXCLUDED."storageKey"`;
       if (copied !== 1) throw new Error('Staged material expired while saving.');
     }
   }
@@ -501,7 +502,8 @@ tasksRouter.put('/:id/material-files/:uploadId', (req, res, next) => {
       res.status(400).json({ error: 'You can stage up to 20 files per task.' });
       return null;
     }
-    const data = { ...upload, expiresAt: new Date(Date.now() + 3_600_000) };
+    const { data: bytes, ...metadata } = upload;
+    const data = { ...metadata, ...await storeFile(`tasks/${task.id}`, bytes, metadata.contentType), expiresAt: new Date(Date.now() + 3_600_000) };
     return db.taskMaterialUpload.upsert({ where: { id }, create: { ...scope, ...data, id }, update: data, select: { id: true } });
   }, 30_000);
   if (saved) res.status(204).end();
@@ -527,11 +529,13 @@ tasksRouter.put('/:id/files/:itemId?', rawFile, mutation(async (req, res) => {
     if (itemId) {
       const current = await db.taskItem.findFirst({ where: { ...scope, id: itemId, kind: 'FILE' }, select: { id: true } });
       if (!current) { res.status(404).json({ error: 'File not found.' }); return null; }
-      return db.taskItem.update({ where: { id: itemId }, data: { ...data, file: { upsert: { create: { data: bytes }, update: { data: bytes } } } } });
+      const stored = await storeFile(`tasks/${scope.taskId}`, bytes, metadata.contentType);
+      return db.taskItem.update({ where: { id: itemId }, data: { ...data, file: { upsert: { create: stored, update: stored } } } });
     }
     if (!(await checkRoom(db, scope, res))) return null;
-    return db.taskItem.create({ data: { ...scope, ...data, kind: 'FILE', file: { create: { data: bytes } } } });
-  });
+    const stored = await storeFile(`tasks/${scope.taskId}`, bytes, metadata.contentType);
+    return db.taskItem.create({ data: { ...scope, ...data, kind: 'FILE', file: { create: stored } } });
+  }, 30_000);
   if (item) res.status(itemId ? 200 : 201).json({ item: itemDto(item) });
 }));
 
@@ -557,7 +561,8 @@ tasksRouter.get('/:id/items/:itemId/file', async (req, res) => {
   if (!task) return;
   const item = await prisma.taskItem.findFirst({ where: { id: String(req.params.itemId), taskId: task.id, kind: 'FILE' }, include: { file: true } });
   if (!item?.file || !item.contentType) return res.status(404).json({ error: 'File not found.' });
-  const data = Buffer.from(item.file.data);
+  const data = await readStoredFile(item.file.storageKey, item.file.data);
+  if (!data) return res.status(404).json({ error: 'File not found.' });
   const type = item.contentType;
   res.setHeader('Content-Type', type);
   res.setHeader('Content-Disposition', `${INLINE(type) ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(item.fileName ?? 'file')}`);

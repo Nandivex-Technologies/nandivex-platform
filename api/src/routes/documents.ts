@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { clearSession, requireAuth, requireHr } from '../auth';
 import { getBlob, putBlob } from '../blobStore';
 import { prisma } from '../db';
+import { readStoredFile, storeFile } from '../fileStore';
 import { renderLetter, type Letter } from '../documentPdf';
 import { rawBody } from '../rawBody';
 import { DEFAULT_TERMS, documentsOf, hasUnsupportedJoiningDocuments, TEMPLATES, templateOf, termsOf, withTerms } from '../documentTemplates';
@@ -87,7 +88,12 @@ const renderPdf = (d: HrDocument, signer: Letter['signer']) => renderLetter({
 
 export async function pdfOf(d: HrDocument) {
   const issued = d.sentAt && await prisma.hrIssuedPdf.findUnique({ where: { documentId: d.id } });
-  if (issued) return Buffer.from(issued.pdf);
+  if (issued) {
+    const bytes = await readStoredFile(issued.storageKey, issued.pdf);
+    // A sent letter must never be re-drawn from today's template.
+    if (!bytes) throw new Error(`The issued PDF of document ${d.id} is missing from storage.`);
+    return bytes;
+  }
   if (d.sentAt) return renderPdf(d, {
     name: 'Chandra Prakash Tiwari',
     title: 'Founder, NandiVex Technologies',
@@ -187,12 +193,13 @@ async function deliver(doc: HrDocument, email: string, signer?: Letter['signer']
   const tokenHash = hash(token);
   const next = { ...doc, email, tokenHash, status: 'sent', sentAt: new Date() };
   const pdf = await renderPdf(next, author);
+  const { storageKey } = await storeFile(`hr/${doc.id}`, pdf, 'application/pdf');
   const claimed = await prisma.$transaction(async (tx) => {
     const changed = await tx.hrDocument.updateMany({
       where: { id: doc.id, status: 'draft', body: doc.body, email: doc.email, name: doc.name, respondBy: doc.respondBy },
       data: { email, tokenHash, status: 'sent', sentAt: next.sentAt },
     });
-    if (changed.count) await tx.hrIssuedPdf.create({ data: { documentId: doc.id, pdf: new Uint8Array(pdf) } });
+    if (changed.count) await tx.hrIssuedPdf.create({ data: { documentId: doc.id, storageKey } });
     return changed.count;
   });
   if (!claimed) return null;
