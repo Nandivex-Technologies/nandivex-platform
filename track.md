@@ -417,3 +417,10 @@
 [2026-12-14 17:45:57 IST] [Claude] Committing the bars and the update dropdown for merge and deploy (approved by the user).
 [2026-12-14 17:58:07 IST] [Claude] Co-Founder may restart the server too (asked by the user); restarts show in the activity log. On branch feat/cofounder-restart, not committed.
 [2026-12-14 17:58:30 IST] [Claude] Committing the Co-Founder restart access for merge and deploy (approved by the user).
+[2026-12-14 18:14:56 IST] [Claude] Control center: the server is one module (CPU, memory, disk; stopped services named) and S3 is one bucket sorted by kind; databases stay separate. On branch feat/control-center-one-bucket, not committed.
+[2026-12-14 18:17:22 IST] [Claude] Restart button moved inside the server module. Not committed.
+[2026-12-14 18:18:30 IST] [Claude] Control center layout: server on the left; location, services and both databases on the right. Not committed.
+[2026-12-14 18:21:35 IST] [Claude] AWS Mumbai / Local is written on the server module; each database says where it is. Not committed.
+[2026-12-14 18:25:13 IST] [Claude] Databases moved to the top of the right-hand card. Not committed.
+[2026-12-14 18:26:07 IST] [Claude] "Databases" heading now sits on the same line as "Server and storage", in the right column. Not committed.
+[2026-12-14 18:27:03 IST] [Claude] Committing the unified Control center view for merge and deploy (approved by the user).

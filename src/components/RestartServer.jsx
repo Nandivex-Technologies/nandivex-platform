@@ -3,7 +3,7 @@ import Modal from './Modal.jsx';
 import { api } from '../lib/api.js';
 
 /** The round button on the server's front. `problem` says why it cannot be used now; it restarts only after RESTART is
- *  typed. */
+ *  typed. Its messages hang below whatever box it is placed in. */
 export default function RestartServer({ problem }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -29,10 +29,10 @@ export default function RestartServer({ problem }) {
 
   const ring = asked ? '#d97706' : problem ? '#94a3b8' : '#dc2626';
   return (
-    <div className="flex flex-none flex-col items-center gap-1 self-center">
+    <div className="flex flex-col items-center gap-1">
       <button type="button" aria-label="Restart server" aria-disabled={!!problem || asked} data-tip={problem || 'Restart server'}
         onClick={() => (problem ? setWhy(!why) : !asked && setOpen(true))}
-        className={`grid h-12 w-12 place-items-center rounded-full p-[3px] shadow-md transition active:translate-y-px active:shadow-sm ${problem || asked ? 'cursor-not-allowed' : 'hover:brightness-105'}`}
+        className={`grid h-10 w-10 sm:h-12 sm:w-12 place-items-center rounded-full p-[3px] shadow-md transition active:translate-y-px active:shadow-sm ${problem || asked ? 'cursor-not-allowed' : 'hover:brightness-105'}`}
         style={{ background: 'linear-gradient(145deg,#f8fafc,#94a3b8)' }}>
         <span className="grid h-full w-full place-items-center rounded-full border-2 bg-white shadow-inner" style={{ borderColor: ring, color: ring }}>
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
@@ -42,9 +42,9 @@ export default function RestartServer({ problem }) {
           </svg>
         </span>
       </button>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{asked ? 'Restarting' : 'Restart'}</span>
-      {why && problem && <p role="status" className="max-w-[12rem] text-center text-[11.5px] leading-tight text-slate-500">{problem}</p>}
-      {asked && <p role="status" className="max-w-[12rem] text-center text-[11.5px] leading-tight text-amber-600">Reload this page in a few minutes.</p>}
+      <span className="text-[9px] font-bold uppercase text-slate-500 sm:text-[10px] sm:tracking-wider">{asked ? 'Restarting' : 'Restart'}</span>
+      {why && problem && <p role="status" className="absolute right-0 top-full z-10 mt-1 w-56 rounded-lg border border-line bg-surface p-2 text-center text-[11.5px] leading-tight text-slate-500 shadow-card">{problem}</p>}
+      {asked && <p role="status" className="absolute right-0 top-full z-10 mt-1 w-56 rounded-lg border border-line bg-surface p-2 text-center text-[11.5px] leading-tight text-amber-600 shadow-card">Reload this page in a few minutes.</p>}
       {open && (
         <Modal title="Restart the server?" onClose={close}>
           <form onSubmit={restart} className="space-y-4 px-6 py-5 text-sm text-ink">

@@ -42,6 +42,14 @@ async function nandirankDatabase() {
 /** Both databases are on Supabase, whose free plan stops taking writes past 500 MB. */
 const databaseLimit = () => (new URL(config.DATABASE_URL).hostname.includes('supabase') ? 500 * 1024 * 1024 : null);
 
+/** Where the databases are, read from the portal's own address for its database. NandiRank does not say where its is;
+ *  both are projects of one Supabase account, in Mumbai. */
+function databaseLocation() {
+  const host = new URL(config.DATABASE_URL).hostname;
+  if (host.includes('supabase')) return 'Supabase, Mumbai';
+  return host.endsWith('.rds.amazonaws.com') ? 'AWS RDS' : 'This computer';
+}
+
 /** A part that cannot be read is null; the others still show. */
 const or = <T>(part: Promise<T>) => part.catch((err) => { console.error('control center', err); return null; });
 
@@ -53,7 +61,7 @@ async function read() {
     checkedAt: new Date().toISOString(),
     sites,
     s3,
-    databases: { portal, nandirank, limit: databaseLimit() },
+    databases: { portal, nandirank, limit: databaseLimit(), location: databaseLocation() },
   };
 }
 

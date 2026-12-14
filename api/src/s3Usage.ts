@@ -1,32 +1,50 @@
 import { ListBucketsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { config } from './config';
 
-/* The S3 buckets as they are in the account: how much each holds and whose it is. The portal's bucket also holds
-   NandiRank's database backups, and NandiRank's bucket holds the bundles used for deploying. */
+/* Everything in S3 as one store, sorted by what it is. A file's bucket and name say which kind it is, so the portal
+   shows kinds and not a list of buckets. */
 
-type Owner = 'portal' | 'nandirank' | 'shared' | 'other';
 export type Stored = { key: string; size: number; at: Date };
-export type Bucket = { name: string; files: number; bytes: number | null; parts: Partial<Record<Owner, number>> };
 type Backup = { at: string; bytes: number } | null;
+export type Kind = 'apps' | 'portal' | 'backups' | 'certificates' | 'deploy' | 'other';
+export type Category = { id: Kind; files: number; bytes: number; items: { name: string; files: number; bytes: number }[] };
 
-const DEPLOYING = ['deploy/', 'web-deploy/', 'migrate/'];
+const PORTAL_FOLDERS: Record<string, string> = { storage: 'Company storage', tasks: 'Task files', standup: 'Standup files', profile: 'Profile pictures and documents' };
+const DEPLOYING = /^(deploy|web-deploy|migrate|cfn)\//;
+// Every bucket's name ends in the account number, which tells nothing apart.
+const short = (bucket: string) => bucket.replace(/-\d{12}.*$/, '');
+const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
-/** Whose a file is, from the bucket it is in and its name. */
-export function ownerOf(bucket: string, key: string, portal: string, nandirank: string): Owner {
-  if (bucket === portal) return key.startsWith('db-backups/nandirank/') ? 'nandirank' : 'portal';
-  if (bucket === nandirank) return DEPLOYING.some((prefix) => key.startsWith(prefix)) ? 'shared' : 'nandirank';
-  // NandiRank's other buckets still carry its old name.
-  return bucket.startsWith('parakh-') ? 'nandirank' : 'other';
+/** What a file is, and the line it is counted under inside that kind. */
+export function kindOf(bucket: string, key: string, portal: string): [Kind, string] {
+  const [first, second] = key.split('/');
+  if (first === 'db-backups') return ['backups', second === 'nandirank' ? 'NandiRank' : 'Portal'];
+  if (bucket === portal) {
+    const folder = first === 'app-data' ? second : first;
+    return ['portal', PORTAL_FOLDERS[folder] ?? title(folder)];
+  }
+  if (DEPLOYING.test(key) || /-web$|tfstate|-code\b/.test(short(bucket))) return ['deploy', short(bucket)];
+  if (/-updates$/.test(short(bucket))) return ['apps', title(short(bucket).replace(/(-app)?-updates$/, ''))];
+  if (first === 'certificates' || first === 'logos') return ['certificates', bucket.includes('staging') ? 'NandiRank testing' : 'NandiRank'];
+  return ['other', short(bucket)];
 }
 
-export function summarise(name: string, objects: Stored[], portal: string, nandirank: string): Bucket {
-  const bucket: Bucket = { name, files: objects.length, bytes: 0, parts: {} };
-  for (const object of objects) {
-    const owner = ownerOf(name, object.key, portal, nandirank);
-    bucket.bytes! += object.size;
-    bucket.parts[owner] = (bucket.parts[owner] ?? 0) + object.size;
+/** Adds the files of every bucket up by kind, the biggest first. */
+export function categorise(buckets: { name: string; objects: Stored[] }[], portal: string): Category[] {
+  const found = new Map<Kind, Category>();
+  for (const bucket of buckets) {
+    for (const object of bucket.objects) {
+      const [id, name] = kindOf(bucket.name, object.key, portal);
+      const category = found.get(id) ?? { id, files: 0, bytes: 0, items: [] };
+      let item = category.items.find((i) => i.name === name);
+      if (!item) category.items.push(item = { name, files: 0, bytes: 0 });
+      for (const sum of [category, item]) { sum.files += 1; sum.bytes += object.size; }
+      found.set(id, category);
+    }
   }
-  return bucket;
+  const bySize = (a: { bytes: number }, b: { bytes: number }) => b.bytes - a.bytes;
+  for (const category of found.values()) category.items.sort(bySize);
+  return [...found.values()].sort(bySize);
 }
 
 /** The newest database backup of one app, from the portal bucket's files. */
@@ -38,12 +56,11 @@ export function lastBackup(objects: Stored[], app: 'portal' | 'nandirank'): Back
 
 async function read() {
   const portal = config.S3_BUCKET!;
-  const nandirank = config.NANDIRANK_FILES_BUCKET;
   const s3 = new S3Client({ region: config.AWS_REGION, followRegionRedirects: true });
-  // Listing every bucket needs its own permission. Without it, only the two the apps use are shown.
+  // Listing every bucket needs its own permission. Without it, only the two the apps use are counted.
   const names = await s3.send(new ListBucketsCommand({})).then((r) => (r.Buckets ?? []).map((b) => b.Name!)).catch(() => null);
-  let portalFiles: Stored[] = [];
-  const buckets = await Promise.all((names ?? [portal, nandirank]).map(async (name): Promise<Bucket> => {
+  let unread = 0;
+  const buckets = await Promise.all((names ?? [portal, config.NANDIRANK_FILES_BUCKET]).map(async (name) => {
     const objects: Stored[] = [];
     try {
       let next: string | undefined;
@@ -54,14 +71,15 @@ async function read() {
       } while (next);
     } catch (err) {
       console.error(`control center: could not list ${name}`, err);
-      return { name, files: 0, bytes: null, parts: {} };
+      unread += 1;
     }
-    if (name === portal) portalFiles = objects;
-    return summarise(name, objects, portal, nandirank);
+    return { name, objects };
   }));
+  const portalFiles = buckets.find((b) => b.name === portal)?.objects ?? [];
   return {
     all: names !== null,
-    buckets: buckets.sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1)),
+    unread,
+    categories: categorise(buckets, portal),
     backups: { portal: lastBackup(portalFiles, 'portal'), nandirank: lastBackup(portalFiles, 'nandirank') },
   };
 }
