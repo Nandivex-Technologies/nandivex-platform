@@ -55,9 +55,17 @@ function Blade({ container, cores, memory, stale }) {
   const cpu = container.cpu / cores;
   const ram = (container.memory / memory) * 100;
   const used = container.limit ? (container.memory / container.limit) * 100 : 0;
+  // Each bar has its own colour, and the light takes the worse of the two.
+  const cpuColour = load(Math.min(100, cpu));
+  const ramColour = container.limit ? nearLimit(used) || load(Math.min(100, ram)) : load(Math.min(100, ram));
   const colours = ['#059669', '#d97706', '#dc2626'];
-  const worse = (a, b) => (b && colours.indexOf(b) > colours.indexOf(a) ? b : a);
-  const light = up ? worse(load(Math.min(100, Math.max(cpu, ram))), nearLimit(used)) : stale ? '#64748b' : '#ef4444';
+  const light = up ? colours[Math.max(colours.indexOf(cpuColour), colours.indexOf(ramColour))] : stale ? '#64748b' : '#ef4444';
+  const bar = (y, share, colour) => (
+    <g>
+      <rect x="62" y={y} width="182" height="6" rx="3" fill="#e2e8f0" />
+      <rect x="62" y={y} width={Math.max(3, Math.min(100, share) * 1.82)} height="6" rx="3" fill={colour} className="transition-all duration-500" />
+    </g>
+  );
   return (
     <svg viewBox="0 0 260 104" className="w-full" role="img" data-tip={`${name}\n${stale ? 'No recent report' : container.status}${up && container.disk ? `\n${formatBytes(container.disk)} on disk` : ''}${up && !container.limit ? '\nNo memory limit' : ''}`}
       aria-label={`${name}: ${up ? `CPU ${percent(cpu)}, memory ${formatBytes(container.memory)}${container.limit ? ` of a ${formatBytes(container.limit)} limit` : ''}` : stale ? 'no recent report' : 'stopped'}`}>
@@ -74,19 +82,15 @@ function Blade({ container, cores, memory, stale }) {
       <rect x="56" y="30" width="194" height="64" rx="5" fill="#fff" stroke="#cbd5e1" strokeWidth="2" />
       {up ? (
         <>
-          <text x="62" y="48" fontSize="11" fill="#64748b">CPU</text>
-          <text x="244" y="48" fontSize="13" fontWeight="700" textAnchor="end" fill={light} className="tabular-nums">{percent(cpu)}</text>
+          <text x="62" y="46" fontSize="11" fill="#64748b">CPU</text>
+          <text x="244" y="46" fontSize="13" fontWeight="700" textAnchor="end" fill={cpuColour} className="tabular-nums">{percent(cpu)}</text>
+          {bar(51, cpu, cpuColour)}
           <text x="62" y="76" fontSize="11" fill="#64748b">MEMORY</text>
-          <text x="244" y="76" fontSize="13" fontWeight="700" textAnchor="end" fill={light}>
+          <text x="244" y="76" fontSize="13" fontWeight="700" textAnchor="end" fill={ramColour}>
             {formatBytes(container.memory)}
-            {container.limit > 0 && <tspan fontSize="10" fontWeight="500" fill="#64748b"> of {formatBytes(container.limit)}</tspan>}
+            <tspan fontSize="10" fontWeight="500" fill="#64748b"> of {formatBytes(container.limit || memory)}</tspan>
           </text>
-          {container.limit > 0 && (
-            <g>
-              <rect x="62" y="82" width="182" height="5" rx="2.5" fill="#e2e8f0" />
-              <rect x="62" y="82" width={Math.max(3, Math.min(100, used) * 1.82)} height="5" rx="2.5" fill={light} />
-            </g>
-          )}
+          {bar(81, container.limit ? used : ram, ramColour)}
         </>
       ) : <text x="153" y="67" fontSize="14" fontWeight="700" textAnchor="middle" fill={light}>{stale ? 'NO REPORT' : 'STOPPED'}</text>}
     </svg>
@@ -365,7 +369,7 @@ export default function ServerUsage({ live, report, restart, s3, databases, upti
       </div>
       <h3 className="pt-2 text-base">S3 buckets</h3>
       <Buckets s3={s3} />
-      <p className="text-[12.5px] text-muted">In the strips on the server, purple is the portal, teal NandiRank, pink the website and shared parts, and grey the system and everything else. A bar is shown only where a container has a memory limit, and is filled against that limit. A light turns amber when a container takes a quarter of the server or three quarters of its limit, and red at 60% of the server or 90% of its limit. The databases are on Supabase, not AWS.</p>
+      <p className="text-[12.5px] text-muted">In the strips on the server, purple is the portal, teal NandiRank, pink the website and shared parts, and grey the system and everything else. In each module the CPU bar is a share of the whole server; the memory bar is filled against the container's own limit, or against the server's memory where it has none. A light turns amber when a container takes a quarter of the server or three quarters of its limit, and red at 60% of the server or 90% of its limit. The databases are on Supabase, not AWS.</p>
     </div>
   );
 }
