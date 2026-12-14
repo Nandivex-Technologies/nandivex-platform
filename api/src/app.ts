@@ -28,6 +28,7 @@ import { notificationSettingsRouter } from './routes/notificationSettings';
 import { profileRouter } from './routes/profile';
 import { rolesRouter } from './routes/roles';
 import { storageRouter } from './routes/storage';
+import { companyFilesRouter } from './routes/companyFiles';
 import { tasksRouter } from './routes/tasks';
 import { guestMeetingsRouter } from './routes/guestMeetings';
 
@@ -94,6 +95,7 @@ export function createApp() {
   app.use('/payments', paymentsRouter);
   app.use('/tasks', tasksRouter);
   app.use('/storage', storageRouter);
+  app.use('/company-files', companyFilesRouter);
   app.use('/announcements', announcementsRouter);
   app.use('/activity', activityRouter);
   app.use('/reports', reportsRouter);

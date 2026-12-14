@@ -1,4 +1,5 @@
-import { roleLabel } from '../data/roles.js';
+import { roleLabel, seesCompanyFiles } from '../data/roles.js';
+import CompanyFiles from '../components/CompanyFiles.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { useSearchParams } from 'react-router-dom';
@@ -415,12 +416,13 @@ function People({ onPick }) {
 export default function Storage() {
   const { user } = useSession();
   const boss = isSuperAdmin(user);
+  const company = seesCompanyFiles(user?.role);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'mine' ? 'mine' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && boss ? 'people' : 'shared';
+  const tab = params.get('tab') === 'company' && company ? 'company' : params.get('tab') === 'mine' ? 'mine' : params.get('tab') === 'uploads' ? 'uploads' : params.get('tab') === 'people' && boss ? 'people' : 'shared';
   const folder = params.get('folder') || '';
   const person = tab === 'people' ? params.get('user') || '' : '';
   const go = (next) => setParams(next, { replace: false });
-  const tabs = [['shared', 'Shared', 'Shared'], ['mine', 'My storage', 'Mine'], ['uploads', 'My uploads', 'Uploads'], ...(boss ? [['people', 'Employees', 'People']] : [])];
+  const tabs = [['shared', 'Shared', 'Shared'], ['mine', 'My storage', 'Mine'], ['uploads', 'My uploads', 'Uploads'], ...(boss ? [['people', 'Employees', 'People']] : []), ...(company ? [['company', 'Company files', 'Company']] : [])];
 
   return (
     <>
@@ -435,7 +437,8 @@ export default function Storage() {
               className={`flex-1 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-4 sm:text-sm ${tab === key ? 'bg-accent text-white shadow-lift' : 'text-muted hover:bg-surface hover:text-ink'}`}><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></button>
           ))}
         </div></div>
-        {tab === 'uploads' ? <MyUploads />
+        {tab === 'company' ? <CompanyFiles />
+          : tab === 'uploads' ? <MyUploads />
           : tab === 'people' && !person
           ? <People onPick={(id) => go({ tab: 'people', user: id })} />
           : <Browser key={`${tab}:${person}`} scope={tab === 'shared' ? 'shared' : 'personal'} userId={person} folderId={folder}
