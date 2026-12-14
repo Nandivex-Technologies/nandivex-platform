@@ -424,3 +424,4 @@
 [2026-12-14 18:25:13 IST] [Claude] Databases moved to the top of the right-hand card. Not committed.
 [2026-12-14 18:26:07 IST] [Claude] "Databases" heading now sits on the same line as "Server and storage", in the right column. Not committed.
 [2026-12-14 18:27:03 IST] [Claude] Committing the unified Control center view for merge and deploy (approved by the user).
+[2026-12-15 00:18:24 IST] [Claude] Control center redesign (server box, database, site and S3 cards with product logos, load graph as areas, S3 total) and site checks take the middle of three tries. On branch feat/control-center-visuals; committing for a PR (asked by the user).

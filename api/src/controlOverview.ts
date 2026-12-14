@@ -11,8 +11,7 @@ const SITES = [
   { name: 'NandiRank API', url: 'https://rank.nandivex.com/api/health' },
 ];
 
-/** Whether an address answers, and how long it took. */
-export async function checkSite(site: { name: string; url: string }) {
+async function askOnce(site: { name: string; url: string }) {
   const started = Date.now();
   try {
     const res = await fetch(site.url, { signal: AbortSignal.timeout(8000) });
@@ -21,6 +20,16 @@ export async function checkSite(site: { name: string; url: string }) {
   } catch {
     return { ...site, up: false, status: null, ms: Date.now() - started };
   }
+}
+
+/** Whether an address answers, and how long it took: the middle one of three tries, so one slow moment does not mark a
+ *  site as slow. A try that fails counts as worse than any that answered well. */
+export async function checkSite(site: { name: string; url: string }) {
+  const first = await askOnce(site);
+  // A site that gives no answer at all is not asked again: each try can wait 8 seconds.
+  if (first.status === null) return first;
+  const tries = [first, await askOnce(site), await askOnce(site)];
+  return tries.sort((a, b) => Number(b.up) - Number(a.up) || a.ms - b.ms)[1];
 }
 
 async function portalDatabase() {
