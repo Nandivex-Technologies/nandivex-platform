@@ -13,6 +13,9 @@ export const isManagerRole = (role: string) => MANAGER_KEYS.includes(roleKey(rol
  *  activation codes and the activity log. */
 export const isSuperAdmin = (role: string) => roleKey(role) === 'founder';
 
+/** The Company files list is for the Founder and the Co-Founder only. */
+export const seesCompanyFiles = (role: string) => ['founder', 'co-founder'].includes(roleKey(role));
+
 /** HR as a job title, e.g. "HR" or "HR Manager". HR work can also be given to anyone (User.isHr). */
 export const isHrRole = (role: string) => /\b(hr|human resources)\b/i.test(role);
 
