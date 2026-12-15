@@ -12,6 +12,7 @@ import { FolderArt, Thumb, isImageType } from './Art.jsx';
 import ContextMenu from './ContextMenu.jsx';
 import AddressBar from './AddressBar.jsx';
 import StatusBar from './StatusBar.jsx';
+import SearchBox from './SearchBox.jsx';
 import { ConfirmDelete, DestinationDialog, NameDialog, PropertiesDialog } from './Dialogs.jsx';
 
 /* One folder, behaving like a file explorer: click selects, double click opens, right click (press and hold on a
@@ -338,10 +339,7 @@ export default function Browser({ scope, userId, folderId, onFolder, clipboard, 
         <AddressBar crumbs={crumbs} />
         <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto sm:flex-none sm:flex-nowrap">
           <input ref={input} type="file" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
-          <label className="relative block w-full sm:w-[28rem]">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setSelection(new Set()); }} placeholder="Search this folder" aria-label="Search this folder" className="field !w-full !py-3.5 !pl-12 text-base" />
-          </label>
+          <SearchBox value={query} onChange={(v) => { setQuery(v); setSelection(new Set()); }} placeholder="Search this folder" />
         </div>
       </div>
 
