@@ -13,6 +13,7 @@ import { getLinkPreview } from '../linkPreview';
 import { notify } from '../notify';
 import { canHaveTasks, isManagerRole, isSuperAdmin } from '../roles';
 import { taskAssignmentNotification } from '../taskScheduler';
+import { taskCode } from '../taskCode';
 
 /* Tasks. Founders, Co-Founders and Admins give a task to anyone. The task is explained with items (text, links,
    files) and the assignee hands in proof the same way. A manager other than the assignee then approves it, or
@@ -46,6 +47,8 @@ const PAST_DUE = 'This task is overdue, so proof can no longer be added. Ask the
 
 const taskDto = (t: TaskWithPeople) => ({
   id: t.id,
+  number: t.number,
+  code: taskCode(t.number),
   title: t.title,
   description: t.description ?? '',
   status: t.scheduledAt ? 'scheduled' : t.status.toLowerCase(),
@@ -262,7 +265,7 @@ tasksRouter.post('/:id/comments', mutation(async (req, res) => {
   // Someone who is only looking at another person's task cannot comment on it.
   if (!isManager(me) && !canManageTask(me, task) && task.assigneeId !== me.id) return res.status(403).json({ error: 'You can only view this task.' });
   const comment = await prisma.taskComment.create({ data: { taskId: task.id, authorId: me.id, authorName: me.name, body: parsed.data.body } });
-  const message = { title: `${me.name} commented on a task`, body: task.title, link: `/tasks/${task.id}` };
+  const message = { title: `${me.name} commented on a task`, body: `${taskCode(task.number)} · ${task.title}`, link: `/tasks/${task.id}` };
   // A scheduled task has not reached the assignee yet.
   if (task.assigneeId !== me.id && !task.scheduledAt) await notify([task.assigneeId], { ...message, type: 'task_comment' });
   if (task.createdById && task.createdById !== me.id && task.createdById !== task.assigneeId) await notify([task.createdById], { ...message, type: 'task_reply' });
@@ -626,7 +629,7 @@ tasksRouter.post('/:id/submit', mutation(async (req, res) => {
     where: { id: { not: req.user!.id }, OR: [{ role: { equals: 'Founder', mode: 'insensitive' } }, ...(saved.createdById ? [{ id: saved.createdById }] : [])] },
     select: { id: true },
   });
-  await notify(reviewers.map((r) => r.id), { type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: saved.title, link: `/tasks/${saved.id}` });
+  await notify(reviewers.map((r) => r.id), { type: 'task_submitted', title: `${req.user!.name} handed in proof`, body: `${taskCode(saved.number)} · ${saved.title}`, link: `/tasks/${saved.id}` });
   res.json({ task: await fullDto(saved) });
 }));
 
@@ -656,7 +659,7 @@ tasksRouter.post('/:id/review', mutation(async (req, res) => {
   await notify([saved.assigneeId], {
     type: approved ? 'task_approved' : 'task_rejected',
     title: approved ? 'Your task was approved' : 'Your task needs more proof',
-    body: approved ? saved.title : `${saved.title}: ${note}`,
+    body: approved ? `${taskCode(saved.number)} · ${saved.title}` : `${taskCode(saved.number)} · ${saved.title}: ${note}`,
     link: `/tasks/${saved.id}`,
   });
   res.json({ task: await fullDto(saved) });

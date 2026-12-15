@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '../Toast.jsx';
-import { StatusBadge } from './TaskParts.jsx';
+import { StatusBadge, TaskCode } from './TaskParts.jsx';
 import { fmtAssignmentTime, fmtDate, statusOf } from '../../lib/taskRules.js';
 
 /* Shared pieces for looking at one person's tasks: the numbers, the list of tasks, and a card for profile pages. */
@@ -113,7 +113,7 @@ export function TaskRows({ tasks, showWho = false }) {
           <li key={t.id}>
             <Link to={`/tasks/${t.id}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3.5 transition hover:border-accent/60 hover:bg-tint/30">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{t.title}</span>
+                <span className="flex items-center gap-2"><TaskCode code={t.code} /><span className="min-w-0 flex-1 truncate font-semibold">{t.title}</span></span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   {showWho ? <span>For {t.assignee.name}{t.createdBy ? ` · By ${t.createdBy.name}` : ''}</span> : t.createdBy && <span>From {t.createdBy.name}</span>}
                   {t.scheduledAt && <span>{t.scheduleReady === false ? 'Draft for' : 'Scheduled for'} {fmtAssignmentTime(t.scheduledAt)}</span>}

@@ -1,6 +1,7 @@
 import { prisma } from './db';
 import { roomsOn } from './meetingRoom';
 import { notify } from './notify';
+import { taskCode } from './taskCode';
 import { dueReminders, MEETING_LEAD_MS } from './reminderRules';
 
 /* Standup, meeting and task-due reminders. Each one is claimed in ReminderSent before it is sent,
@@ -22,9 +23,9 @@ async function remindTasks(day: string) {
   if (!(await claim(`tasks:${day}`))) return;
   const tasks = await prisma.task.findMany({
     where: { dueDate: new Date(`${day}T00:00:00Z`), scheduledAt: null, status: { in: ['PENDING', 'REJECTED'] } },
-    select: { id: true, title: true, assigneeId: true },
+    select: { id: true, number: true, title: true, assigneeId: true },
   });
-  for (const t of tasks) await notify([t.assigneeId], { type: 'task_due', title: 'A task is due today', body: t.title, link: `/tasks/${t.id}` });
+  for (const t of tasks) await notify([t.assigneeId], { type: 'task_due', title: 'A task is due today', body: `${taskCode(t.number)} · ${t.title}`, link: `/tasks/${t.id}` });
 }
 
 async function remindMeetings(now: Date) {

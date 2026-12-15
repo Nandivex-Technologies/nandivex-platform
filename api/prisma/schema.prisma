@@ -301,6 +301,8 @@ enum TaskDecision {
 // text, links, or files (images, audio, video, documents).
 model Task {
   id          String           @id @default(uuid())
+  // Running number behind the ID people see (TASK-0001); never reused.
+  number      Int              @unique @default(autoincrement())
   title       String
   description String?
   assigneeId  String

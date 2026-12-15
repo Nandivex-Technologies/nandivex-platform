@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Dialog from '../components/admin/Dialog.jsx';
-import { ItemAdder, ItemList, StatusBadge, TrashIcon } from '../components/tasks/TaskParts.jsx';
+import { ItemAdder, ItemList, StatusBadge, TaskCode, TrashIcon } from '../components/tasks/TaskParts.jsx';
 import TaskComments from '../components/tasks/TaskComments.jsx';
 import TaskEditor from '../components/tasks/TaskEditor.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -272,7 +272,7 @@ export default function TaskDetail() {
           ) : null}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h1 className="min-w-0 break-words text-2xl">{task.title}</h1>
+            <div className="min-w-0"><TaskCode code={task.code} className="mb-2" /><h1 className="break-words text-2xl">{task.title}</h1></div>
             <StatusBadge status={task.status} />
           </div>
           <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -440,7 +440,7 @@ export default function TaskDetail() {
       )}
 
       {confirmDelete && (
-        <Dialog title="Delete this task?" description={`"${task.title}" and all its proof will be deleted. This cannot be undone.`} onClose={closeDelete}>
+        <Dialog title="Delete this task?" description={`${task.code ? `${task.code} ` : ''}"${task.title}" and all its proof will be deleted. This cannot be undone.`} onClose={closeDelete}>
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <button type="button" onClick={closeDelete} className="btn-line">Cancel</button>
             <button type="button" onClick={remove} disabled={busy} className="btn border-red-600 bg-red-600 text-white hover:bg-red-700">{busy ? 'Deleting…' : 'Delete'}</button>

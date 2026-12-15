@@ -1,16 +1,17 @@
 import { prisma } from './db';
 import { sendPush } from './push';
 import { sendReminders } from './reminders';
+import { taskCode } from './taskCode';
 
-export function taskAssignmentNotification(task: { id: string; title: string }) {
-  return { type: 'task_assigned', title: 'New task for you', body: task.title, link: `/tasks/${task.id}` };
+export function taskAssignmentNotification(task: { id: string; number: number; title: string }) {
+  return { type: 'task_assigned', title: 'New task for you', body: `${taskCode(task.number)} · ${task.title}`, link: `/tasks/${task.id}` };
 }
 
 // The transition and notification commit together, including when multiple API instances poll.
 export async function releaseDueTasks(now = new Date()) {
   return prisma.$transaction(async (db) => {
-    const due = await db.$queryRaw<{ id: string; title: string; assigneeId: string; createdById: string | null; updatedAt: Date }[]>`
-      SELECT "id", "title", "assigneeId", "createdById", "updatedAt"
+    const due = await db.$queryRaw<{ id: string; number: number; title: string; assigneeId: string; createdById: string | null; updatedAt: Date }[]>`
+      SELECT "id", "number", "title", "assigneeId", "createdById", "updatedAt"
       FROM "Task"
       WHERE "scheduleReady" = true AND "scheduledAt" <= CAST(${now.toISOString()} AS timestamp)
       ORDER BY "scheduledAt", "id"

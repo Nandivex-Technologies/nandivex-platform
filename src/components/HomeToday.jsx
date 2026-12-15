@@ -45,7 +45,7 @@ function Panel({ title, to, rows, failed, empty }) {
             {rows.slice(0, SHOW).map((r) => (
               <li key={r.id}>
                 <Link to={r.to} className="flex items-center justify-between gap-3 px-5 py-3 transition hover:bg-tint">
-                  <span className={`min-w-0 truncate text-[14px] font-semibold ${TEXT[toneOf(r)] ?? ''}`}>{r.title}</span>
+                  <span className={`min-w-0 truncate text-[14px] font-semibold ${TEXT[toneOf(r)] ?? ''}`}>{r.code && <span className="mr-2 font-mono text-[11px] font-semibold text-muted">{r.code}</span>}{r.title}</span>
                   <span className={`flex-none text-[12px] ${toneOf(r) ? `font-semibold ${TEXT[toneOf(r)]}` : 'text-muted'}`}>{r.hint}</span>
                 </Link>
               </li>
@@ -88,7 +88,7 @@ export default function HomeToday({ userId, tasks, allTasks, team = false }) {
     .filter((t) => ['pending', 'rejected', 'missed'].includes(statusOf(t)))
     .sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9'))
     .map((t) => ({
-      id: t.id, title: t.title, to: `/tasks/${t.id}`, alert: statusOf(t) !== 'pending', yellow: statusOf(t) === 'pending' && t.dueDate === today,
+      id: t.id, code: t.code, title: t.title, to: `/tasks/${t.id}`, alert: statusOf(t) !== 'pending', yellow: statusOf(t) === 'pending' && t.dueDate === today,
       hint: statusOf(t) === 'rejected' ? 'Sent back' : statusOf(t) === 'missed' ? 'Overdue' : t.dueDate === today ? 'Due today' : t.dueDate ? `Due ${fmtDate(t.dueDate)}` : 'No due date',
     }));
 
@@ -105,7 +105,7 @@ export default function HomeToday({ userId, tasks, allTasks, team = false }) {
 
   const review = allTasks && allTasks
     .filter((t) => !t.scheduledAt && statusOf(t) === 'submitted')
-    .map((t) => ({ id: t.id, title: t.title, to: `/tasks/${t.id}`, hint: t.assignee.name }));
+    .map((t) => ({ id: t.id, code: t.code, title: t.title, to: `/tasks/${t.id}`, hint: t.assignee.name }));
 
   const upcoming = meetings.data && meetings.data
     .filter((m) => m.status === 'approved' && (teamView || m.attendees.some((a) => a.id === userId)))
