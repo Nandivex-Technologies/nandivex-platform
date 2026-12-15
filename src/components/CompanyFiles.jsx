@@ -153,8 +153,6 @@ export default function CompanyFiles() {
   if (error) return <p role="alert" className="text-sm text-red-600">{error}</p>;
   if (!data) return <LoadingSkeleton />;
 
-  const { bytes, quota } = data.usage;
-  const pct = Math.min(100, Math.round((bytes / quota) * 100));
   const tiles = (list) => (
     <>
       <ul className={GRID}>{list.slice(0, limit).map((f) => <FileTile key={f.id} file={f} onView={() => view(f)} onDownload={() => download(f)} />)}</ul>
@@ -187,12 +185,6 @@ export default function CompanyFiles() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Company file space used">
-          <div className={`h-full rounded-full ${pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${pct}%` }} />
-        </div>
-        <p className={`mt-1 text-xs ${pct >= 90 ? 'font-semibold text-red-600' : pct >= 70 ? 'font-semibold text-amber-700' : 'text-muted'}`}>{formatBytes(bytes)} of {formatBytes(quota)} used</p>
-      </div>
       <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
         {crumbs.map(([label, next], i) => (
           <span key={label + i} className="flex min-w-0 items-center gap-1">

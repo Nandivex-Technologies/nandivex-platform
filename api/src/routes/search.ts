@@ -54,7 +54,7 @@ searchRouter.get('/', async (req, res) => {
   ].slice(0, TAKE).map((hit) => ({ group: 'Company files', ...hit }));
 
   const fileLink = (f: { scope: string; folderId: string | null }) => {
-    const params = new URLSearchParams({ ...(f.scope === 'PERSONAL' ? { tab: 'mine' } : {}), ...(f.folderId ? { folder: f.folderId } : {}) }).toString();
+    const params = new URLSearchParams({ tab: f.scope === 'PERSONAL' ? 'mine' : 'shared', ...(f.folderId ? { folder: f.folderId } : {}) }).toString();
     return params ? `/storage?${params}` : '/storage';
   };
 
