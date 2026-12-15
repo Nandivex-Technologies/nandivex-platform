@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import AttachmentPreviewDialog from './tasks/AttachmentPreview.jsx';
@@ -7,9 +7,13 @@ import { useToast } from './Toast.jsx';
 import { api, apiBlob } from '../lib/api.js';
 import { formatBytes } from '../lib/storageApi.js';
 import { useNearViewport } from '../lib/useNearViewport.js';
+import AddressBar from './storage/AddressBar.jsx';
+import SearchBox from './storage/SearchBox.jsx';
+import StatusBar from './storage/StatusBar.jsx';
 
 /* Company files (Founder and Co-Founder): a folder for each person, and inside it their tasks, standup images and
-   HR letters. Files removed from a task or standup are still here. View and download only. */
+   HR letters. Files removed from a task or standup are still here. View and download only.
+   Like Explorer: click selects (details at the bottom), double click or a tap opens. */
 
 const KINDS = [['task', 'Tasks'], ['standup', 'Standup'], ['hr', 'HR letters']];
 const GRID = 'grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6';
@@ -46,12 +50,24 @@ function Thumb({ file }) {
   );
 }
 
-function Folder({ name, files, onOpen }) {
+/** Click selects, double click opens; on touch a tap opens. */
+function usePick(onSelect, onOpen) {
+  const pointer = useRef('mouse');
+  return {
+    onPointerDown: (e) => { pointer.current = e.pointerType; },
+    onClick: (e) => { if (e.detail === 0 || pointer.current !== 'mouse') onOpen(); else onSelect(); },
+    onDoubleClick: () => { if (pointer.current === 'mouse') onOpen(); },
+  };
+}
+const TILE = (on) => `relative rounded-xl border p-2 transition ${on ? 'border-accent/60 bg-tint' : 'border-transparent hover:border-accent/30 hover:bg-tint/40'}`;
+
+function Folder({ name, files, selected, onSelect, onOpen }) {
   const peek = files.find(hasThumb) || files[0];
+  const pick = usePick(onSelect, onOpen);
   return (
-    <li className="rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40">
-      <button type="button" onClick={onOpen} title={name} className="flex w-full flex-col items-center gap-2 text-center">
-        <span className="relative block h-24 w-24 sm:h-28 sm:w-28">
+    <li className={TILE(selected)}>
+      <button type="button" {...pick} title={name} aria-pressed={selected} className="flex w-full select-none flex-col items-center gap-2 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span className="pointer-events-none relative block h-24 w-24 sm:h-28 sm:w-28">
           <FolderBack />
           {peek && (
             <span className="absolute left-[14%] top-[6%] block h-[56%] w-[72%] -rotate-2 overflow-hidden rounded-[3px] bg-white shadow-sm ring-1 ring-black/10">
@@ -60,7 +76,7 @@ function Folder({ name, files, onOpen }) {
           )}
           <FolderFront />
         </span>
-        <span className="block w-full">
+        <span className="pointer-events-none block w-full">
           <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug">{name}</span>
           <span className="mt-0.5 block text-[11px] text-muted">{count(files.length)}</span>
         </span>
@@ -69,12 +85,13 @@ function Folder({ name, files, onOpen }) {
   );
 }
 
-function FileTile({ file, onView, onDownload }) {
+function FileTile({ file, selected, onSelect, onView, onDownload }) {
+  const pick = usePick(onSelect, onView);
   return (
-    <li className="relative rounded-xl border border-transparent p-2 transition hover:border-accent/30 hover:bg-tint/40">
-      <button type="button" onClick={onView} title={file.name} className="flex w-full flex-col items-center gap-2 text-center">
-        <span className="block h-24 w-24 sm:h-28 sm:w-28">{hasThumb(file) ? <Thumb file={file} /> : <FileArt name={file.name} />}</span>
-        <span className="block w-full">
+    <li className={TILE(selected)}>
+      <button type="button" {...pick} title={file.name} aria-pressed={selected} className="flex w-full select-none flex-col items-center gap-2 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span className="pointer-events-none block h-24 w-24 sm:h-28 sm:w-28">{hasThumb(file) ? <Thumb file={file} /> : <FileArt name={file.name} />}</span>
+        <span className="pointer-events-none block w-full">
           <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug">{file.name}</span>
           <span className="mt-0.5 block truncate text-[11px] text-muted">{when(file.date)}{file.size ? `, ${formatBytes(file.size)}` : ''}</span>
           {(file.proof || file.removed) && (
@@ -104,13 +121,15 @@ function groups(files, key) {
   return [...map];
 }
 
-export default function CompanyFiles() {
+export default function CompanyFiles({ onHome }) {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [limit, setLimit] = useState(STEP);
   const [preview, setPreview] = useState(null);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -125,7 +144,7 @@ export default function CompanyFiles() {
   const mine = files.filter((f) => f.personId === personId);
   const inKind = mine.filter((f) => f.type === kind);
   const inTask = inKind.filter((f) => f.taskId === taskId);
-  const go = (next) => { setLimit(STEP); setParams({ tab: 'company', ...next }); };
+  const go = (next) => { setLimit(STEP); setSelected(''); setQuery(''); setParams({ tab: 'company', ...next }); };
 
   async function view(file) {
     setPreview({ id: file.id, name: file.name, type: file.contentType });
@@ -153,49 +172,52 @@ export default function CompanyFiles() {
   if (error) return <p role="alert" className="text-sm text-red-600">{error}</p>;
   if (!data) return <LoadingSkeleton />;
 
+  const q = query.trim().toLowerCase();
   const tiles = (list) => (
     <>
-      <ul className={GRID}>{list.slice(0, limit).map((f) => <FileTile key={f.id} file={f} onView={() => view(f)} onDownload={() => download(f)} />)}</ul>
+      <ul className={GRID}>{list.slice(0, limit).map((f) => <FileTile key={f.id} file={f} selected={selected === f.id} onSelect={() => setSelected(f.id)} onView={() => view(f)} onDownload={() => download(f)} />)}</ul>
       {list.length > limit && <div className="text-center"><button type="button" className="btn-line !py-2 text-[13px]" onClick={() => setLimit(limit + STEP)}>Show more</button></div>}
     </>
   );
-  const empty = <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No files here yet.</p>;
+  const empty = <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">{q ? 'Nothing matches.' : 'No files here yet.'}</p>;
 
-  const crumbs = [['Company files', {}]];
-  if (mine.length) crumbs.push([mine[0].person, { person: personId }]);
-  if (inKind.length) crumbs.push([KINDS.find(([k]) => k === kind)?.[1] || kind, { person: personId, kind }]);
-  if (kind === 'task' && inTask.length) crumbs.push([inTask[0].task, { person: personId, kind, task: taskId }]);
+  const crumbs = [{ key: 'home', label: 'Storage', onClick: onHome }, { key: 'company', label: 'Company files', onClick: () => go({}) }];
+  if (mine.length) crumbs.push({ key: 'p', label: mine[0].person, onClick: () => go({ person: personId }) });
+  if (inKind.length) crumbs.push({ key: 'k', label: KINDS.find(([k]) => k === kind)?.[1] || kind, onClick: () => go({ person: personId, kind }) });
+  if (kind === 'task' && inTask.length) crumbs.push({ key: 't', label: inTask[0].task, onClick: () => go({ person: personId, kind, task: taskId }) });
+
+  // What is listed here: folders as [id, name, files, open], or files.
+  let folders = null;
+  let list = [];
+  if (!mine.length) {
+    folders = groups(files, (f) => f.personId).sort((a, b) => a[1][0].person.localeCompare(b[1][0].person))
+      .map(([id, l]) => [id, l[0].person, l, () => go({ person: id })]);
+  } else if (!inKind.length) {
+    folders = KINDS.map(([k, label]) => [k, label, mine.filter((f) => f.type === k), () => go({ person: personId, kind: k })]).filter(([, , l]) => l.length);
+  } else if (kind === 'task' && !inTask.length) {
+    folders = groups(inKind, (f) => f.taskId).map(([id, l]) => [id, l[0].task, l, () => go({ person: personId, kind, task: id })]);
+  } else {
+    list = (kind === 'task' ? inTask : inKind).filter((f) => !q || f.name.toLowerCase().includes(q));
+  }
+  if (folders) folders = folders.filter(([, name]) => !q || name.toLowerCase().includes(q));
+  const total = folders ? folders.length : list.length;
+  const chosenFolder = folders?.find(([id]) => id === selected);
+  const chosenFile = list.find((f) => f.id === selected);
+  const detail = chosenFolder ? `${chosenFolder[1]}  ·  Folder  ·  ${count(chosenFolder[2].length)}`
+    : chosenFile ? [chosenFile.name, chosenFile.contentType, chosenFile.size ? formatBytes(chosenFile.size) : '', when(chosenFile.date)].filter(Boolean).join('  ·  ') : '';
 
   let body;
-  if (!mine.length) {
-    const people = groups(files, (f) => f.personId).sort((a, b) => a[1][0].person.localeCompare(b[1][0].person));
-    body = people.length ? <ul className={GRID}>{people.map(([id, list]) => <Folder key={id} name={list[0].person} files={list} onOpen={() => go({ person: id })} />)}</ul> : empty;
-  } else if (!inKind.length) {
-    body = (
-      <ul className={GRID}>
-        {KINDS.map(([k, label]) => [k, label, mine.filter((f) => f.type === k)]).filter(([, , list]) => list.length)
-          .map(([k, label, list]) => <Folder key={k} name={label} files={list} onOpen={() => go({ person: personId, kind: k })} />)}
-      </ul>
-    );
-  } else if (kind === 'task' && !inTask.length) {
-    body = <ul className={GRID}>{groups(inKind, (f) => f.taskId).map(([id, list]) => <Folder key={id} name={list[0].task} files={list} onOpen={() => go({ person: personId, kind, task: id })} />)}</ul>;
-  } else {
-    body = tiles(kind === 'task' ? inTask : inKind);
-  }
+  if (folders) body = folders.length ? <ul className={GRID}>{folders.map(([id, name, l, openIt]) => <Folder key={id} name={name} files={l} selected={selected === id} onSelect={() => setSelected(id)} onOpen={openIt} />)}</ul> : empty;
+  else body = list.length ? tiles(list) : empty;
 
   return (
-    <div className="space-y-4">
-      <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
-        {crumbs.map(([label, next], i) => (
-          <span key={label + i} className="flex min-w-0 items-center gap-1">
-            {i > 0 && <span aria-hidden="true" className="text-muted">/</span>}
-            {i < crumbs.length - 1
-              ? <button type="button" onClick={() => go(next)} className="max-w-[14rem] truncate rounded px-1 font-semibold text-accent hover:underline">{label}</button>
-              : <span aria-current="page" className="max-w-[18rem] truncate px-1 font-semibold">{label}</span>}
-          </span>
-        ))}
-      </nav>
-      {body}
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
+        <AddressBar crumbs={crumbs} />
+        <SearchBox value={query} onChange={(v) => { setQuery(v); setSelected(''); }} placeholder="Search this folder" />
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto" onClick={(e) => { if (!e.target.closest('button')) setSelected(''); }}>{body}</div>
+      <StatusBar count={total} selected={chosenFolder || chosenFile ? 1 : 0} detail={detail} hint="Double click to open." />
       {preview && <AttachmentPreviewDialog file={preview.file} name={preview.name} type={preview.type} error={preview.error} onClose={() => setPreview(null)} />}
     </div>
   );
