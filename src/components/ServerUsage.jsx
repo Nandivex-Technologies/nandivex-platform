@@ -41,7 +41,7 @@ export default function ServerUsage({ live, report, restart, s3, databases, upti
   return (
     <div className="space-y-4">
       {/* Two columns, each under its own heading, so the two start on one line. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-4 lg:grid-cols-2">
         <section className="flex min-w-0 flex-col gap-3">
           <h2 className="text-lg">Server</h2>
           <div className={`${card} flex-1 p-4 sm:p-5`}>
@@ -60,12 +60,13 @@ export default function ServerUsage({ live, report, restart, s3, databases, upti
         <section className="flex min-w-0 flex-col gap-3">
           <h2 className="text-lg">Databases</h2>
           <div className={`${card} flex-1 p-4 sm:p-5`}>
-            <div className="grid h-full grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
               {PRODUCTS.map((p) => (
-                <DatabaseCard key={p.id} product={p} database={databases?.[p.id]} limit={databases?.limit} location={databases?.location}
+                <DatabaseCard key={p.id} product={p} database={databases?.[p.id]} load={databases?.load?.[p.id]} limit={databases?.limit} location={databases?.location}
                   backup={s3 ? s3.backups[p.id] : undefined} />
               ))}
             </div>
+            {databases?.limit && <p className="mt-3 text-center text-[12px] text-muted">Each database has its own {formatBytes(databases.limit)} (Supabase free plan, per project). The two are not added together.</p>}
           </div>
         </section>
       </div>

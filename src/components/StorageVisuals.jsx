@@ -30,38 +30,6 @@ const Icon = ({ name, className = 'h-4 w-4' }) => (
   </svg>
 );
 
-/** Three drives stacked on each other, in the product's colour. */
-function Drives({ colour }) {
-  const id = `drive-${colour.slice(1)}`;
-  return (
-    <svg aria-hidden="true" viewBox="0 0 140 130" className="h-28 w-32 drop-shadow-md">
-      <defs>
-        <linearGradient id={id} x1="0" x2="1">
-          <stop offset="0" stopColor="#000" stopOpacity=".28" />
-          <stop offset=".3" stopColor="#fff" stopOpacity=".32" />
-          <stop offset=".62" stopColor="#fff" stopOpacity="0" />
-          <stop offset="1" stopColor="#000" stopOpacity=".34" />
-        </linearGradient>
-      </defs>
-      {/* The lowest drive first, so each one above covers its top. */}
-      {[78, 50, 22].map((y) => {
-        const side = `M20 ${y}v18c0 9 22 16 50 16s50-7 50-16V${y}`;
-        return (
-          <g key={y}>
-            <path d={side} fill={colour} />
-            <path d={side} fill={`url(#${id})`} />
-            <ellipse cx="70" cy={y} rx="50" ry="16" fill={colour} />
-            <ellipse cx="70" cy={y} rx="50" ry="16" fill="#fff" opacity=".45" />
-            <ellipse cx="70" cy={y} rx="49" ry="15.2" fill="none" stroke="#fff" strokeOpacity=".8" />
-            {[0, 1, 2].map((i) => <rect key={i} x={32 + i * 7} y={y + 17 + i} width="3.5" height="8" rx="1.75" fill="#fff" opacity=".55" />)}
-            <circle cx="104" cy={y + 19} r="3.2" fill="#4ade80" stroke="#fff" strokeWidth="1" className="server-light" />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 function Backup({ last }) {
   const late = last && Date.now() - Date.parse(last.at) > BACKUP_LATE_MS;
   const tone = !last || late ? 'bg-red-500/10 text-red-600' : 'bg-emerald-500/10 text-emerald-600';
@@ -78,29 +46,75 @@ function Backup({ last }) {
   );
 }
 
+/** The database as one big drum in the product's colour, with its readings on a dark screen on its front, the same as
+ *  the server's: its space, the machine it runs on and its open connections. */
+function Drum({ name, colour, database, load, limit }) {
+  const ok = load?.state === 'ok';
+  const open = database?.connections ?? (ok ? load.connections : null);
+  // Both projects are on the same free size, so the portal's own limit holds for one that does not say.
+  const allowed = database?.maxConnections;
+  const rows = [
+    { label: 'Space', share: database && limit ? (database.bytes / limit) * 100 : null,
+      value: database ? formatBytes(database.bytes) : '–', of: database && limit ? formatBytes(limit) : null },
+    ...[['CPU', ok ? load.cpu : null], ['RAM', ok ? load.ram : null], ['Disk', ok ? load.disk : null]]
+      .map(([label, share]) => ({ label, share, value: share === null ? '–' : percent(share) })),
+    { label: 'Connections', share: open !== null && allowed ? (open / allowed) * 100 : null,
+      value: open ?? '–', of: open !== null && allowed ? allowed : null },
+  ];
+  const id = `drum-${colour.slice(1)}`;
+  const side = 'M6 30v236c0 14 47 26 104 26s104-12 104-26V30';
+  return (
+    <svg viewBox="0 0 220 300" className="block w-full max-w-[19rem] drop-shadow-lg" role="img"
+      aria-label={`${name} database: ${rows.map((r) => `${r.label} ${r.value}${r.of ? ` of ${r.of}` : ''}`).join(', ')}`}>
+      <defs>
+        <linearGradient id={id} x1="0" x2="1">
+          <stop offset="0" stopColor="#000" stopOpacity=".3" />
+          <stop offset=".22" stopColor="#fff" stopOpacity=".26" />
+          <stop offset=".6" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".34" />
+        </linearGradient>
+      </defs>
+      <path d={side} fill={colour} />
+      <path d={side} fill={`url(#${id})`} />
+      {/* The lid. */}
+      <ellipse cx="110" cy="30" rx="104" ry="26" fill={colour} />
+      <ellipse cx="110" cy="30" rx="104" ry="26" fill="#fff" opacity=".45" />
+      <ellipse cx="110" cy="30" rx="102" ry="24.5" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="1.5" />
+      <ellipse cx="110" cy="30" rx="66" ry="14" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="1.5" />
+      {/* The joint between the drum and its foot. */}
+      <path d="M6 252c0 14 47 26 104 26s104-12 104-26" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="2" />
+      <circle cx="110" cy="285" r="3.5" fill="#4ade80" stroke="#fff" strokeWidth="1" className="server-light" />
+      <rect x="20" y="66" width="180" height="180" rx="9" fill="#0f172a" stroke="#fff" strokeOpacity=".4" strokeWidth="1.5" />
+      {rows.map((r, i) => {
+        const y = 85 + i * 34;
+        const tone = r.share === null ? '#94a3b8' : LEVELS[level(r.share)];
+        return (
+          <g key={r.label}>
+            <text x="30" y={y} fontSize="10.5" fontWeight="600" fill="#cbd5e1">{r.label.toUpperCase()}</text>
+            <text x="190" y={y} fontSize="15.5" fontWeight="800" textAnchor="end" fill={tone} className="tabular-nums">
+              {r.value}
+              {r.of && <tspan fontSize="10.5" fontWeight="500" fill="#94a3b8"> of {r.of}</tspan>}
+            </text>
+            <rect x="30" y={y + 6} width="160" height="7" rx="3.5" fill="#334155" />
+            {r.share !== null && <rect x="30" y={y + 6} width={Math.max(5, Math.min(100, r.share) * 1.6)} height="7" rx="3.5" fill={tone} className="transition-all duration-500" />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 /** One product's database. `backup` is left out where backups cannot be read (a laptop). */
-export function DatabaseCard({ product, database, limit, location, backup }) {
-  const share = database && limit ? (database.bytes / limit) * 100 : null;
+export function DatabaseCard({ product, database, load, limit, location, backup }) {
   return (
     <section className="relative flex min-w-0 flex-col items-center justify-between gap-2 overflow-hidden rounded-2xl border border-line p-3 text-center">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-24" style={{ background: `linear-gradient(${product.colour}1f, transparent)` }} />
       <h4 className="relative flex items-center gap-2 text-[15px] font-bold">
         <Logo file={product.logo} className="h-7 w-7 rounded-lg shadow-sm" />{product.name}
       </h4>
-      <div className="relative"><Drives colour={product.colour} /></div>
-      {database ? (
-        <div className="w-full">
-          <p className="font-display text-2xl font-extrabold tabular-nums">{formatBytes(database.bytes)}{limit && <span className="whitespace-nowrap text-[12px] font-normal text-muted"> of {formatBytes(limit)}</span>}</p>
-          {share !== null && (
-            <>
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ backgroundColor: `${product.colour}26` }}>
-                <div className="h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, share))}%`, backgroundColor: product.colour }} />
-              </div>
-              <p className="mt-1 text-[12px] text-muted">{percent(share)} used{database.connections !== null && ` · ${database.connections} connections`}</p>
-            </>
-          )}
-        </div>
-      ) : <p className="text-[13px] text-muted">No reading</p>}
+      <div className="relative flex w-full justify-center"><Drum name={product.name} colour={product.colour} database={database} load={load} limit={limit} /></div>
+      {load?.state === 'off' && <p className="text-[11.5px] text-muted">CPU, RAM and disk need this project's Supabase key on the server.</p>}
+      {load?.state === 'failed' && <p className="text-[11.5px] text-amber-600">Supabase did not give CPU, RAM and disk.</p>}
       {location && (
         <p className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[12px] font-semibold">
           <Logo file="postgresql.svg" className="h-4 w-4" />{location}
