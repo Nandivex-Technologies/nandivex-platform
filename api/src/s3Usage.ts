@@ -70,7 +70,8 @@ async function read() {
         next = page.NextContinuationToken;
       } while (next);
     } catch (err) {
-      console.error(`control center: could not list ${name}`, err);
+      // The bucket name comes from the environment, so it stays out of the log line.
+      console.error('control center: could not list a bucket:', err instanceof Error ? err.message : 'unknown error');
       unread += 1;
     }
     return { name, objects };

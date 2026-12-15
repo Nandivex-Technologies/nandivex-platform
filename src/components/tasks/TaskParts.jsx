@@ -15,6 +15,12 @@ const TextIcon = () => <svg {...ico}><path d="M4 6h16M4 10h16M4 14h16M4 18h10" /
 const UploadIcon = () => <svg {...ico}><path d="M12 16V4m-5 5 5-5 5 5M5 16v4h14v-4" /></svg>;
 const LinkIcon = () => <svg {...ico}><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>;
 
+/** The task's ID (TASK-0007), in the same chip style as an issue's ID. */
+export function TaskCode({ code, className = '' }) {
+  if (!code) return null;
+  return <span className={`inline-block flex-none rounded-full border border-accent/20 bg-tint px-2.5 py-0.5 font-mono text-xs font-semibold text-accent-dark ${className}`}>{code}</span>;
+}
+
 export function StatusBadge({ status, className = '' }) {
   const s = STATUS[status] || STATUS.pending;
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${s.badge} ${className}`}>{s.label}</span>;

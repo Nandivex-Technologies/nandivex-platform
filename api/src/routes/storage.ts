@@ -9,7 +9,7 @@ import { prisma } from '../db';
 import { notifyManagers } from '../notify';
 import { FILE_TYPES, INLINE, uploadType } from '../fileTypes';
 import { isManagerRole, isSuperAdmin } from '../roles';
-import { PERSONAL_QUOTA_BYTES, SHARED_QUOTA_BYTES, canAdd, canChange, canView } from '../storageAccess';
+import { PERSONAL_QUOTA_BYTES, SHARED_QUOTA_BYTES, canAdd, canChange, canCopy, canView, freeName } from '../storageAccess';
 import type { StorageNode, StorageScope } from '../storageAccess';
 
 /* Storage. Everyone has a personal space and there is one shared space. Managers can look into anyone's personal space
@@ -129,7 +129,7 @@ storageRouter.get('/browse', wrap(async (req, res) => {
 /** Everything this person uploaded, anywhere, as one flat list. Newest first. */
 storageRouter.get('/mine', wrap(async (req, res) => {
   const me = req.user!;
-  const files = await prisma.storageFile.findMany({ where: { uploadedById: me.id }, orderBy: { updatedAt: 'desc' }, include: { folder: { select: { name: true } } } });
+  const files = await prisma.storageFile.findMany({ where: { uploadedById: me.id, OR: [{ scope: 'SHARED' }, { ownerId: me.id }] }, orderBy: { updatedAt: 'desc' }, include: { folder: { select: { name: true } } } });
   res.json({
     files: files.map((f) => ({
       id: f.id, name: f.name, type: f.contentType, size: f.size,
@@ -351,10 +351,9 @@ storageRouter.patch('/files/:id', express.json({ limit: '2kb' }), wrap(async (re
   let folderId = file.folderId;
   if (parsed.data.parentId !== undefined) {
     folderId = parsed.data.parentId;
-    if (folderId) {
-      const target = await prisma.storageFolder.findUnique({ where: { id: folderId } });
-      if (!target || target.scope !== file.scope || target.ownerId !== file.ownerId) return res.status(404).json(NOT_FOUND);
-    }
+    if (!folderId) return res.status(400).json({ error: 'Files live inside folders. Choose a folder.' });
+    const target = await prisma.storageFolder.findUnique({ where: { id: folderId } });
+    if (!target || target.scope !== file.scope || target.ownerId !== file.ownerId) return res.status(404).json(NOT_FOUND);
   }
   const name = parsed.data.name ?? file.name;
   if ((await fileNames(place, folderId, file.id)).has(name.toLowerCase())) return res.status(409).json({ error: 'A file with this name already exists there.' });
@@ -368,4 +367,166 @@ storageRouter.delete('/files/:id', wrap(async (req, res) => {
   await prisma.storageFile.delete({ where: { id: file.id } });
   await deleteBlobs([file.storageKey]).catch((err) => console.error('Could not remove stored file', err));
   res.status(204).end();
+}));
+
+// --- Move and copy -------------------------------------------------------------------------------
+
+/* One request moves or copies several items, also between My storage and Shared. Each item succeeds or fails on its
+   own, so one name clash does not stop the rest. Moving keeps the stored bytes; copying makes new ones. */
+
+const transferBody = z.object({
+  mode: z.enum(['move', 'copy']),
+  folders: z.array(z.string().uuid()).max(100).default([]),
+  files: z.array(z.string().uuid()).max(100).default([]),
+  to: z.object({ folderId: z.string().uuid().optional(), scope: z.enum(['personal', 'shared']).optional() }),
+});
+
+/** A problem with one item, said to the person. */
+class Refused extends Error {}
+
+type Me = NonNullable<Request['user']>;
+
+/** A folder and everything under it, level by level (parents always come before their children). */
+async function subtree(root: StorageFolder) {
+  const folders = [root];
+  let height = 0;
+  for (let level = [root.id]; level.length; height += 1) {
+    const next: StorageFolder[] = await prisma.storageFolder.findMany({ where: { parentId: { in: level } } });
+    folders.push(...next);
+    level = next.map((f) => f.id);
+  }
+  const files = await prisma.storageFile.findMany({ where: { folderId: { in: folders.map((f) => f.id) } } });
+  return { folders, files, height };
+}
+
+async function assertRoom(place: Place, bytes: number) {
+  const quota = place.scope === 'PERSONAL' ? PERSONAL_QUOTA_BYTES : SHARED_QUOTA_BYTES;
+  const used = (await prisma.storageFile.aggregate({ where: placeWhere(place), _sum: { size: true } }))._sum.size ?? 0;
+  if (used + bytes > quota) throw new Refused(`Not enough space in ${place.scope === 'SHARED' ? 'Shared' : 'My storage'}.`);
+}
+
+async function copyBlob(file: StorageFile) {
+  const data = await getBlob(file.storageKey);
+  if (!data) throw new Refused('The stored file is missing.');
+  const key = newKey();
+  await putBlob(key, data, file.contentType);
+  return key;
+}
+
+const fileCopy = (file: StorageFile, me: Me, place: Place, folderId: string, name: string, storageKey: string) =>
+  ({ name, contentType: file.contentType, size: file.size, storageKey, scope: place.scope, ownerId: place.ownerId, folderId, uploadedById: me.id });
+
+/** Returns false when there was nothing to do (moved to where it already is). */
+async function transferFile(me: Me, id: string, mode: 'move' | 'copy', place: Place) {
+  const file = await prisma.storageFile.findUnique({ where: { id } });
+  if (!file || !canView(me, nodeOf(file))) throw new Refused('Not found.');
+  if (!(mode === 'move' ? canChange : canCopy)(me, nodeOf(file))) throw new Refused(`You cannot ${mode} this.`);
+  if (!place.folder) throw new Refused('Files live inside folders. Choose a folder.');
+  const folderId = place.folder.id;
+  const sameSpace = file.scope === place.scope && file.ownerId === place.ownerId;
+  const taken = await fileNames(place, folderId);
+  if (mode === 'move') {
+    if (sameSpace && file.folderId === folderId) return false;
+    if (taken.has(file.name.toLowerCase())) throw new Refused('A file with this name already exists there.');
+    if (!sameSpace) await assertRoom(place, file.size);
+    await prisma.storageFile.update({ where: { id }, data: { folderId, scope: place.scope, ownerId: place.ownerId } });
+    return true;
+  }
+  await assertRoom(place, file.size);
+  const key = await copyBlob(file);
+  try {
+    await prisma.storageFile.create({ data: fileCopy(file, me, place, folderId, freeName(file.name, taken, true), key) });
+  } catch (err) {
+    await deleteBlobs([key]).catch(() => undefined);
+    throw err;
+  }
+  return true;
+}
+
+async function transferFolder(me: Me, id: string, mode: 'move' | 'copy', place: Place) {
+  const folder = await prisma.storageFolder.findUnique({ where: { id } });
+  if (!folder || !canView(me, folder)) throw new Refused('Not found.');
+  if (!(mode === 'move' ? canChange : canCopy)(me, folder)) throw new Refused(`You cannot ${mode} this.`);
+  const parentId = place.folder?.id ?? null;
+  const sameSpace = folder.scope === place.scope && folder.ownerId === place.ownerId;
+  const trail = await pathTo(place.folder);
+  if (trail.some((t) => t.id === folder.id)) throw new Refused('A folder cannot go inside itself.');
+  const inside = await subtree(folder);
+  if (trail.length + inside.height > MAX_DEPTH) throw new Refused(`Folders can go ${MAX_DEPTH} levels deep.`);
+  const bytes = inside.files.reduce((sum, f) => sum + f.size, 0);
+  const taken = await folderNames(place, parentId);
+
+  if (mode === 'move') {
+    if (sameSpace && folder.parentId === parentId) return false;
+    if (taken.has(folder.name.toLowerCase())) throw new Refused('A folder with this name already exists there.');
+    if (sameSpace) {
+      await prisma.storageFolder.update({ where: { id }, data: { parentId } });
+      return true;
+    }
+    // Leaving a space takes everything inside along, so all of it must be yours to move (other people's files in Shared).
+    if (!inside.folders.every((f) => canChange(me, f)) || !inside.files.every((f) => canChange(me, nodeOf(f)))) {
+      throw new Refused('This folder has items added by other people, so you cannot move it out of Shared.');
+    }
+    await assertRoom(place, bytes);
+    const space = { scope: place.scope, ownerId: place.ownerId };
+    await prisma.$transaction([
+      prisma.storageFolder.updateMany({ where: { id: { in: inside.folders.map((f) => f.id) } }, data: space }),
+      prisma.storageFile.updateMany({ where: { id: { in: inside.files.map((f) => f.id) } }, data: space }),
+      prisma.storageFolder.update({ where: { id }, data: { parentId } }),
+    ]);
+    return true;
+  }
+
+  await assertRoom(place, bytes);
+  const made = new Map<string, string>();
+  const keys: string[] = [];
+  try {
+    for (const f of inside.folders) {
+      const top = f.id === folder.id;
+      const copy = await prisma.storageFolder.create({ data: { name: top ? freeName(f.name, taken, false) : f.name, scope: place.scope, ownerId: place.ownerId, parentId: top ? parentId : made.get(f.parentId!)!, createdById: me.id } });
+      made.set(f.id, copy.id);
+    }
+    for (const f of inside.files) {
+      const key = await copyBlob(f);
+      keys.push(key);
+      await prisma.storageFile.create({ data: fileCopy(f, me, place, made.get(f.folderId!)!, f.name, key) });
+    }
+  } catch (err) {
+    const top = made.get(folder.id);
+    if (top) await prisma.storageFolder.delete({ where: { id: top } }).catch(() => undefined);
+    await deleteBlobs(keys).catch(() => undefined);
+    throw err;
+  }
+  return true;
+}
+
+storageRouter.post('/transfer', express.json({ limit: '16kb' }), wrap(async (req, res) => {
+  const me = req.user!;
+  const parsed = transferBody.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Choose what to move or copy, and where.' });
+  const { mode, folders, files, to } = parsed.data;
+  const place = await resolvePlace(req, res, to);
+  if (!place) return;
+  if (!canAdd(me, { scope: place.scope, ownerId: place.ownerId })) return res.status(403).json({ error: 'You cannot add to this space.' });
+
+  let done = 0;
+  let sharedAdded = 0;
+  const failed: { id: string; error: string }[] = [];
+  const run = async (id: string, isFolder: boolean) => {
+    try {
+      const find = { where: { id }, select: { scope: true } };
+      const before = isFolder ? await prisma.storageFolder.findUnique(find) : await prisma.storageFile.findUnique(find);
+      if (!(await (isFolder ? transferFolder : transferFile)(me, id, mode, place))) return;
+      done += 1;
+      if (place.scope === 'SHARED' && (mode === 'copy' || before?.scope !== 'SHARED')) sharedAdded += 1;
+    } catch (err) {
+      if (!(err instanceof Refused)) console.error('Could not move or copy a storage item:', mode, err);
+      failed.push({ id, error: err instanceof Refused ? err.message : `Could not ${mode} this.` });
+    }
+  };
+  for (const id of folders) await run(id, true);
+  for (const id of files) await run(id, false);
+
+  if (sharedAdded) await notifyManagers({ type: 'shared_file_added', title: `${me.name} added ${sharedAdded} ${sharedAdded === 1 ? 'item' : 'items'} to Shared storage`, body: place.folder?.name ?? 'Shared', link: `/storage?tab=shared${place.folder ? `&folder=${place.folder.id}` : ''}` }, me.id);
+  res.json({ done, failed });
 }));

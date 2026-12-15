@@ -37,20 +37,12 @@ export async function uploadStorageFile(file, { scope, folderId, onProgress }) {
   return saved;
 }
 
-/** Everything you uploaded, as one flat list. */
-export async function listMyUploads() {
-  const { files } = await api('/storage/mine');
-  return files;
-}
-
-/** Replace a file's content with a newer version. The name and place stay. */
-export async function replaceStorageFile(id, file) {
-  const { file: saved } = await apiUpload(`/storage/files/${id}/content`, new Blob([file], { type: file.type }));
-  return saved;
-}
-
 export const renameFile = (id, name) => api(`/storage/files/${id}`, { method: 'PATCH', body: { name } });
 export const deleteFile = (id) => api(`/storage/files/${id}`, { method: 'DELETE' });
+
+/** Move or copy several items. to: { folderId } or { scope } for the top of a space.
+ *  Returns { done, failed: [{ id, error }] }. */
+export const transferItems = ({ mode, folders, files, to }) => api('/storage/transfer', { method: 'POST', body: { mode, folders, files, to } });
 
 /** The bytes of a stored file as a Blob. */
 export function fetchStorageFile(id) {

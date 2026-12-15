@@ -26,3 +26,20 @@ export const PERSONAL_QUOTA_BYTES = 1024 * 1024 * 1024;
 
 /** Everything in the shared space, together, may not pass this. */
 export const SHARED_QUOTA_BYTES = 5 * 1024 * 1024 * 1024;
+
+/** Copy an item. Looking into someone else's personal space stays look and download only, so no copying from there. */
+export const canCopy = (u: StorageViewer, n: StorageNode) =>
+  n.scope === 'SHARED' || n.ownerId === u.id;
+
+/** "report.pdf" -> "report (2).pdf" until the name is free. `taken` holds lower-case names. */
+export function freeName(name: string, taken: Set<string>, isFile: boolean) {
+  if (!taken.has(name.toLowerCase())) return name;
+  const dot = isFile ? name.lastIndexOf('.') : -1;
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : '';
+  for (let n = 2; ; n += 1) {
+    const suffix = ` (${n})${ext}`;
+    const next = `${stem.slice(0, Math.max(1, 120 - suffix.length))}${suffix}`;
+    if (!taken.has(next.toLowerCase())) return next;
+  }
+}
