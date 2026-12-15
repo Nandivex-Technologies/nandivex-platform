@@ -39,14 +39,14 @@ export default function Storage() {
           </div>
         )}
         {/* Folders draw their own address bar, with the full path. */}
-        {(tab === 'company' || (tab === 'people' && !person)) && (
+        {(tab === 'people' && !person) && (
           <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
             <AddressBar crumbs={[{ key: 'home', label: 'Storage', onClick: goHome }, { key: tab, label: drives.find(([k]) => k === tab)?.[1], onClick: () => go({ tab }) }]} />
             {tab === 'people' && <SearchBox value={peopleQuery} onChange={setPeopleQuery} placeholder="Search by name or role" />}
           </div>
         )}
         {tab === 'home' ? <Drives drives={drives} onOpen={(key) => go({ tab: key })} />
-          : tab === 'company' ? <div className="min-h-0 flex-1 overflow-y-auto"><CompanyFiles /></div>
+          : tab === 'company' ? <CompanyFiles onHome={goHome} />
           : tab === 'people' && !person
           ? <People query={peopleQuery} onPick={(id) => go({ tab: 'people', user: id })} />
           : <Browser key={`${tab}:${person}`} scope={tab === 'shared' ? 'shared' : 'personal'} userId={person} folderId={folder} clipboard={clipboard} setClipboard={setClipboard} onHome={goHome} onPeople={() => go({ tab: 'people' })}
