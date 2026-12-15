@@ -520,7 +520,7 @@ storageRouter.post('/transfer', express.json({ limit: '16kb' }), wrap(async (req
       done += 1;
       if (place.scope === 'SHARED' && (mode === 'copy' || before?.scope !== 'SHARED')) sharedAdded += 1;
     } catch (err) {
-      if (!(err instanceof Refused)) console.error(`Could not ${mode} a storage item`, err);
+      if (!(err instanceof Refused)) console.error('Could not move or copy a storage item:', mode, err);
       failed.push({ id, error: err instanceof Refused ? err.message : `Could not ${mode} this.` });
     }
   };

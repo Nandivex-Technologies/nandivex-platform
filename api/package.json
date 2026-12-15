@@ -55,6 +55,8 @@
     "protobufjs@7.6.6": true
   },
   "overrides": {
-    "node-domexception": "npm:@nolyfill/domexception@^1.0.28"
+    "node-domexception": "npm:@nolyfill/domexception@^1.0.28",
+    "effect": "^3.22.6",
+    "deepmerge-ts": "^8.0.2"
   }
 }
