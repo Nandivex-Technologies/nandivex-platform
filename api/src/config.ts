@@ -72,6 +72,10 @@ const schema = z.object({
   // section says it is not connected.
   NANDIRANK_SUMMARY_URL: z.string().url().default('https://rank.nandivex.com/api/portal/summary'),
   NANDIRANK_SUMMARY_KEY: z.preprocess((v) => v || undefined, z.string().min(32).optional()),
+  // CPU, memory and disk of the two Supabase projects on the Control center, each as "projectref:sb_secret_...".
+  // Without it that database shows no such readings.
+  SUPABASE_METRICS_PORTAL: z.preprocess((v) => v || undefined, z.string().regex(/^[a-z0-9]+:sb_secret_\S+$/).optional()),
+  SUPABASE_METRICS_NANDIRANK: z.preprocess((v) => v || undefined, z.string().regex(/^[a-z0-9]+:sb_secret_\S+$/).optional()),
   // Optional first admin, created only while there are no users yet.
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().email().optional(),

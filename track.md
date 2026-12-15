@@ -425,3 +425,4 @@
 [2026-12-14 18:26:07 IST] [Claude] "Databases" heading now sits on the same line as "Server and storage", in the right column. Not committed.
 [2026-12-14 18:27:03 IST] [Claude] Committing the unified Control center view for merge and deploy (approved by the user).
 [2026-12-15 00:18:24 IST] [Claude] Control center redesign (server box, database, site and S3 cards with product logos, load graph as areas, S3 total) and site checks take the middle of three tries. On branch feat/control-center-visuals; committing for a PR (asked by the user).
+[2026-12-15 10:09:29 IST] [Claude] Database cards show CPU, RAM, disk (Supabase Metrics API, needs each project's secret key in the server .env) and connections out of 60; the 500 MB limit is written as per project. On branch feat/database-readings, drawn as one big drum per database with the readings on it; committing for a PR (asked by the user).

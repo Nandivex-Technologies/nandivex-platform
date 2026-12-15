@@ -1,4 +1,5 @@
 import { config } from './config';
+import { databaseLoads } from './dbMetrics';
 import { prisma } from './db';
 import { s3Usage } from './s3Usage';
 
@@ -33,10 +34,11 @@ export async function checkSite(site: { name: string; url: string }) {
 }
 
 async function portalDatabase() {
-  const [row] = await prisma.$queryRaw<{ bytes: bigint; connections: bigint }[]>`
+  const [row] = await prisma.$queryRaw<{ bytes: bigint; connections: bigint; allowed: number }[]>`
     SELECT pg_database_size(current_database()) AS bytes,
-           (SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()) AS connections`;
-  return { bytes: Number(row.bytes), connections: Number(row.connections) };
+           (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend') AS connections,
+           current_setting('max_connections')::int AS allowed`;
+  return { bytes: Number(row.bytes), connections: Number(row.connections), maxConnections: row.allowed };
 }
 
 /** NandiRank's database is out of the portal's reach, so NandiRank is asked how big it is. */
@@ -45,7 +47,7 @@ async function nandirankDatabase() {
   const res = await fetch(config.NANDIRANK_SUMMARY_URL, { headers: { 'x-portal-key': config.NANDIRANK_SUMMARY_KEY }, signal: AbortSignal.timeout(8000) });
   if (!res.ok) throw new Error(`NandiRank answered ${res.status}`);
   const { databaseBytes } = (await res.json()) as { databaseBytes: number };
-  return { bytes: databaseBytes, connections: null };
+  return { bytes: databaseBytes, connections: null, maxConnections: null };
 }
 
 /** Both databases are on Supabase, whose free plan stops taking writes past 500 MB. */
@@ -63,14 +65,14 @@ function databaseLocation() {
 const or = <T>(part: Promise<T>) => part.catch((err) => { console.error('control center', err); return null; });
 
 async function read() {
-  const [sites, s3, portal, nandirank] = await Promise.all([
-    Promise.all(SITES.map(checkSite)), or(s3Usage()), or(portalDatabase()), or(nandirankDatabase()),
+  const [sites, s3, portal, nandirank, load] = await Promise.all([
+    Promise.all(SITES.map(checkSite)), or(s3Usage()), or(portalDatabase()), or(nandirankDatabase()), databaseLoads(),
   ]);
   return {
     checkedAt: new Date().toISOString(),
     sites,
     s3,
-    databases: { portal, nandirank, limit: databaseLimit(), location: databaseLocation() },
+    databases: { portal, nandirank, load, limit: databaseLimit(), location: databaseLocation() },
   };
 }
 

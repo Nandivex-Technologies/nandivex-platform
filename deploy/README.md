@@ -42,6 +42,19 @@ The **Payments** page asks NandiRank for its payments. Both sides need the same 
 
 Until both are set the page says NandiRank is not connected.
 
+## Database CPU, memory and disk on the Control center
+
+These come from each Supabase project's Metrics API, which needs that project's own **secret key** (Project Settings →
+API Keys; make a separate one named for metrics). A secret key can read and change everything in its project, so put it
+only in `/opt/nandivex/.env` on the server, never in the repository or a chat:
+
+```
+SUPABASE_METRICS_PORTAL=<portal project ref>:sb_secret_...
+SUPABASE_METRICS_NANDIRANK=<nandirank project ref>:sb_secret_...
+```
+
+Then `docker compose up -d` in `/opt/nandivex`. Without a line, that database shows a dash for CPU, RAM and disk.
+
 ## Container usage on the Control center
 
 The containers on the Control center need one command on the app server, once (Session Manager), after the API is deployed:
