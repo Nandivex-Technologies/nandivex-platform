@@ -7,13 +7,11 @@ import { config } from './config';
 export type Stored = { key: string; size: number; at: Date };
 type Backup = { at: string; bytes: number } | null;
 export type Kind = 'apps' | 'portal' | 'backups' | 'certificates' | 'deploy' | 'other';
-export type Version = { version: string; bytes: number; at: string };
-export type Category = { id: Kind; files: number; bytes: number; items: { name: string; files: number; bytes: number; versions?: Version[] }[] };
+export type Category = { id: Kind; files: number; bytes: number; items: { name: string; files: number; bytes: number }[] };
 
 const PORTAL_FOLDERS: Record<string, string> = { storage: 'Company storage', tasks: 'Task files', standup: 'Standup files', profile: 'Profile pictures and documents' };
 // Nandi publishes to a bucket named "nira". Nira is a different app, told apart by the name of its APKs.
 const APP_NAMES: Record<string, string> = { nira: 'Nandi' };
-const RELEASE = /^apk\/[a-z]+-(\d+\.\d+\.\d+)\.apk$/;
 const DEPLOYING = /^(deploy|web-deploy|migrate|cfn)\//;
 // Every bucket's name ends in the account number, which tells nothing apart.
 const short = (bucket: string) => bucket.replace(/-\d{12}.*$/, '');
@@ -46,18 +44,11 @@ export function categorise(buckets: { name: string; objects: Stored[] }[], porta
       let item = category.items.find((i) => i.name === name);
       if (!item) category.items.push(item = { name, files: 0, bytes: 0 });
       for (const sum of [category, item]) { sum.files += 1; sum.bytes += object.size; }
-      const version = id === 'apps' ? RELEASE.exec(object.key)?.[1] : undefined;
-      if (version) (item.versions ??= []).push({ version, bytes: object.size, at: object.at.toISOString() });
       found.set(id, category);
     }
   }
   const bySize = (a: { bytes: number }, b: { bytes: number }) => b.bytes - a.bytes;
-  // By number, so that 1.10.0 is newer than 1.9.0.
-  const newest = (a: Version, b: Version) => b.version.localeCompare(a.version, undefined, { numeric: true });
-  for (const category of found.values()) {
-    category.items.sort(bySize);
-    for (const item of category.items) item.versions?.sort(newest);
-  }
+  for (const category of found.values()) category.items.sort(bySize);
   return [...found.values()].sort(bySize);
 }
 

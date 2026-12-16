@@ -5,6 +5,8 @@ export function productCodesApi(product) {
   const base = `/${product}-codes`;
   const at = (code) => `${base}/${encodeURIComponent(code)}`;
   return {
+    /** The last three releases, newest first: { version, date, notes: [] }. */
+    releases: async () => (await api(`${base}/releases`)).releases,
     /** Every code, newest first. */
     list: async () => (await api(base)).codes,
     /** Regular price (rupees), offer price and its last day (or null), paid period (days) and the price that holds now. */
