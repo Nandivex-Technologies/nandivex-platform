@@ -15,13 +15,44 @@ const dateOf = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeri
 const timeOf = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
 /** Date on one line, time under it; neither wraps. */
 const Stamp = ({ iso }) => (iso ? <><span className="block whitespace-nowrap">{dateOf(iso)}</span><span className="block whitespace-nowrap text-xs text-muted">{timeOf(iso)}</span></> : <span className="text-muted">-</span>);
-/** Row colour: green in use, yellow unused, red when the paid period has ended. */
+/** State of a code: green in use, amber unused, red when revoked or the paid period has ended. */
 const tone = (c, left) => {
-  if (c.revokedAt) return { row: 'bg-red-500/15 border-red-500/40', badge: 'bg-red-500/15 text-red-700', label: 'Revoked' };
-  if (left !== null && left < 0) return { row: 'bg-red-500/10', badge: 'bg-red-500/15 text-red-700', label: 'Expired' };
-  if (c.used) return { row: 'bg-emerald-500/10', badge: 'bg-emerald-500/15 text-emerald-700', label: 'In use' };
-  return { row: 'bg-amber-400/15', badge: 'bg-amber-400/25 text-amber-800', label: 'Unused' };
+  if (c.revokedAt) return { dot: 'bg-red-500', badge: 'bg-red-500/10 text-red-700', label: 'Revoked' };
+  if (left !== null && left < 0) return { dot: 'bg-red-500', badge: 'bg-red-500/10 text-red-700', label: 'Expired' };
+  if (c.used) return { dot: 'bg-emerald-500', badge: 'bg-emerald-500/10 text-emerald-700', label: 'In use' };
+  return { dot: 'bg-amber-500', badge: 'bg-amber-400/20 text-amber-800', label: 'Unused' };
 };
+const card = 'rounded-2xl border border-line bg-surface shadow-card';
+const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+/** The last three releases, side by side, with what changed in each. */
+function Releases({ list, failed }) {
+  if (failed) return <p className={`${card} p-4 text-sm text-muted`}>{failed}</p>;
+  if (!list) return <LoadingSkeleton />;
+  if (list.length === 0) return <p className={`${card} p-4 text-sm text-muted`}>No release is published yet.</p>;
+  return (
+    <ol className="grid gap-3 md:grid-cols-3">
+      {list.map((r, n) => (
+        <li key={r.version} className={`${card} flex flex-col p-4 ${n === 0 ? '!border-accent/50 ring-1 ring-accent/20' : ''}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-display text-xl font-extrabold tabular-nums">v{r.version}</span>
+            {n === 0 && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Latest</span>}
+          </div>
+          {r.date && <p className="text-[12px] text-muted">{dateOf(`${r.date}T12:00:00+05:30`)}</p>}
+          <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
+            {r.notes.map((note) => (
+              <li key={note} className="flex gap-2 text-[13px] leading-snug">
+                <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                {note}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const COUNTRIES = ['IN +91', 'US +1', 'CA +1', 'GB +44', 'AE +971', 'SA +966', 'SG +65', 'AU +61', 'DE +49', 'FR +33', 'NP +977', 'BD +880', 'LK +94', 'PK +92', 'MY +60', 'JP +81', 'CN +86', 'RU +7', 'ZA +27', 'NG +234', 'BR +55'];
 
 /** Country code dropdown: a styled list instead of the browser's own popup, like the website's forms. */
@@ -70,6 +101,13 @@ const daysLeft = (iso) => (iso ? Math.ceil((new Date(iso).getTime() - Date.now()
 /** Today in India as YYYY-MM-DD, the earliest last day an offer can have. */
 const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
+const Fact = ({ label, children }) => (
+  <div className="min-w-0">
+    <dt className="text-[11.5px] text-muted">{label}</dt>
+    <dd className="break-words font-semibold">{children}</dd>
+  </div>
+);
+
 /** Activation codes, price and offers of one app sold with codes. One code works on one phone. */
 export default function ProductCodes({ product, name }) {
   const toast = useToast();
@@ -89,6 +127,9 @@ export default function ProductCodes({ product, name }) {
   const [offerPrice, setOfferPrice] = useState('');
   const [offerEnds, setOfferEnds] = useState('');
   const [livePrice, setLivePrice] = useState(null);
+  const [releases, setReleases] = useState(null);
+  const [releasesError, setReleasesError] = useState('');
+  useEffect(() => { codesApi.releases().then(setReleases).catch((err) => setReleasesError(err.message)); }, [codesApi]);
 
   const showSettings = useCallback((s) => {
     setPrice(String(s.price));
@@ -120,7 +161,14 @@ export default function ProductCodes({ product, name }) {
 
   const codes = list || [];
   const shown = codes;
-  const sections = [['users', 'Users'], ['create', 'Create code'], ['settings', 'Settings']];
+  const sections = [['users', 'Users'], ['releases', 'Versions'], ['create', 'Create code'], ['settings', 'Settings']];
+  const live = codes.filter((c) => !c.revokedAt && !(daysLeft(c.validUntil) < 0));
+  const stats = [
+    ['Users', codes.length],
+    ['In use', live.filter((c) => c.used).length],
+    ['Not activated', live.filter((c) => !c.used).length],
+    ['Ending within 7 days', live.filter((c) => c.validUntil && daysLeft(c.validUntil) <= 7).length],
+  ];
 
   async function copy(text) {
     try {
@@ -168,30 +216,48 @@ export default function ProductCodes({ product, name }) {
   return (
     <>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl">{name}</h1>
-          <p className="mt-1 text-sm text-muted">The {name} voice assistant app: who uses it, activation codes, the price and offers. Each code works on one phone.</p>
-        </div>
+        <header className={`${card} overflow-hidden`}>
+          <div className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-tint to-surface p-5">
+            <img src={`/brand/products/${product}.png`} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-contain" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl">{name}</h1>
+                {releases?.[0] && <span className="rounded-full border border-accent/30 bg-surface px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-accent">v{releases[0].version}</span>}
+              </div>
+              <p className="mt-0.5 text-sm text-muted">Voice assistant app. Each activation code works on one phone.</p>
+            </div>
+          </div>
+          <dl className="grid grid-cols-2 divide-line border-t border-line sm:grid-cols-4 sm:divide-x">
+            {stats.map(([label, value]) => (
+              <div key={label} className="px-5 py-3">
+                <dt className="text-[12px] text-muted">{label}</dt>
+                <dd className="font-display text-2xl font-extrabold tabular-nums">{list ? value : '-'}</dd>
+              </div>
+            ))}
+          </dl>
+        </header>
 
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={`${name} sections`}>
+        <div className="inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-line bg-surface p-1" role="tablist" aria-label={`${name} sections`}>
           {sections.map(([key, label]) => (
             <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)}
-              className={`rounded-full border px-5 py-2 text-sm font-semibold transition ${section === key ? 'border-accent bg-accent text-white shadow-lift' : 'border-line bg-surface text-muted hover:border-accent hover:text-accent'}`}>
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${section === key ? 'bg-accent text-white shadow-lift' : 'text-muted hover:bg-tint hover:text-accent'}`}>
               {label}
             </button>
           ))}
         </div>
 
+        {section === 'releases' && <Releases list={releases} failed={releasesError} />}
+
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
 
         {!error && section === 'settings' && price !== '' && (
-          <section className="max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+          <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
             <header className="border-b border-line px-6 py-5 sm:px-8">
               <h2 className="font-display text-lg font-bold">Pricing</h2>
               <p className="mt-1 text-sm text-muted">What a customer pays on nandivex.com, and how long one payment keeps the app active.</p>
             </header>
             <form onSubmit={saveSettings}>
-              <div className="grid grid-cols-1 gap-6 px-6 py-6 sm:grid-cols-2 sm:px-8">
+              <div className="grid grid-cols-1 gap-6 px-6 py-6 sm:grid-cols-2 sm:px-8 xl:grid-cols-4">
                 <label className="block">
                   <span className="text-[13px] font-semibold">Regular price</span>
                   <div className="mt-1.5 flex items-center rounded-xl border border-line bg-surface focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
@@ -294,37 +360,36 @@ export default function ProductCodes({ product, name }) {
                 {shown.map((c) => {
                   const left = daysLeft(c.validUntil);
                   const t = tone(c, left);
-                  const status = c.revokedAt ? 'Revoked' : t.label;
-                  const Field = ({ label, children }) => (
-                    <div className="flex items-start justify-between gap-4 py-2.5">
-                      <p className="shrink-0 text-[13px] text-muted">{label}</p>
-                      <div className="min-w-0 text-right text-[13px] font-semibold">{children}</div>
-                    </div>
-                  );
                   return (
-                    <article key={c.code} className={`flex flex-col rounded-2xl border border-line p-5 ${t.row}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                    <article key={c.code} className={`${card} flex flex-col p-4`}>
+                      <div className="flex items-start gap-3">
+                        <span aria-hidden="true" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-tint font-display text-sm font-extrabold text-accent">
+                          {initials(c.name)}
+                          <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface ${t.dot}`} />
+                        </span>
+                        <div className="min-w-0 flex-1">
                           <h3 className="break-words font-display text-base font-bold">{c.name || <span className="font-normal text-muted">No name</span>}</h3>
-                          {c.email ? <a href={`mailto:${c.email}`} className="block break-all text-[13px] text-accent hover:underline">{c.email}</a> : <span className="text-[13px] text-muted">No email</span>}
-                          <p className="mt-0.5 whitespace-nowrap text-[13px]">{c.phone || <span className="text-muted">No mobile</span>}</p>
+                          {c.email ? <a href={`mailto:${c.email}`} className="block break-all text-[12.5px] text-muted hover:text-accent hover:underline">{c.email}</a> : <span className="block text-[12.5px] text-muted">No email</span>}
+                          <p className="text-[12.5px] text-muted">{c.phone || 'No mobile'}</p>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${c.revokedAt ? 'bg-red-500/15 text-red-700' : t.badge}`}>{status}</span>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${t.badge}`}>{t.label}</span>
                       </div>
-                      <button type="button" onClick={() => copy(c.display)} title="Click to copy" className="mt-4 w-full rounded-xl bg-surface/70 px-3 py-2 text-center font-mono text-sm font-semibold tracking-wide shadow-[inset_0_0_0_1px_rgb(var(--c-line))] transition hover:bg-surface">{c.display}</button>
-                      <div className="mt-3 divide-y divide-line/70 border-t border-line/70">
-                        <Field label="Time left">
-                          {left === null ? <span className="text-muted">No expiry</span> : left < 0 ? <span className="font-semibold text-red-600">Expired</span> : <span className={left <= 3 ? 'font-semibold text-amber-600' : ''}>{left} {left === 1 ? 'day' : 'days'}</span>}
-                          {c.validUntil && <p className="text-xs font-normal text-muted">until {dateOf(c.validUntil)}, {timeOf(c.validUntil)}</p>}
-                        </Field>
-                        <Field label="Payment">
-                          {c.payments > 0 ? `₹${c.paid}` : <span className="font-semibold text-emerald-700">{c.trial ? 'Free trial' : 'Free access'}</span>}
-                          {c.payments > 1 && <p className="text-xs font-normal text-muted">{c.payments} payments</p>}
-                        </Field>
-                        <Field label="Phone using it">{c.revokedAt ? <span className="font-normal text-muted">Removed</span> : c.used ? (c.model || 'Phone') : <span className="font-normal text-muted">Not activated yet</span>}</Field>
-                        <Field label="Created on"><Stamp iso={c.purchasedAt} /></Field>
-                        <Field label="Last opened">{c.used && c.lastSeen ? <Stamp iso={c.lastSeen} /> : <span className="font-normal text-muted">Never</span>}</Field>
-                      </div>
+                      <button type="button" onClick={() => copy(c.display)} title="Click to copy" className="mt-3 flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-line bg-soft px-3 py-2 font-mono text-[13px] font-semibold tracking-wide transition hover:border-accent">
+                        {c.display}<span className="text-muted"><CopyIcon /></span>
+                      </button>
+                      <dl className="mt-3 grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
+                        <Fact label="Time left">
+                          {left === null ? 'No expiry' : left < 0 ? <span className="text-red-600">Expired</span> : <span className={left <= 3 ? 'text-amber-600' : ''}>{left} {left === 1 ? 'day' : 'days'}</span>}
+                          {c.validUntil && <span className="block text-[11.5px] font-normal text-muted">until {dateOf(c.validUntil)}</span>}
+                        </Fact>
+                        <Fact label="Payment">
+                          {c.payments > 0 ? `₹${c.paid}` : <span className="text-emerald-700">{c.trial ? 'Free trial' : 'Free access'}</span>}
+                          {c.payments > 1 && <span className="block text-[11.5px] font-normal text-muted">{c.payments} payments</span>}
+                        </Fact>
+                        <Fact label="Phone">{c.revokedAt ? 'Removed' : c.used ? (c.model || 'Phone') : 'Not activated'}</Fact>
+                        <Fact label="Last opened">{c.used && c.lastSeen ? <Stamp iso={c.lastSeen} /> : 'Never'}</Fact>
+                        <Fact label="Created"><Stamp iso={c.purchasedAt} /></Fact>
+                      </dl>
                       <div className="mt-2 flex justify-end border-t border-line/70 pt-3">
                         <button type="button" onClick={() => setRemoving({ ...c, mode: 'delete' })} disabled={busy} className="mr-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold text-muted transition hover:bg-red-500/10 hover:text-red-600 disabled:opacity-40">
                           <TrashIcon /> Delete

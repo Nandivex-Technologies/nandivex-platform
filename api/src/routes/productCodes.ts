@@ -2,6 +2,7 @@ import { Router, type Response } from 'express';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { requireAuth, requireManager } from '../auth';
+import { latestReleases } from '../apkDownload';
 import { prisma } from '../db';
 import { sendProductCodeEmail } from '../mail';
 import { endOfIndianDay, indianDay, livePrice } from '../pricing';
@@ -50,6 +51,17 @@ export function productCodesRouter(product: Product) {
     if (!firestore) res.status(503).json({ error: `${product.name} app is not connected yet. Ask the admin to set ${product.serviceAccountVar}.` });
     return firestore;
   }
+
+  /** The last three releases of the app and what changed in each. */
+  router.get('/releases', async (_req, res) => {
+    if (!product.updatesUrl) return void res.json({ releases: [] });
+    try {
+      res.json({ releases: await latestReleases(product.updatesUrl) });
+    } catch (err) {
+      console.error(`${product.key} releases could not be read:`, err instanceof Error ? err.message : 'unknown error');
+      res.status(502).json({ error: `Could not read the ${product.name} releases. Please try again.` });
+    }
+  });
 
   router.get('/', async (_req, res) => {
     const firestore = db(res);

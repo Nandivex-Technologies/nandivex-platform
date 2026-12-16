@@ -275,22 +275,6 @@ function ItemMark({ name, colour, fallback }) {
   );
 }
 
-/** The releases of an app that are kept, newest first. The newest is the one people download. */
-function Versions({ list, colour }) {
-  return (
-    <ul className="mt-2 space-y-1">
-      {list.map((v, n) => (
-        <li key={v.version} className="flex items-baseline gap-2 text-[12px]">
-          <span className="font-semibold tabular-nums">v{v.version}</span>
-          {n === 0 && <span className="rounded-full px-1.5 text-[10.5px] font-bold" style={{ backgroundColor: `${colour}1f`, color: colour }}>Latest</span>}
-          <span className="flex-1 text-right text-muted">{new Date(v.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          <span className="whitespace-nowrap tabular-nums text-muted">{formatBytes(v.bytes)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Kind({ category, total }) {
   const [label, colour, icon] = KINDS[category.id];
   const share = (category.bytes / (total || 1)) * 100;
@@ -319,7 +303,6 @@ function Kind({ category, total }) {
               <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: `${colour}1f` }}>
                 <div className="h-full rounded-full" style={{ width: `${Math.max(1.5, (i.bytes / (category.bytes || 1)) * 100)}%`, backgroundColor: colour }} />
               </div>
-              {i.versions && <Versions list={i.versions} colour={colour} />}
             </div>
           </div>
         ))}
@@ -339,7 +322,7 @@ function columns(categories) {
   for (const c of categories) {
     const short = out.reduce((a, b) => (b.tall < a.tall ? b : a));
     short.list.push(c);
-    short.tall += 2 + c.items.reduce((n, i) => n + 1 + (i.versions?.length ?? 0) / 2, 0);
+    short.tall += 2 + c.items.length;
   }
   return out;
 }

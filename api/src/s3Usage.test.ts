@@ -18,19 +18,11 @@ test('sorts every file into what it is', () => {
   assert.equal(kind('something', 'x'), 'other / something');
 });
 
-test('lists the releases of an app, newest first by number', () => {
-  const [apps] = categorise([
-    { name: 'nira-updates-123456789012', objects: [object('apk/nandi-1.9.0.apk', 1), object('latest.json', 1), object('apk/nandi-1.10.0.apk', 2)] },
-  ], 'mine');
-  assert.equal(apps.items[0].name, 'Nandi');
-  assert.deepEqual(apps.items[0].versions?.map((v) => v.version), ['1.10.0', '1.9.0']);
-});
-
 test('keeps Nira and Nandi apart in the one bucket they used', () => {
   const [apps] = categorise([
-    { name: 'nira-updates-123456789012', objects: [object('apk/nira-1.2.2.apk', 1), object('apk/nandi-1.7.4.apk', 2)] },
+    { name: 'nira-updates-123456789012', objects: [object('apk/nira-1.2.2.apk', 1), object('apk/nandi-1.7.4.apk', 2), object('latest.json', 1)] },
   ], 'mine');
-  assert.deepEqual(apps.items.map((i) => [i.name, i.versions?.map((v) => v.version)]), [['Nandi', ['1.7.4']], ['Nira', ['1.2.2']]]);
+  assert.deepEqual(apps.items.map((i) => [i.name, i.files]), [['Nandi', 2], ['Nira', 1]]);
 });
 
 test('adds the buckets up as one store, the biggest kind first', () => {
