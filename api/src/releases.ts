@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { config } from './config';
 
 /* The releases of an app on its update server. CI puts a new build there as staging.json, which no phone reads. A
@@ -56,10 +56,16 @@ export async function releaseBoard(updatesUrl: string, get: typeof fetch = fetch
 export class NotWaiting extends Error {}
 
 type Put = (bucket: string, body: string) => Promise<void>;
+type Remove = (bucket: string, key: string) => Promise<void>;
+
+const client = () => new S3Client({ region: config.AWS_REGION, followRegionRedirects: true });
+
+const deleteObject: Remove = async (bucket, key) => {
+  await client().send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+};
 
 const putLatest: Put = async (bucket, body) => {
-  const s3 = new S3Client({ region: config.AWS_REGION, followRegionRedirects: true });
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: 'latest.json', Body: body, ContentType: 'application/json', CacheControl: 'no-cache' }));
+  await client().send(new PutObjectCommand({ Bucket: bucket, Key: 'latest.json', Body: body, ContentType: 'application/json', CacheControl: 'no-cache' }));
 };
 
 /** Gives the tested build to everyone. [version] is the one the manager saw, so a newer build is not released unseen. */
@@ -71,4 +77,14 @@ export async function publishRelease(updatesUrl: string, bucket: string, version
   const apk = await get(testing.apkUrl, { method: 'HEAD', signal: AbortSignal.timeout(10_000) });
   if (!apk.ok) throw new Error(`the APK answered ${apk.status}`);
   await put(bucket, staged.text);
+}
+
+/** Deletes the build waiting to be tested, for good. A released version can never be removed this way. */
+export async function discardBuild(updatesUrl: string, bucket: string, version: string, get: typeof fetch = fetch, remove: Remove = deleteObject) {
+  const base = updatesUrl.replace(/\/$/, '');
+  const { testing } = await releaseBoard(base, get);
+  if (!testing || testing.version !== version) throw new NotWaiting(`Version ${version} is not waiting for a test. Reload the page.`);
+  // The pointer goes first, so it never names a file that is already gone.
+  await remove(bucket, 'staging.json');
+  await remove(bucket, testing.apkUrl.slice(base.length + 1));
 }

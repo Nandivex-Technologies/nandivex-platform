@@ -9,6 +9,8 @@ export function productCodesApi(product) {
     releases: () => api(`${base}/releases`),
     /** Gives the tested build to every phone. */
     publish: (version) => api(`${base}/releases/publish`, { method: 'POST', body: { version } }),
+    /** Deletes the build waiting to be tested. */
+    discard: (version) => api(`${base}/releases/discard`, { method: 'POST', body: { version } }),
     /** Every code, newest first. */
     list: async () => (await api(base)).codes,
     /** Regular price (rupees), offer price and its last day (or null), paid period (days) and the price that holds now. */

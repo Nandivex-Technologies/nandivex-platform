@@ -41,3 +41,14 @@ test('releases exactly the build that was shown', async () => {
   await publishRelease('https://u', 'b', '1.11.0', server(staged('1.11.0')), put);
   assert.equal(JSON.parse(written[0]).version, '1.11.0');
 });
+
+test('deletes only the build waiting for a test', async () => {
+  const { discardBuild } = await import('./releases');
+  const removed: string[] = [];
+  const remove = async (_bucket: string, key: string) => void removed.push(key);
+  await assert.rejects(discardBuild('https://u', 'b', '1.10.0', server(staged('1.11.0')), remove), /not waiting/);
+  await assert.rejects(discardBuild('https://u', 'b', '1.11.0', server(null), remove), /not waiting/);
+  assert.equal(removed.length, 0);
+  await discardBuild('https://u', 'b', '1.11.0', server(staged('1.11.0')), remove);
+  assert.deepEqual(removed, ['staging.json', 'apk/nandi-1.11.0.apk']);
+});

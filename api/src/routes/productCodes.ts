@@ -8,7 +8,7 @@ import { endOfIndianDay, indianDay, livePrice } from '../pricing';
 import { productDb } from '../productFirebase';
 import { CODE, createCode, showCode } from '../productLicence';
 import type { Product } from '../products';
-import { NotWaiting, publishRelease, releaseBoard } from '../releases';
+import { NotWaiting, discardBuild, publishRelease, releaseBoard } from '../releases';
 import { productSettings } from './productPurchase';
 
 /* Activation codes of an app (see products.ts). Managers create, list and remove them here, and set the price and any
@@ -76,6 +76,22 @@ export function productCodesRouter(product: Product) {
       if (err instanceof NotWaiting) return void res.status(409).json({ error: err.message });
       console.error(`${product.key} release failed:`, err instanceof Error ? err.message : 'unknown error');
       res.status(502).json({ error: 'Could not release this version. Please try again.' });
+    }
+  });
+
+  /** Deletes a build that failed its test. */
+  router.post('/releases/discard', async (req, res) => {
+    const version = String(req.body?.version ?? '');
+    const { updatesUrl, updatesBucket } = product;
+    if (!updatesUrl || !updatesBucket) return void res.status(400).json({ error: `${product.name} is not released from the portal.` });
+    try {
+      await discardBuild(updatesUrl, updatesBucket, version);
+      await audit(req.user!.id, product.key, `${product.key}_build_delete:${version}`);
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof NotWaiting) return void res.status(409).json({ error: err.message });
+      console.error(`${product.key} build delete failed:`, err instanceof Error ? err.message : 'unknown error');
+      res.status(502).json({ error: 'Could not delete this build. Please try again.' });
     }
   });
 
