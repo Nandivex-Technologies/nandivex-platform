@@ -5,8 +5,10 @@ export function productCodesApi(product) {
   const base = `/${product}-codes`;
   const at = (code) => `${base}/${encodeURIComponent(code)}`;
   return {
-    /** The last three releases, newest first: { version, date, notes: [] }. */
-    releases: async () => (await api(`${base}/releases`)).releases,
+    /** { releases: the last three, newest first; testing: the build not yet released, or null }. Each has an apkUrl. */
+    releases: () => api(`${base}/releases`),
+    /** Gives the tested build to every phone. */
+    publish: (version) => api(`${base}/releases/publish`, { method: 'POST', body: { version } }),
     /** Every code, newest first. */
     list: async () => (await api(base)).codes,
     /** Regular price (rupees), offer price and its last day (or null), paid period (days) and the price that holds now. */

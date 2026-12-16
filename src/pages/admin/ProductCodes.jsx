@@ -25,31 +25,61 @@ const tone = (c, left) => {
 const card = 'rounded-2xl border border-line bg-surface shadow-card';
 const initials = (name) => (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
-/** The last three releases, side by side, with what changed in each. */
-function Releases({ list, failed }) {
-  if (failed) return <p className={`${card} p-4 text-sm text-muted`}>{failed}</p>;
-  if (!list) return <LoadingSkeleton />;
-  if (list.length === 0) return <p className={`${card} p-4 text-sm text-muted`}>No release is published yet.</p>;
+/** What changed in one version, and its APK. */
+function ReleaseCard({ release, badge, className = '', children }) {
   return (
-    <ol className="grid gap-3 md:grid-cols-3">
-      {list.map((r, n) => (
-        <li key={r.version} className={`${card} flex flex-col p-4 ${n === 0 ? '!border-accent/50 ring-1 ring-accent/20' : ''}`}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-display text-xl font-extrabold tabular-nums">v{r.version}</span>
-            {n === 0 && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Latest</span>}
-          </div>
-          {r.date && <p className="text-[12px] text-muted">{dateOf(`${r.date}T12:00:00+05:30`)}</p>}
-          <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
-            {r.notes.map((note) => (
-              <li key={note} className="flex gap-2 text-[13px] leading-snug">
-                <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                {note}
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ol>
+    <li className={`${card} flex flex-col p-4 ${className}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-display text-xl font-extrabold tabular-nums">v{release.version}</span>
+        {badge}
+      </div>
+      {release.date && <p className="text-[12px] text-muted">{dateOf(`${release.date}T12:00:00+05:30`)}</p>}
+      <ul className="mb-4 mt-3 flex-1 space-y-1.5 border-t border-line pt-3">
+        {release.notes.map((note) => (
+          <li key={note} className="flex gap-2 text-[13px] leading-snug">
+            <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+            {note}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <a href={release.apkUrl} download className="btn-line !px-4 !py-2 text-[13px]">Download APK</a>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** The build waiting to be tested, if any, then the last three released versions. */
+function Releases({ board, failed, onRelease }) {
+  if (failed) return <p className={`${card} p-4 text-sm text-muted`}>{failed}</p>;
+  if (!board) return <LoadingSkeleton />;
+  const { releases, testing } = board;
+  if (!testing && releases.length === 0) return <p className={`${card} p-4 text-sm text-muted`}>No release is published yet.</p>;
+  return (
+    <div className="space-y-4">
+      {testing && (
+        <section className="space-y-2">
+          <h2 className="text-lg">Waiting for your test</h2>
+          <p className="text-[13px] text-muted">No user gets this version yet. Download it, install it on your phone and check it, then release it.</p>
+          <ol>
+            <ReleaseCard release={testing} className="!border-amber-400 !bg-amber-50"
+              badge={<span className="rounded-full bg-amber-400/30 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Testing</span>}>
+              <button type="button" onClick={() => onRelease(testing.version)} className="btn-solid !px-4 !py-2 text-[13px]">Release to all users</button>
+            </ReleaseCard>
+          </ol>
+        </section>
+      )}
+      <section className="space-y-2">
+        <h2 className="text-lg">Released</h2>
+        <ol className="grid gap-3 md:grid-cols-3">
+          {releases.map((r, n) => (
+            <ReleaseCard key={r.version} release={r} className={n === 0 ? '!border-accent/50 ring-1 ring-accent/20' : ''}
+              badge={n === 0 && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Live</span>} />
+          ))}
+        </ol>
+      </section>
+    </div>
   );
 }
 
@@ -127,9 +157,25 @@ export default function ProductCodes({ product, name }) {
   const [offerPrice, setOfferPrice] = useState('');
   const [offerEnds, setOfferEnds] = useState('');
   const [livePrice, setLivePrice] = useState(null);
-  const [releases, setReleases] = useState(null);
+  const [board, setBoard] = useState(null);
   const [releasesError, setReleasesError] = useState('');
-  useEffect(() => { codesApi.releases().then(setReleases).catch((err) => setReleasesError(err.message)); }, [codesApi]);
+  const [releasing, setReleasing] = useState('');
+  const loadReleases = useCallback(() => codesApi.releases().then(setBoard).catch((err) => setReleasesError(err.message)), [codesApi]);
+  useEffect(() => { loadReleases(); }, [loadReleases]);
+  const closeRelease = useCallback(() => setReleasing(''), []);
+  async function confirmRelease() {
+    setBusy(true);
+    try {
+      await codesApi.publish(releasing);
+      toast.success(`Version ${releasing} is released`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setReleasing('');
+      await loadReleases();
+      setBusy(false);
+    }
+  }
 
   const showSettings = useCallback((s) => {
     setPrice(String(s.price));
@@ -222,7 +268,8 @@ export default function ProductCodes({ product, name }) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl">{name}</h1>
-                {releases?.[0] && <span className="rounded-full border border-accent/30 bg-surface px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-accent">v{releases[0].version}</span>}
+                {board?.releases[0] && <span className="rounded-full border border-accent/30 bg-surface px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-accent">v{board.releases[0].version}</span>}
+                {board?.testing && <button type="button" onClick={() => setSection('releases')} className="rounded-full bg-amber-400/30 px-2.5 py-0.5 text-[12px] font-bold text-amber-800 hover:underline">v{board.testing.version} waiting for test</button>}
               </div>
               <p className="mt-0.5 text-sm text-muted">Voice assistant app. Each activation code works on one phone.</p>
             </div>
@@ -246,7 +293,7 @@ export default function ProductCodes({ product, name }) {
           ))}
         </div>
 
-        {section === 'releases' && <Releases list={releases} failed={releasesError} />}
+        {section === 'releases' && <Releases board={board} failed={releasesError} onRelease={setReleasing} />}
 
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
 
@@ -412,6 +459,19 @@ export default function ProductCodes({ product, name }) {
           </section>
         )}
       </div>
+
+      {releasing && (
+        <Dialog
+          title={`Release version ${releasing}?`}
+          description={`Every ${name} phone is offered this update, and the website starts giving it for download. This cannot be taken back: a problem found later needs a new version.`}
+          onClose={closeRelease}
+        >
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={closeRelease} className="btn-line">Cancel</button>
+            <button type="button" onClick={confirmRelease} disabled={busy} className="btn-solid">{busy ? 'Releasing…' : 'Release'}</button>
+          </div>
+        </Dialog>
+      )}
 
       {removing && (
         <Dialog
