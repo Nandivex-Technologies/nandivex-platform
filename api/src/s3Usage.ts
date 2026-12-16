@@ -11,7 +11,7 @@ export type Version = { version: string; bytes: number; at: string };
 export type Category = { id: Kind; files: number; bytes: number; items: { name: string; files: number; bytes: number; versions?: Version[] }[] };
 
 const PORTAL_FOLDERS: Record<string, string> = { storage: 'Company storage', tasks: 'Task files', standup: 'Standup files', profile: 'Profile pictures and documents' };
-// Nandi's releases are still in the bucket made under the app's first name.
+// Nandi publishes to a bucket named "nira". Nira is a different app, told apart by the name of its APKs.
 const APP_NAMES: Record<string, string> = { nira: 'Nandi' };
 const RELEASE = /^apk\/[a-z]+-(\d+\.\d+\.\d+)\.apk$/;
 const DEPLOYING = /^(deploy|web-deploy|migrate|cfn)\//;
@@ -30,7 +30,7 @@ export function kindOf(bucket: string, key: string, portal: string): [Kind, stri
   if (DEPLOYING.test(key) || /-web$|tfstate|-code\b/.test(short(bucket))) return ['deploy', short(bucket)];
   if (/-updates$/.test(short(bucket))) {
     const app = short(bucket).replace(/(-app)?-updates$/, '');
-    return ['apps', APP_NAMES[app] ?? title(app)];
+    return ['apps', key.startsWith('apk/nira-') ? 'Nira' : APP_NAMES[app] ?? title(app)];
   }
   if (first === 'certificates' || first === 'logos') return ['certificates', bucket.includes('staging') ? 'NandiRank testing' : 'NandiRank'];
   return ['other', short(bucket)];

@@ -218,7 +218,7 @@ const KINDS = {
 };
 
 // A line inside a kind shows the product's logo where there is one, else a drawing, else the kind's drawing.
-const ITEM_LOGOS = { Vasuki: 'vasuki.png', Nandi: 'nandi.png', Portal: 'portal.png', NandiRank: 'nandirank.png', 'NandiRank testing': 'nandirank.png' };
+const ITEM_LOGOS = { Vasuki: 'vasuki.png', Nandi: 'nandi.png', Nira: 'nira.png', Portal: 'portal.png', NandiRank: 'nandirank.png', 'NandiRank testing': 'nandirank.png' };
 const ITEM_ICONS = { 'Company storage': 'folder', 'Task files': 'task', 'Standup files': 'chat', 'Profile pictures and documents': 'person' };
 
 /** One bucket for everything, filled in layers: each layer's height is that kind's share of the whole. */
