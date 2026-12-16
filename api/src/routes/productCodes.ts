@@ -2,13 +2,13 @@ import { Router, type Response } from 'express';
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { requireAuth, requireManager } from '../auth';
-import { latestReleases } from '../apkDownload';
 import { prisma } from '../db';
 import { sendProductCodeEmail } from '../mail';
 import { endOfIndianDay, indianDay, livePrice } from '../pricing';
 import { productDb } from '../productFirebase';
 import { CODE, createCode, showCode } from '../productLicence';
 import type { Product } from '../products';
+import { NotWaiting, publishRelease, releaseBoard } from '../releases';
 import { productSettings } from './productPurchase';
 
 /* Activation codes of an app (see products.ts). Managers create, list and remove them here, and set the price and any
@@ -52,14 +52,30 @@ export function productCodesRouter(product: Product) {
     return firestore;
   }
 
-  /** The last three releases of the app and what changed in each. */
+  /** The last three releases and what changed in each, and the build waiting to be tested. */
   router.get('/releases', async (_req, res) => {
-    if (!product.updatesUrl) return void res.json({ releases: [] });
+    if (!product.updatesUrl) return void res.json({ releases: [], testing: null });
     try {
-      res.json({ releases: await latestReleases(product.updatesUrl) });
+      res.json(await releaseBoard(product.updatesUrl));
     } catch (err) {
       console.error(`${product.key} releases could not be read:`, err instanceof Error ? err.message : 'unknown error');
       res.status(502).json({ error: `Could not read the ${product.name} releases. Please try again.` });
+    }
+  });
+
+  /** Gives the tested build to every phone. */
+  router.post('/releases/publish', async (req, res) => {
+    const version = String(req.body?.version ?? '');
+    const { updatesUrl, updatesBucket } = product;
+    if (!updatesUrl || !updatesBucket) return void res.status(400).json({ error: `${product.name} is not released from the portal.` });
+    try {
+      await publishRelease(updatesUrl, updatesBucket, version);
+      await audit(req.user!.id, `${product.key} ${version}`, 'app.release');
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof NotWaiting) return void res.status(409).json({ error: err.message });
+      console.error(`${product.key} release failed:`, err instanceof Error ? err.message : 'unknown error');
+      res.status(502).json({ error: 'Could not release this version. Please try again.' });
     }
   });
 

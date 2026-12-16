@@ -22,6 +22,8 @@ export interface Product {
   downloadPage: string;
   /** Where releases are published. Undefined while there is nothing to download, which keeps buying and trials closed. */
   updatesUrl: string | undefined;
+  /** The S3 bucket behind updatesUrl, for apps whose builds are tested before release from the portal. */
+  updatesBucket?: string;
 }
 
 export const nandi: Product = {
@@ -35,6 +37,7 @@ export const nandi: Product = {
   serviceAccountVar: 'NANDI_FIREBASE_SERVICE_ACCOUNT',
   downloadPage: config.NANDI_DOWNLOAD_URL,
   updatesUrl: 'https://updates.nandivex.com',
+  updatesBucket: 'nandi-updates-143920986615',
 };
 
 export const vasuki: Product = {
