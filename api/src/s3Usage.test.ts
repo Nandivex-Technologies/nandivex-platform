@@ -18,6 +18,14 @@ test('sorts every file into what it is', () => {
   assert.equal(kind('something', 'x'), 'other / something');
 });
 
+test('lists the releases of an app, newest first by number', () => {
+  const [apps] = categorise([
+    { name: 'nira-updates-123456789012', objects: [object('apk/nandi-1.9.0.apk', 1), object('latest.json', 1), object('apk/nandi-1.10.0.apk', 2)] },
+  ], 'mine');
+  assert.equal(apps.items[0].name, 'Nandi');
+  assert.deepEqual(apps.items[0].versions?.map((v) => v.version), ['1.10.0', '1.9.0']);
+});
+
 test('adds the buckets up as one store, the biggest kind first', () => {
   const result = categorise([
     { name: 'mine', objects: [object('storage/a', 10), object('storage/b', 1)] },
