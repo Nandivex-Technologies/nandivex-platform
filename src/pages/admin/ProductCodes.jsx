@@ -51,7 +51,7 @@ function ReleaseCard({ release, badge, className = '', children }) {
 }
 
 /** The build waiting to be tested, if any, then the last three released versions. */
-function Releases({ board, failed, onRelease }) {
+function Releases({ board, failed, onRelease, onDiscard }) {
   if (failed) return <p className={`${card} p-4 text-sm text-muted`}>{failed}</p>;
   if (!board) return <LoadingSkeleton />;
   const { releases, testing } = board;
@@ -66,6 +66,7 @@ function Releases({ board, failed, onRelease }) {
             <ReleaseCard release={testing} className="!border-amber-400 !bg-amber-50"
               badge={<span className="rounded-full bg-amber-400/30 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Testing</span>}>
               <button type="button" onClick={() => onRelease(testing.version)} className="btn-solid !px-4 !py-2 text-[13px]">Release to all users</button>
+              <button type="button" onClick={() => onDiscard(testing.version)} className="btn-line !px-4 !py-2 text-[13px] !text-red-600">Delete</button>
             </ReleaseCard>
           </ol>
         </section>
@@ -163,6 +164,24 @@ export default function ProductCodes({ product, name }) {
   const loadReleases = useCallback(() => codesApi.releases().then(setBoard).catch((err) => setReleasesError(err.message)), [codesApi]);
   useEffect(() => { loadReleases(); }, [loadReleases]);
   const closeRelease = useCallback(() => setReleasing(''), []);
+  // Deleting a build asks twice: a yes, then the version number typed by hand.
+  const [discarding, setDiscarding] = useState(null);
+  const closeDiscard = useCallback(() => setDiscarding(null), []);
+  async function confirmDiscard(e) {
+    e.preventDefault();
+    if (discarding.typed.trim() !== discarding.version) return;
+    setBusy(true);
+    try {
+      await codesApi.discard(discarding.version);
+      toast.success(`Version ${discarding.version} is deleted`);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setDiscarding(null);
+      await loadReleases();
+      setBusy(false);
+    }
+  }
   async function confirmRelease() {
     setBusy(true);
     try {
@@ -293,7 +312,7 @@ export default function ProductCodes({ product, name }) {
           ))}
         </div>
 
-        {section === 'releases' && <Releases board={board} failed={releasesError} onRelease={setReleasing} />}
+        {section === 'releases' && <Releases board={board} failed={releasesError} onRelease={setReleasing} onDiscard={(version) => setDiscarding({ version, step: 1, typed: '' })} />}
 
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
 
@@ -470,6 +489,36 @@ export default function ProductCodes({ product, name }) {
             <button type="button" onClick={closeRelease} className="btn-line">Cancel</button>
             <button type="button" onClick={confirmRelease} disabled={busy} className="btn-solid">{busy ? 'Releasing…' : 'Release'}</button>
           </div>
+        </Dialog>
+      )}
+
+      {discarding?.step === 1 && (
+        <Dialog
+          title={`Delete version ${discarding.version}?`}
+          description="Its APK is removed for good. No user has this version, and the released versions stay as they are."
+          onClose={closeDiscard}
+        >
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={closeDiscard} className="btn-line">Cancel</button>
+            <button type="button" onClick={() => setDiscarding((d) => ({ ...d, step: 2 }))} className="btn-solid">Continue</button>
+          </div>
+        </Dialog>
+      )}
+
+      {discarding?.step === 2 && (
+        <Dialog
+          title="Confirm the delete"
+          description={`Type ${discarding.version} to delete it. This cannot be undone.`}
+          onClose={closeDiscard}
+        >
+          <form onSubmit={confirmDiscard} className="space-y-4">
+            <input autoFocus aria-label="Version number" value={discarding.typed} onChange={(e) => setDiscarding((d) => ({ ...d, typed: e.target.value }))}
+              placeholder={discarding.version} className="w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm tabular-nums outline-none focus:border-accent" />
+            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button type="button" onClick={closeDiscard} className="btn-line">Cancel</button>
+              <button type="submit" disabled={busy || discarding.typed.trim() !== discarding.version} className="btn-solid !bg-red-600 disabled:opacity-50">{busy ? 'Deleting…' : 'Delete for good'}</button>
+            </div>
+          </form>
         </Dialog>
       )}
 
