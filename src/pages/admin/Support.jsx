@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../../components/Pager.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { createIssueFromReport, deleteBugReport, getBugReports, setBugStatus } from '../../lib/bugReportsApi.js';
@@ -46,6 +47,7 @@ export default function Support() {
   const reports = list || [];
   const ofProduct = product === 'all' ? reports : reports.filter((r) => r.product === product);
   const shown = status === 'all' ? ofProduct : ofProduct.filter((r) => r.status === status);
+  const paged = usePaged(shown, 10, `${product}-${status}`);
 
   async function change(report, next) {
     setBusy(true);
@@ -113,8 +115,9 @@ export default function Support() {
                   <p className="mt-1 text-sm text-muted">{ofProduct.length === 0 ? 'Reports sent from the app will show here.' : 'Pick another tab.'}</p>
                 </div>
               ) : (
+                <>
                 <ul className="divide-y divide-line">
-                  {shown.map((r) => {
+                  {paged.rows.map((r) => {
                     const open = openId === r.id;
                     const facts = [
                       ['Name', r.name], ['Activation code', r.activationCode], ['App version', r.appVersion],
@@ -157,6 +160,8 @@ export default function Support() {
                     );
                   })}
                 </ul>
+                {paged.total > paged.size && <div className="border-t border-line px-4 py-3 sm:px-6"><Pager {...paged} /></div>}
+                </>
               )}
             </section>
           </>

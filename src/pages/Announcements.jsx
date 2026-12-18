@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../components/Pager.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
@@ -16,6 +17,7 @@ export default function Announcements() {
   const [draft, setDraft] = useState(null); // { title, body } while writing
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
+  const paged = usePaged(list ?? [], 8);
   const closeDraft = useCallback(() => setDraft(null), []);
   const closeRemove = useCallback(() => setRemoving(null), []);
 
@@ -54,7 +56,7 @@ export default function Announcements() {
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
       {!list && !error && <LoadingSkeleton />}
       {list?.length === 0 && <p className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-muted shadow-card">No announcements yet.</p>}
-      {list?.map((a) => (
+      {paged.rows.map((a) => (
         <article key={a.id} className="space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -84,6 +86,7 @@ export default function Announcements() {
           )}
         </article>
       ))}
+      <Pager {...paged} />
 
       {draft && (
         <Dialog title="New announcement" description="Everyone on the team will see it and get a notification. You can delete it only within 2 hours." onClose={closeDraft}>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../components/Pager.jsx';
 import { Link, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { ApprovalMeter, StatsTiles, TaskRows, taskStats, useNavToast } from '../components/tasks/PersonTasks.jsx';
@@ -82,6 +83,7 @@ function PeopleView() {
       .sort((a, b) => (taskStats(byPerson.get(b.id) || []).submitted - taskStats(byPerson.get(a.id) || []).submitted) || a.name.localeCompare(b.name));
   }, [people, query, byPerson, statusView]);
 
+  const paged = usePaged(shown, 12, `${query}-${params.get('status')}`);
   const totals = taskStats([...byPerson.values()].flat());
   return (
     <div className="space-y-6">
@@ -117,9 +119,12 @@ function PeopleView() {
               <p className="mt-1 text-sm text-muted">{people.length === 0 ? 'Add an employee first, then give them tasks.' : 'Try a different name or role.'}</p>
             </div>
           ) : (
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {shown.map((p) => <li key={p.id}><PersonCard person={p} tasks={byPerson.get(p.id) || []} you={p.id === user?.id} /></li>)}
-            </ul>
+            <>
+              <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {paged.rows.map((p) => <li key={p.id}><PersonCard person={p} tasks={byPerson.get(p.id) || []} you={p.id === user?.id} /></li>)}
+              </ul>
+              <Pager {...paged} />
+            </>
           )}
         </>
       )}

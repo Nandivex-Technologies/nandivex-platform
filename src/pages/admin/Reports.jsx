@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../../components/Pager.jsx';
 import { getTaskReport } from '../../lib/teamApi.js';
 
 const PERIODS = [[30, 'Last 30 days'], [90, 'Last 90 days'], [0, 'All time']];
@@ -20,6 +21,7 @@ export default function Reports() {
     return () => { live = false; };
   }, [days]);
 
+  const paged = usePaged(people ?? [], 15, String(days));
   const total = (key) => people.reduce((sum, p) => sum + p[key], 0);
   const tone = (key, value) => (value && ALERT.includes(key) ? 'font-semibold text-red-600' : value ? '' : 'text-muted');
 
@@ -51,7 +53,7 @@ export default function Reports() {
           </dl>
           {/* On a phone each person is a card: the table would have to be dragged sideways. */}
           <ul className="divide-y divide-line rounded-2xl border border-line bg-surface shadow-card md:hidden">
-            {people.map((p) => (
+            {paged.rows.map((p) => (
               <li key={p.id} className="space-y-2 px-4 py-3">
                 <div>
                   <Link to={`/tasks/for/${p.id}`} className="block font-semibold text-accent hover:text-accent-dark">{p.name}</Link>
@@ -77,7 +79,7 @@ export default function Reports() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {people.map((p) => (
+                {paged.rows.map((p) => (
                   <tr key={p.id}>
                     <td className="sticky left-0 bg-surface px-4 py-3">
                       <Link to={`/tasks/for/${p.id}`} className="block font-semibold text-accent hover:text-accent-dark">{p.name}</Link>
@@ -89,6 +91,7 @@ export default function Reports() {
               </tbody>
             </table>
           </section>
+          <Pager {...paged} />
         </>
       )}
     </div>

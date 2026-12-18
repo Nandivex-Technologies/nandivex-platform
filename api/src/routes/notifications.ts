@@ -15,12 +15,19 @@ notificationsRouter.get('/', async (req, res) => {
   const userId = req.user!.id;
   const asked = Number(req.query.limit);
   const take = Number.isInteger(asked) && asked > 0 ? Math.min(asked, MAX_LIMIT) : LIMIT;
-  const [rows, unread] = await Promise.all([
-    prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take }),
+  const page = Math.max(1, Math.min(Number.parseInt(String(req.query.page), 10) || 1, 100_000));
+  // "New" = what was unread when the person opened the page: still unread, or read at that moment or later.
+  const since = new Date(String(req.query.newSince ?? ''));
+  const where = Number.isNaN(since.getTime()) ? { userId } : { userId, OR: [{ readAt: null }, { readAt: { gte: since } }] };
+  const [rows, unread, total] = await Promise.all([
+    prisma.notification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take, skip: (page - 1) * take }),
     prisma.notification.count({ where: { userId, readAt: null } }),
+    prisma.notification.count({ where }),
   ]);
   res.json({
     unread,
+    total,
+    now: new Date().toISOString(),
     notifications: rows.map((n) => ({
       id: n.id,
       type: n.type,
@@ -28,6 +35,7 @@ notificationsRouter.get('/', async (req, res) => {
       body: n.body,
       link: n.link,
       read: n.readAt !== null,
+      readAt: n.readAt ? n.readAt.toISOString() : null,
       createdAt: n.createdAt.toISOString(),
     })),
   });

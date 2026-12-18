@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../../components/Pager.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import DatePicker from '../../components/DatePicker.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -226,6 +227,7 @@ export default function ProductCodes({ product, name }) {
 
   const codes = list || [];
   const shown = codes;
+  const paged = usePaged(shown, 12, section);
   const sections = [['users', 'Users'], ['releases', 'Versions'], ['create', 'Create code'], ['settings', 'Settings']];
   const live = codes.filter((c) => !c.revokedAt && !(daysLeft(c.validUntil) < 0));
   const stats = [
@@ -422,8 +424,9 @@ export default function ProductCodes({ product, name }) {
                 <p className="mt-1 text-sm text-muted">Open Create code and send the code to the person.</p>
               </div>
             ) : (
+              <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {shown.map((c) => {
+                {paged.rows.map((c) => {
                   const left = daysLeft(c.validUntil);
                   const t = tone(c, left);
                   return (
@@ -474,6 +477,8 @@ export default function ProductCodes({ product, name }) {
                   );
                 })}
               </div>
+              <div className="mt-4"><Pager {...paged} /></div>
+              </>
             )}
           </section>
         )}

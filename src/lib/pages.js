@@ -14,6 +14,7 @@ export const PAGE = {
   vasuki: { label: 'Vasuki', to: '/admin/vasuki' },
   support: { label: 'Support', to: '/admin/support' },
   payments: { label: 'Payments', to: '/admin/payments' },
+  payouts: { label: 'Payouts', to: '/admin/payouts' },
   contact: { label: 'Website enquiries', to: '/admin/contact' },
   activity: { label: 'Activity log', to: '/admin/activity' },
   control: { label: 'Control center', to: '/admin/control' },

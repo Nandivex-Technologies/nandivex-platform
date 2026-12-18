@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import Dialog from '../components/admin/Dialog.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../components/Pager.jsx';
 import MeetingRecord from '../components/MeetingRecord.jsx';
 import { useToast } from '../components/Toast.jsx';
 import { copyGuestLink } from '../lib/guestLink.js';
@@ -122,6 +123,7 @@ export default function Meetings() {
   const [busy, setBusy] = useState(false);
   const [sendingBack, setSendingBack] = useState(null); // the meeting a manager is sending back
   const [reason, setReason] = useState('');
+  const paged = usePaged(list ?? [], 10, String(past));
   const closeRemove = useCallback(() => setRemoving(null), []);
   const closeBack = useCallback(() => setSendingBack(null), []);
 
@@ -204,9 +206,10 @@ export default function Meetings() {
       {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px] text-red-600">{error}</p>}
       {!list && !error && <LoadingSkeleton />}
       {list?.length === 0 && <p className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-muted shadow-card">{past ? 'No past meetings.' : 'No meetings scheduled.'}</p>}
-      {list?.map((m) => (
+      {paged.rows.map((m) => (
         <MeetingCard key={m.id} m={m} past={past} busy={busy} onApprove={() => decide(m, true)} onSendBack={() => { setReason(''); setSendingBack(m); }} onCancel={() => setRemoving(m)} />
       ))}
+      <Pager {...paged} />
       {sendingBack && (
         <Dialog title="Send this meeting back?" description={`"${sendingBack.title}" goes back to ${sendingBack.by}, who can change it and send it again.`} onClose={closeBack}>
           <label className="block">

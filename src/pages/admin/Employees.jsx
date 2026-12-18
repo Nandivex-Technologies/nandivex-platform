@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../../components/Pager.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Select from '../../components/Select.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -71,6 +72,7 @@ export default function Employees() {
       .sort((a, b) => Number(isLeadership(b.role)) - Number(isLeadership(a.role)) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }, [people, query, roleFilter]);
 
+  const paged = usePaged(shown, 15, `${query}-${roleFilter}`);
   const roleOptions = [...new Set((people || []).map((p) => p.role))].sort((a, b) => a.localeCompare(b));
   const active = (people || []).filter((p) => p.status === 'active' && !isSuperAdmin(p)).length;
   const waiting = (people || []).filter((p) => ['invited', 'invite-needed', 'offer-pending'].includes(p.status)).length;
@@ -109,11 +111,12 @@ export default function Employees() {
             <p className="mt-1 text-sm text-muted">{people.length === 0 ? 'Add the first person to get started.' : 'Try a different name, Employee ID, or role.'}</p>
           </div>
         ) : (
+          <>
           <ul className="divide-y divide-line">
             <li className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] gap-4 bg-soft px-6 py-3 text-xs font-bold uppercase tracking-wider text-muted lg:grid">
               <span>Name</span><span>Employee ID</span><span>Portal role</span><span>Portal access</span>
             </li>
-            {shown.map((p) => (
+            {paged.rows.map((p) => (
               <li key={p.id} onClick={() => navigate(`/admin/employees/${p.id}`)} className="group grid grid-cols-1 cursor-pointer gap-3 px-5 py-4 transition hover:bg-soft/60 sm:px-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1.5fr)_120px_130px] lg:items-center lg:gap-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-tint font-display text-sm font-bold text-accent-dark">{initials(p.name)}</span>
@@ -130,6 +133,8 @@ export default function Employees() {
               </li>
             ))}
           </ul>
+          {paged.total > paged.size && <div className="border-t border-line px-5 py-3"><Pager {...paged} /></div>}
+          </>
         )}
       </div>
 

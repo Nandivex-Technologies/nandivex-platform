@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import DatePicker from '../components/DatePicker.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../components/Pager.jsx';
 import { Thumb } from '../components/IssueImages.jsx';
 import Modal from '../components/Modal.jsx';
 import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
@@ -123,6 +124,7 @@ export default function Standup() {
   const past = data ? data.date < data.today : false;
   const updates = (own ? data?.updates.filter((u) => u.userId === user.id) : data?.updates) ?? [];
 
+  const paged = usePaged(updates, 12, `${data?.date}-${scope}`);
   const load = useCallback(() => getStandups(date).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message)), [date]);
   useEffect(() => { load(); }, [load]);
 
@@ -182,7 +184,10 @@ export default function Standup() {
           </section>
           {updates.length === 0
             ? <p className={`${card} text-center text-sm text-muted`}>No updates for this day.</p>
-            : <div className={`grid gap-4 ${own ? '' : 'md:grid-cols-2 xl:grid-cols-3'}`}>{updates.map((u) => <UpdateCard key={u.id} update={u} full={own} />)}</div>}
+            : <>
+                <div className={`grid gap-4 ${own ? '' : 'md:grid-cols-2 xl:grid-cols-3'}`}>{paged.rows.map((u) => <UpdateCard key={u.id} update={u} full={own} />)}</div>
+                <Pager {...paged} />
+              </>}
         </>
       )}
     </div>

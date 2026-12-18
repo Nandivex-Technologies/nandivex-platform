@@ -101,6 +101,13 @@ function WalletIcon() {
     </svg>
   );
 }
+function PayoutIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" {...stroke}>
+      <path d="M12 15V4m0 0L8 8m4-4 4 4M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+    </svg>
+  );
+}
 function UserIcon({ size = 18 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}>
@@ -206,6 +213,7 @@ const CRUMBS = [
   { match: (p) => p.startsWith('/admin/contact'), trail: [{ label: 'Business' }, { label: PAGE.contact.label }] },
   { match: (p) => p.startsWith('/admin/support'), trail: [{ label: 'Business' }, { label: PAGE.support.label }] },
   { match: (p) => p.startsWith('/admin/payments'), trail: [{ label: 'Business' }, { label: PAGE.payments.label }] },
+  { match: (p) => p.startsWith('/admin/payouts'), trail: [{ label: 'Business' }, { label: PAGE.payouts.label }] },
   { match: (p) => p.startsWith('/admin/nandi'), trail: [{ label: 'Business' }, { label: PAGE.nandi.label }] },
   { match: (p) => p.startsWith('/admin/vasuki'), trail: [{ label: 'Business' }, { label: PAGE.vasuki.label }] },
   { match: (p) => p.startsWith('/admin/reports'), trail: [{ label: 'Team' }, { label: PAGE.reports.label }] },
@@ -250,11 +258,12 @@ export default function AdminLayout({ children }) {
   const vasukiActive = pathname.startsWith('/admin/vasuki');
   const paymentsActive = pathname.startsWith('/admin/payments');
   const supportActive = pathname.startsWith('/admin/support');
+  const payoutsActive = pathname.startsWith('/admin/payouts');
   const reportsActive = pathname.startsWith('/admin/reports');
   const activityActive = pathname.startsWith('/admin/activity');
   const controlActive = pathname.startsWith('/admin/control');
   // Pages under /admin that have a menu entry of their own, so Employees does not light up for them too.
-  const websiteActive = reportsActive || activityActive || controlActive || contactActive || nandiActive || vasukiActive || paymentsActive || supportActive;
+  const websiteActive = reportsActive || activityActive || controlActive || contactActive || nandiActive || vasukiActive || paymentsActive || supportActive || payoutsActive;
 
   const manager = isManager(user);
   const boss = isSuperAdmin(user);
@@ -295,6 +304,7 @@ export default function AdminLayout({ children }) {
           { to: PAGE.vasuki.to, label: PAGE.vasuki.label, icon: <VasukiIcon />, active: vasukiActive },
           { to: PAGE.support.to, label: PAGE.support.label, icon: <SupportIcon />, active: supportActive },
           { to: PAGE.payments.to, label: PAGE.payments.label, icon: <WalletIcon />, active: paymentsActive },
+          { to: PAGE.payouts.to, label: PAGE.payouts.label, icon: <PayoutIcon />, active: payoutsActive },
           { to: PAGE.contact.to, label: PAGE.contact.label, icon: <MailIcon />, active: contactActive },
         ],
       },

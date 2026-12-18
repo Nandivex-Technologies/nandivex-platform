@@ -30,3 +30,19 @@ export async function nandirankPayments() {
     return { state: 'unreachable' as const };
   }
 }
+
+/** Something NandiRank's money side answers. It names who paid, so it uses the actions key. */
+export async function nandirankMoney<T>(path: string, query: Record<string, string> = {}) {
+  if (!config.NANDIRANK_ACTIONS_KEY) return { state: 'not-set-up' as const };
+  try {
+    const url = new URL(`money/${path}?${new URLSearchParams(query)}`, config.NANDIRANK_SUMMARY_URL);
+    const res = await fetch(url, { headers: { 'x-portal-key': config.NANDIRANK_ACTIONS_KEY }, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`answered ${res.status}`);
+    return { state: 'ok' as const, data: (await res.json()) as T };
+  } catch (err) {
+    console.error(`could not read NandiRank ${path}`, err);
+    return { state: 'unreachable' as const };
+  }
+}
+
+export type RankRow = Omit<NandiRankPayments['payments'][number], 'purpose'> & { purpose?: string };

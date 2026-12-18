@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../../components/Pager.jsx';
 import { fmtDateTime } from '../../lib/taskRules.js';
 import { listActivity } from '../../lib/teamApi.js';
 
@@ -10,6 +11,7 @@ export default function Activity() {
   useEffect(() => { listActivity().then(setRows).catch((e) => setError(e.message)); }, []);
   const q = query.trim().toLowerCase();
   const shown = rows?.filter((r) => `${r.actor} ${r.action} ${r.target}`.toLowerCase().includes(q));
+  const paged = usePaged(shown ?? [], 25, q);
 
   return (
     <div className="space-y-6">
@@ -24,13 +26,14 @@ export default function Activity() {
         <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
           {!shown.length && <p className="p-8 text-center text-sm text-muted">{rows.length ? 'Nothing matches that search.' : 'Nothing recorded yet.'}</p>}
           <ul className="divide-y divide-line">
-            {shown.map((r) => (
+            {paged.rows.map((r) => (
               <li key={r.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <p className="min-w-0 break-words text-[14px]"><span className="font-semibold">{r.actor}</span> {r.action}{r.target && <> <span className="font-semibold">{r.target}</span></>}</p>
                 <p className="flex-none text-[13px] text-muted">{fmtDateTime(r.at)}</p>
               </li>
             ))}
           </ul>
+          {paged.total > paged.size && <div className="border-t border-line px-5 py-3"><Pager {...paged} /></div>}
         </section>
       )}
     </div>

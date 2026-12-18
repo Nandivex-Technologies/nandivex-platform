@@ -22,6 +22,7 @@ import { documentLinkRouter, documentsRouter } from './routes/documents';
 import { employeesRouter } from './routes/employees';
 import { productCodesRouter } from './routes/productCodes';
 import { paymentsRouter } from './routes/payments';
+import { payoutsRouter } from './routes/payouts';
 import { publicProductRouter, razorpayWebhookRouter } from './routes/productPurchase';
 import { products } from './products';
 import { notificationsRouter } from './routes/notifications';
@@ -95,6 +96,7 @@ export function createApp() {
   app.use('/bug-reports', bugReportsRouter);
   for (const product of Object.values(products)) app.use(`/${product.key}-codes`, productCodesRouter(product));
   app.use('/payments', paymentsRouter);
+  app.use('/payouts', payoutsRouter);
   app.use('/tasks', tasksRouter);
   app.use('/storage', storageRouter);
   app.use('/company-files', companyFilesRouter);

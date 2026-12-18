@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import Pager, { usePaged } from '../Pager.jsx';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useToast } from '../Toast.jsx';
 import { StatusBadge, TaskCode } from './TaskParts.jsx';
@@ -104,9 +105,11 @@ export function StatsTiles({ stats }) {
 
 /** One task per row, each a link to the task. `showWho` adds who it is for (when the list mixes people). */
 export function TaskRows({ tasks, showWho = false }) {
+  const paged = usePaged(tasks, 10, `${tasks.length}-${tasks[0]?.id}`);
   return (
+    <>
     <ul className="space-y-3">
-      {tasks.map((t) => {
+      {paged.rows.map((t) => {
         const status = statusOf(t);
         const late = status === 'missed';
         return (
@@ -127,6 +130,8 @@ export function TaskRows({ tasks, showWho = false }) {
         );
       })}
     </ul>
+    {paged.total > paged.size && <div className="mt-4"><Pager {...paged} /></div>}
+    </>
   );
 }
 
