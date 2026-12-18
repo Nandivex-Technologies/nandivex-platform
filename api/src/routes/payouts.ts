@@ -9,7 +9,16 @@ import { config } from '../config';
 export const payoutsRouter = Router();
 payoutsRouter.use(requireAuth, requireManager);
 
+// Only these paths may be asked of NandiRank. Checking the whole path right before the request also keeps a
+// crafted id from steering the request somewhere else.
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const ALLOWED = new RegExp(
+  `^(|/payouts|/payouts/${UUID}/(statement|pay|reject)|/trainers/${UUID}/verify-details|/payments/${UUID}/refund)$`,
+  'i',
+);
+
 async function ask(req: Request, res: Response, path: string, body?: unknown) {
+  if (!ALLOWED.test(path)) return res.status(400).json({ error: 'That record is not valid.' });
   if (!config.NANDIRANK_ACTIONS_KEY) return res.status(503).json({ error: 'Payouts are not connected to NandiRank yet.' });
   try {
     const answer = await fetch(new URL(`money${path}`, config.NANDIRANK_SUMMARY_URL), {
