@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import IssueAreaSettings from '../components/IssueAreaSettings.jsx';
 import IssueStatus, { PriorityTag } from '../components/IssueStatus.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../components/Pager.jsx';
 import Select from '../components/Select.jsx';
 import { isManager, isSuperAdmin, useSession } from '../lib/session.jsx';
 import { fmtDateTime } from '../lib/taskRules.js';
@@ -41,6 +42,7 @@ export default function Issues() {
   // Urgent first, then newest.
   const rank = { urgent: 0, normal: 1, low: 2 };
   const shown = inArea.filter((i) => i.status === tab).sort((a, b) => rank[a.priority] - rank[b.priority]);
+  const paged = usePaged(shown, 10, `${scope}-${tab}-${areaFilter}`);
 
   return (
     <div className="space-y-6">
@@ -86,8 +88,9 @@ export default function Issues() {
       {!data && !error && <LoadingSkeleton />}
       {!managing && data && !shown.length && <p className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-muted shadow-card">Nothing here.</p>}
       {!managing && shown.length > 0 && (
+        <>
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-          {shown.map((i) => (
+          {paged.rows.map((i) => (
             <li key={i.id}>
               <Link to={`/issues/${i.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-tint/50">
                 <span className="min-w-0 flex-1 basis-64">
@@ -99,6 +102,8 @@ export default function Issues() {
             </li>
           ))}
         </ul>
+        {paged.total > paged.size && <div className="pt-1"><Pager {...paged} /></div>}
+        </>
       )}
 
     </div>

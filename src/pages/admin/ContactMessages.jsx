@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import LoadingSkeleton from '../../components/LoadingSkeleton.jsx';
+import Pager, { usePaged } from '../../components/Pager.jsx';
 import Dialog from '../../components/admin/Dialog.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import { addContactSource, deleteContactMessage, deleteContactSource, getContactMessages, getContactSources, renameContactSource, setContactStatus } from '../../lib/contactApi.js';
@@ -83,6 +84,7 @@ export default function ContactMessages() {
   const counts = { new: messages.filter((m) => m.status === 'new').length, done: messages.filter((m) => m.status === 'done').length };
   counts.all = messages.length;
   const shown = filter === 'all' ? messages : messages.filter((m) => m.status === filter);
+  const paged = usePaged(shown, 10, `${filter}`);
   const tabs = [['new', 'New'], ['done', 'Handled'], ['all', 'All']];
 
   async function toggle(m) {
@@ -140,8 +142,9 @@ export default function ContactMessages() {
                 <p className="mt-1 text-sm text-muted">{messages.length === 0 ? 'Messages from the website contact form will show here.' : filter === 'new' ? 'Every message has been handled.' : 'Pick another tab.'}</p>
               </div>
             ) : (
+              <>
               <ul className="divide-y divide-line">
-                {shown.map((m) => {
+                {paged.rows.map((m) => {
                   const open = openId === m.id;
                   return (
                     <li key={m.id} className="px-4 py-3.5 sm:px-6">
@@ -183,6 +186,8 @@ export default function ContactMessages() {
                   );
                 })}
               </ul>
+              {paged.total > paged.size && <div className="border-t border-line px-4 py-3 sm:px-6"><Pager {...paged} /></div>}
+              </>
             )}
           </section>
         )}

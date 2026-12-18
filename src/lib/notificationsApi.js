@@ -1,8 +1,13 @@
 import { api } from './api.js';
 
 /** The latest notifications and how many are unread: { notifications, unread }. */
-export function listNotifications(limit) {
-  return api(limit ? `/notifications?limit=${limit}` : '/notifications');
+/** One page: { notifications, unread, total, now }. newSince keeps only what was unread at that moment. */
+export function listNotifications(limit, page, newSince) {
+  const q = new URLSearchParams();
+  if (limit) q.set('limit', limit);
+  if (page) q.set('page', page);
+  if (newSince) q.set('newSince', newSince);
+  return api(`/notifications${q.size ? `?${q}` : ''}`);
 }
 
 export function markRead(id) {

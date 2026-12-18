@@ -145,6 +145,8 @@ services:
       # same one NandiRank's docker-compose.yml has.
       NANDIRANK_SUMMARY_URL: http://host.docker.internal:4000/portal/summary
       NANDIRANK_SUMMARY_KEY: local-only-portal-summary-key-0000000000
+      # Trainer payouts and refunds on the Payouts and Payments pages. Local only.
+      NANDIRANK_ACTIONS_KEY: local-only-portal-actions-key-0000000000
     ports:
       - "4010:4000"
     volumes:

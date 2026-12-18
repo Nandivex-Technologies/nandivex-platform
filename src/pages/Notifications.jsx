@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import Pager from '../components/Pager.jsx';
 import { useNavigate } from 'react-router-dom';
 import { BellIcon, NotifIcon, ago } from '../components/notificationParts.jsx';
 import { useToast } from '../components/Toast.jsx';
@@ -25,41 +26,48 @@ const TONES = [
 ];
 const toneOf = (type) => TONES.find(([match]) => match.test(type))?.[1] ?? 'bg-tint text-accent-dark';
 
+const PAGE_SIZE = 20;
+
 export default function Notifications() {
   const navigate = useNavigate();
   const toast = useToast();
   const [items, setItems] = useState(null);
   // Ids that were unread when this visit began. They stay highlighted while the page is open and are
   // already read the next time the person comes back: seeing them is enough, no click needed.
-  const [fresh, setFresh] = useState(() => new Set());
-  const seeded = useRef(false);
+  const since = useRef(null); // the server's time when this visit began
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [freshTotal, setFreshTotal] = useState(0);
+  const isFresh = (n) => !n.read || (since.current && n.readAt >= since.current);
   const [push, setPush] = useState('unsupported');
   const [pushBusy, setPushBusy] = useState(false);
   const [onlyNew, setOnlyNew] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const { notifications, unread } = await listNotifications(100);
+      const { notifications, unread, total: all, now } = await listNotifications(PAGE_SIZE, page, onlyNew ? since.current : null);
       setItems(notifications);
-      if (!seeded.current) {
-        seeded.current = true;
-        setFresh(new Set(notifications.filter((n) => !n.read).map((n) => n.id)));
+      setTotal(all);
+      if (!since.current) {
+        since.current = now;
+        setFreshTotal(unread);
       }
       if (unread > 0) markAllRead().then(() => window.dispatchEvent(new Event('notifications:changed'))).catch(() => {});
     } catch (err) {
       setItems((cur) => cur || []);
       toast.error(err.message);
     }
-  }, [toast]);
+  }, [toast, page, onlyNew]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { pushState().then(setPush); }, []);
 
   const sections = useMemo(() => {
     const out = GROUPS.map(([label]) => ({ label, rows: [] }));
-    (items || []).filter((n) => !onlyNew || fresh.has(n.id)).forEach((n) => out.find((s) => s.label === groupOf(n.createdAt)).rows.push(n));
+    (items || []).forEach((n) => out.find((s) => s.label === groupOf(n.createdAt)).rows.push(n));
     return out.filter((s) => s.rows.length > 0);
-  }, [items, onlyNew, fresh]);
+  }, [items]);
+  const goTo = (n) => { setItems(null); setPage(n); window.scrollTo({ top: 0 }); };
 
   function open(n) {
     if (n.link) navigate(n.link);
@@ -87,8 +95,8 @@ export default function Notifications() {
             <h1 className="text-2xl">Notifications</h1>
           </div>
           <div className="flex w-full rounded-full border border-line bg-surface p-1 sm:w-64" role="group" aria-label="Which notifications">
-            {[[false, 'All'], [true, `New${fresh.size ? ` (${fresh.size})` : ''}`]].map(([key, label]) => (
-              <button key={label} type="button" aria-pressed={onlyNew === key} onClick={() => setOnlyNew(key)}
+            {[[false, 'All'], [true, `New${freshTotal ? ` (${freshTotal})` : ''}`]].map(([key, label]) => (
+              <button key={label} type="button" aria-pressed={onlyNew === key} onClick={() => { if (key !== onlyNew) { setItems(null); setPage(1); setOnlyNew(key); } }}
                 className={`flex-1 rounded-full px-3 py-1.5 text-[13px] font-semibold transition ${onlyNew === key ? 'bg-accent text-white' : 'text-muted hover:text-accent'}`}>{label}</button>
             ))}
           </div>
@@ -127,10 +135,10 @@ export default function Notifications() {
               <ul className="space-y-2">
                 {s.rows.map((n) => (
                   <li key={n.id}>
-                    <button type="button" onClick={() => open(n)} className={`group relative flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left shadow-card transition hover:bg-soft sm:px-5 ${fresh.has(n.id) ? 'border-accent/60 bg-gradient-to-r from-accent/15 via-tint/60 to-surface shadow-[0_6px_22px_-8px] shadow-accent/50' : 'border-line bg-surface'} ${n.link ? '' : 'cursor-default'}`}>
+                    <button type="button" onClick={() => open(n)} className={`group relative flex w-full items-center gap-4 rounded-2xl border px-4 py-3.5 text-left shadow-card transition hover:bg-soft sm:px-5 ${isFresh(n) ? 'border-accent/60 bg-gradient-to-r from-accent/15 via-tint/60 to-surface shadow-[0_6px_22px_-8px] shadow-accent/50' : 'border-line bg-surface'} ${n.link ? '' : 'cursor-default'}`}>
                       <span className={`relative grid h-10 w-10 flex-none place-items-center rounded-xl ${toneOf(n.type)}`}>
                         <NotifIcon type={n.type} size={19} />
-                        {fresh.has(n.id) && (
+                        {isFresh(n) && (
                           <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-3 w-3">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
                             <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-surface bg-accent" />
@@ -138,9 +146,9 @@ export default function Notifications() {
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block break-words text-[15px] leading-snug ${fresh.has(n.id) ? 'font-bold' : 'font-semibold'}`}>
+                        <span className={`block break-words text-[15px] leading-snug ${isFresh(n) ? 'font-bold' : 'font-semibold'}`}>
                           {n.title}
-                          {fresh.has(n.id) && <span className="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-white">New</span>}
+                          {isFresh(n) && <span className="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-white">New</span>}
                         </span>
                         {n.body && <span className="mt-0.5 block break-words text-[13px] text-muted">{n.body}</span>}
                       </span>
@@ -153,6 +161,7 @@ export default function Notifications() {
             </section>
           ))
         )}
+        {items && total > PAGE_SIZE && <Pager page={page} size={PAGE_SIZE} total={total} onPage={goTo} />}
       </div>
     </>
   );
