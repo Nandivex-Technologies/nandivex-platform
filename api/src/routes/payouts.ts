@@ -9,16 +9,12 @@ import { config } from '../config';
 export const payoutsRouter = Router();
 payoutsRouter.use(requireAuth, requireManager);
 
-// Only these paths may be asked of NandiRank. Checking the whole path right before the request also keeps a
-// crafted id from steering the request somewhere else.
-const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const ALLOWED = new RegExp(
-  `^(|/payouts|/payouts/${UUID}/(statement|pay|reject)|/trainers/${UUID}/verify-details|/payments/${UUID}/refund)$`,
-  'i',
-);
-
-async function ask(req: Request, res: Response, path: string, body?: unknown) {
-  if (!ALLOWED.test(path)) return res.status(400).json({ error: 'That record is not valid.' });
+// The route parameter is checked here, with a plain pattern, right before it goes into the request address.
+async function ask(req: Request, res: Response, path: string, body?: unknown, recordId?: string) {
+  if (recordId !== undefined) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId)) return res.status(400).json({ error: 'That record is not valid.' });
+    path = path.replace(':id', recordId);
+  }
   if (!config.NANDIRANK_ACTIONS_KEY) return res.status(503).json({ error: 'Payouts are not connected to NandiRank yet.' });
   try {
     const answer = await fetch(new URL(`money${path}`, config.NANDIRANK_SUMMARY_URL), {
@@ -52,9 +48,9 @@ const checked = (value: string, res: Response) => {
 };
 
 payoutsRouter.get('/', (req, res) => ask(req, res, ''));
-payoutsRouter.get('/:id/statement', (req, res) => checked(req.params.id, res) && ask(req, res, `/payouts/${req.params.id}/statement`));
+payoutsRouter.get('/:id/statement', (req, res) => checked(req.params.id, res) && ask(req, res, '/payouts/:id/statement', undefined, req.params.id));
 payoutsRouter.post('/', (req, res) => ask(req, res, '/payouts', req.body));
-payoutsRouter.post('/trainers/:id/verify', (req, res) => checked(req.params.id, res) && ask(req, res, `/trainers/${req.params.id}/verify-details`));
-payoutsRouter.post('/refunds/:id', (req, res) => checked(req.params.id, res) && ask(req, res, `/payments/${req.params.id}/refund`, req.body));
-payoutsRouter.post('/:id/pay', (req, res) => checked(req.params.id, res) && ask(req, res, `/payouts/${req.params.id}/pay`, req.body));
-payoutsRouter.post('/:id/reject', (req, res) => checked(req.params.id, res) && ask(req, res, `/payouts/${req.params.id}/reject`, req.body));
+payoutsRouter.post('/trainers/:id/verify', (req, res) => checked(req.params.id, res) && ask(req, res, '/trainers/:id/verify-details', undefined, req.params.id));
+payoutsRouter.post('/refunds/:id', (req, res) => checked(req.params.id, res) && ask(req, res, '/payments/:id/refund', req.body, req.params.id));
+payoutsRouter.post('/:id/pay', (req, res) => checked(req.params.id, res) && ask(req, res, '/payouts/:id/pay', req.body, req.params.id));
+payoutsRouter.post('/:id/reject', (req, res) => checked(req.params.id, res) && ask(req, res, '/payouts/:id/reject', req.body, req.params.id));
